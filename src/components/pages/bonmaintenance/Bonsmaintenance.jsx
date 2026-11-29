@@ -39,10 +39,11 @@ import {
 import { FenetreValidateurs, BoutonsDecision } from './ValidationBon';
 import FiltreLieu, { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
 import { ICONES_MODULES } from '../../../constants/modules';
-import bonMaintenanceService from '../../../services/Bonmaintenanceservice';
 import bonMaintenanceFullService from '../../../services/Bonmaintenancefullservice';
 import bonMaintenancePieceService from '../../../services/Bonmaintenancepieceservice';
 import { prioriteLabel, prioriteRang, prioriteColor } from '../../../constants/Priorite';
+import { libelleTypeEntretien } from '../../../constants/FicheIntervention';
+import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
 import BonMaintenanceModal from '../../ui/modals/Bonmaintenancemodal';
 import BonMaintenanceDetails from './BonMaintenanceDetailsDiffere';
 import FicheBonMaintenance from '../Fichebonmaintenance/Fichebonmaintenance';
@@ -91,7 +92,6 @@ import {
   formatDate,
   EXCEL_ALL_FIELDS,
   EXCEL_COLUMNS_OPTIONS,
-  collectDynamicFields,
 } from './exportBons';
 import { MenuAchatsBons, MenuOutilsBons } from './MenusBons';
 import { SlaRetards } from './SlaRetards';
@@ -221,9 +221,17 @@ async function computeBonMaintenanceNeeds(bonId) {
   }
 }
 
+function equipementLabel(b) {
+  if (b.equipementDesignation) return b.equipementDesignation;
+  return b.lotArticleImmobilistationId != null ? t('Équipement #{id}', { id: b.lotArticleImmobilistationId }) : '';
+}
+
 const SORTABLE_COLUMNS = {
   num: (b) => b.num || '',
   titre: (b) => b.titre || '',
+  equipement: (b) => equipementLabel(b),
+  type: (b) => libelleTypeEntretien(b.type),
+  lieu: (b) => b.lieuChemin || '',
   prestataire: (b) => b.prestataire?.raisonSociale || b.prestataire?.nom || '',
   service: (b) => b.serviceNom || '',
   urgence: (b) => b.urgence ?? -1,
@@ -239,7 +247,10 @@ const PAGE_SIZE = 10;
 const BON_COLUMNS_DEFAULT = [
   { key: 'num',         label: 'Numéro',      visible: true, searchable: true  },
   { key: 'titre',       label: 'Titre',       visible: true, searchable: true  },
-  { key: 'prestataire', label: 'Prestataire', visible: true, searchable: false },
+  { key: 'equipement',  label: 'Équipement',  visible: true, searchable: true  },
+  { key: 'type',        label: 'Type',        visible: true, searchable: false },
+  { key: 'lieu',        label: 'Lieu',        visible: false, searchable: true },
+  { key: 'prestataire', label: 'Prestataire', visible: false, searchable: false },
   { key: 'service',     label: 'Service',     visible: true, searchable: false },
   { key: 'urgence',     label: 'Urgence',     visible: true, searchable: false },
   { key: 'priorite',    label: 'Priorité',    visible: true, searchable: false },
@@ -253,6 +264,9 @@ function getColumnSearchValue(b, key) {
   switch (key) {
     case 'num':         return b.num || '';
     case 'titre':       return b.titre || '';
+    case 'equipement':  return equipementLabel(b);
+    case 'type':        return libelleTypeEntretien(b.type);
+    case 'lieu':        return b.lieuChemin || '';
     case 'prestataire': return b.prestataire?.raisonSociale || b.prestataire?.nom || '';
     case 'service':     return b.serviceNom || b.service?.description || '';
     case 'urgence':     return niveauLabel(b.urgence);
@@ -267,7 +281,7 @@ function getColumnSearchValue(b, key) {
 const COLONNES_TEXTE = BON_COLUMNS_DEFAULT.map((c) => ({
   cle: c.key,
   label: c.label,
-  filtre: ['num', 'description', 'titre'].includes(c.key) ? 'texte' : (['criticite', 'urgence', 'priorite', 'etat', 'lecture'].includes(c.key) ? 'liste' : undefined),
+  filtre: ['num', 'description', 'titre', 'equipement', 'lieu'].includes(c.key) ? 'texte' : (['criticite', 'urgence', 'priorite', 'etat', 'lecture', 'type'].includes(c.key) ? 'liste' : undefined),
   texte: (b) => {
     if (c.key === 'lecture') return b.dateLecture ? t('Lu') : t('Non lu');
     if (c.key === 'priorite') return t(prioriteLabel(b.priorite) || '');
@@ -488,8 +502,12 @@ export default function BonsMaintenance() {
     return () => clearInterval(minuterie);
   }, [chargerInfosListe, alertesMachinesOpen, loading]);
   const bonsAvecSla = useMemo(
-    () => bons.map((b) => (slaParBon[b.id] ? { ...b, sla: slaParBon[b.id] } : b)),
-    [bons, slaParBon],
+    () => bons.map((b) => {
+      const sla = slaParBon[b.id];
+      const lieuChemin = carteLieux ? (cheminLieu(carteLieux, lieuDeLigne(carteLieux, b.lieuId, b.lotArticleImmobilistationId)) || '') : '';
+      return sla || lieuChemin ? { ...b, ...(sla ? { sla } : {}), lieuChemin } : b;
+    }),
+    [bons, slaParBon, carteLieux],
   );
 
   const loadDemandes = async () => {
@@ -684,6 +702,27 @@ export default function BonsMaintenance() {
   const TABLE_COLUMNS_DEF = {
     num: { cell: (b) => <td key="num" className="liste-num">{b.num || '—'}</td> },
     titre: { cell: (b) => <td key="titre">{t(b.titre)}</td> },
+    equipement: {
+      cell: (b) => {
+        const nom = equipementLabel(b);
+        if (nom) return <td key="equipement" className="bons-equipement-cell" title={nom}>{nom}</td>;
+        return (
+          <td key="equipement" className="bons-equipement-cell">
+            {b.lieuChemin
+              ? <span className="bons-sans-equipement" title={t('Bon sur un lieu, sans équipement')}><MapPin size={13} />{b.lieuChemin}</span>
+              : '—'}
+          </td>
+        );
+      },
+    },
+    type: {
+      cell: (b) => {
+        const libelle = libelleTypeEntretien(b.type);
+        const ton = Number(b.type) === 3 ? 'preventif' : (Number(b.type) === 1 ? 'curatif' : 'autre');
+        return <td key="type">{libelle ? <span className={`bons-type-badge bons-type-badge--${ton}`}>{t(libelle)}</span> : '—'}</td>;
+      },
+    },
+    lieu: { cell: (b) => <td key="lieu" className="bons-equipement-cell" title={b.lieuChemin || ''}>{b.lieuChemin || '—'}</td> },
     prestataire: { cell: (b) => <td key="prestataire">{b.prestataire?.raisonSociale || b.prestataire?.nom || '—'}</td> },
     service: { cell: (b) => <td key="service">{b.serviceNom || b.service?.description || '—'}</td> },
     urgence: {
@@ -767,23 +806,9 @@ export default function BonsMaintenance() {
     try {
       setExportingExcel(true);
 
-      const details = await Promise.all(
-        sortedBons.map(async (b) => {
-          try {
-            const full = await bonMaintenanceService.getById(b.id);
-            return full ?? b;
-          } catch (err) {
-            console.warn(`Impossible de charger le détail du bon #${b.id}`, err);
-            return b;
-          }
-        })
-      );
+      const details = sortedBons;
 
-      const dynamicFields = collectDynamicFields(details);
-
-      const allFields = [...EXCEL_ALL_FIELDS, ...dynamicFields];
-
-      const selectedFields = allFields.filter((f) =>
+      const selectedFields = EXCEL_ALL_FIELDS.filter((f) =>
         excelSelectedColumns.includes(f.key)
       );
 
@@ -829,6 +854,7 @@ export default function BonsMaintenance() {
     const valeur = (b, key) => {
       switch (key) {
         case 'urgence':  return t(niveauLabel(b.urgence));
+        case 'type':     return t(libelleTypeEntretien(b.type));
         case 'priorite': return b.priorite ? `${b.priorite} · ${t(prioriteLabel(b.priorite))}` : '—';
         case 'etat':     return t(etatLabel(b.etat));
         case 'lecture':  return b.dateLecture ? t('Lu') : t('Non lu');

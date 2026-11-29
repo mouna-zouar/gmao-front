@@ -477,3 +477,11 @@ th[aria-sort="descending"] .bmk-th-fleche { color: var(--teal-600); }
   .bmk-vues { margin-inline-start: 0; }
   .bmk-search { min-width: 100%; }
 }
+.bmk-td-equipement { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bmk-sans-intervenant { color: var(--g-orange-600, #c2410c); font-size: 0.82rem; font-weight: 600; }
+.bmk-card-infos { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.bmk-card-intervenant {
+  font-size: 0.76rem; font-weight: 600; color: var(--slate-700, #334155);
+  background: var(--slate-100, #f1f5f9); border-radius: 999px; padding: 1px 8px;
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}

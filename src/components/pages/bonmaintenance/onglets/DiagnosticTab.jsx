@@ -53,6 +53,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
   const [lastPersonnelId, setLastPersonnelId] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [erreurs, setErreurs] = useState({});
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
 
   const [immoQteDisponible, setImmoQteDisponible] = useState(null);
@@ -65,6 +66,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       personnelId: lastPersonnelId,
     });
     setEditingId(null);
+    setErreurs({});
     setShowForm(true);
   };
 
@@ -85,6 +87,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
     });
     setEditingId(d.id);
     setSelectedId(null);
+    setErreurs({});
     setShowForm(true);
   };
 
@@ -147,6 +150,12 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
 
   const handleAdd = async (e) => {
     e.preventDefault();
+    const manque = {
+      ...(form.gravite === '' || form.gravite == null ? { gravite: t('Indiquez la gravité de la panne.') } : {}),
+      ...(!form.causeProbable.trim() ? { cause: t('Indiquez la cause probable, même approximative.') } : {}),
+    };
+    setErreurs(manque);
+    if (Object.keys(manque).length) return;
     setSaving(true);
     try {
       const personnel = personnels.find((p) => String(p.id) === String(form.personnelId));
@@ -177,7 +186,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       if (idModifie) setSelectedId(idModifie);
     } catch (err) {
       console.error(err);
-      alert(editingId ? t("Échec de la modification du diagnostic.") : t("Échec de l'ajout du diagnostic."));
+      alert(err?.response?.data?.message || (editingId ? t("Échec de la modification du diagnostic.") : t("Échec de l'ajout du diagnostic.")));
     } finally {
       setSaving(false);
     }
@@ -309,7 +318,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       {showForm && (
         <BmfFormulaire
           titre={editingId ? t("Modifier le diagnostic") : t("Nouveau diagnostic")}
-          intro={t("Décrivez la panne en deux étapes. Seuls les champs marqués « obligatoire » sont nécessaires.")}
+          intro={t("Décrivez la panne en deux étapes. Seuls les champs marqués d’un astérisque (*) sont obligatoires : la gravité et la cause probable.")}
           onSubmit={handleAdd}
         >
           <BmfEtape numero={1} titre={t("Technicien affecté et équipement")}>
@@ -359,11 +368,11 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
           </BmfEtape>
 
           <BmfEtape numero={2} titre={t("Ce que vous avez constaté")}>
-            <BmfChamp label={t("Gravité")} aide={t("À quel point la panne gêne le service")}>
+            <BmfChamp label={t("Gravité")} aide={t("À quel point la panne gêne le service")} requis alerte={erreurs.gravite}>
               <BmfChoix
                 nom={t("Gravité")}
                 value={form.gravite}
-                onChange={(v) => setForm({ ...form, gravite: v })}
+                onChange={(v) => { setForm({ ...form, gravite: v }); if (erreurs.gravite) setErreurs((x) => ({ ...x, gravite: undefined })); }}
                 options={[
                   { value: '1', label: t("Faible"), ton: 'info' },
                   { value: '2', label: t("Moyenne"), ton: 'now' },
@@ -384,11 +393,11 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
               />
             </BmfChamp>
 
-            <BmfChamp label={t("Cause probable")} large aide={t("En quelques mots, ce qui semble provoquer la panne")} htmlFor="diag-cause">
+            <BmfChamp label={t("Cause probable")} large aide={t("En quelques mots, ce qui semble provoquer la panne")} htmlFor="diag-cause" requis alerte={erreurs.cause}>
               <BmfTexte
                 id="diag-cause"
                 value={form.causeProbable}
-                onChange={(v) => setForm({ ...form, causeProbable: v })}
+                onChange={(v) => { setForm({ ...form, causeProbable: v }); if (erreurs.cause) setErreurs((x) => ({ ...x, cause: undefined })); }}
                 placeholder={t("Ex. joint usé, carte électronique grillée")}
               />
             </BmfChamp>

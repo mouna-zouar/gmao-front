@@ -994,3 +994,23 @@
 .reclamations-action-btn.remise:hover:not(:disabled) { background: var(--g-emerald-50, #ecfdf5); border-color: var(--g-emerald-200, #a7f3d0); color: var(--g-emerald-700); }
 
 .reclamations-filter-input-wrap input { min-width: 0; width: 100%; }
+
+.reclamations-equipement-cell,
+.reclamations-lieu-cell {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.reclamations-sans-equipement { display: inline-flex; align-items: center; gap: 5px; color: var(--slate-500); font-style: italic; }
+.reclamations-sans-equipement svg { flex-shrink: 0; color: var(--slate-400); }
+.reclamations-code-panne {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--slate-100, #f1f5f9);
+  color: var(--slate-700, #334155);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+}

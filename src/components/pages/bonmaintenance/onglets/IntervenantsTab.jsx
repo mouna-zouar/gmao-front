@@ -66,6 +66,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   const [form, setForm] = useState(emptyIntervenantForm);
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [erreurs, setErreurs] = useState({});
   const [historiqueParIntervenant, setHistoriqueParIntervenant] = useState({});
   const [loadingHistoId, setLoadingHistoId] = useState(null);
   const [savingEtatId, setSavingEtatId] = useState(null);
@@ -111,6 +112,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
     setShowForm(false);
     setEditingId(null);
     setForm(emptyIntervenantForm);
+    setErreurs({});
   };
 
   const startEdit = (i) => {
@@ -127,6 +129,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
     });
     setEditingId(i.id);
     setSelectedId(null);
+    setErreurs({});
     setShowForm(true);
   };
 
@@ -137,6 +140,13 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
 
   const handleAdd = async (e) => {
     e.preventDefault();
+    const manque = {
+      ...(form.personnelId === '' && form.sousTraitantId === '' ? { qui: t("Choisissez un technicien de l'équipe ou un sous-traitant.") } : {}),
+      ...(form.dateDebutIntervention && form.dateFinIntervention && form.dateFinIntervention < form.dateDebutIntervention
+        ? { fin: t('La fin est avant le début.') } : {}),
+    };
+    setErreurs(manque);
+    if (Object.keys(manque).length) return;
     setSaving(true);
     try {
       const personnel = personnels.find((p) => String(p.id) === String(form.personnelId));
@@ -401,7 +411,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                   onChoisir={(id) => setForm((f) => ({ ...f, personnelId: String(id) }))} />
               </BmfChamp>
             )}
-            <BmfChamp label={t("Technicien de l'équipe")} htmlFor="int-tech">
+            <BmfChamp label={t("Technicien de l'équipe")} htmlFor="int-tech" alerte={erreurs.qui}>
               <SearchableSelect
                 id="int-tech"
                 name="personnelId"
@@ -449,7 +459,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
             <BmfChamp label={t("Début")} htmlFor="int-debut">
               <BmfDate id="int-debut" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
             </BmfChamp>
-            <BmfChamp label={t("Fin")} htmlFor="int-fin">
+            <BmfChamp label={t("Fin")} htmlFor="int-fin" alerte={erreurs.fin}>
               <BmfDate id="int-fin" value={form.dateFinIntervention} onChange={(v) => setForm({ ...form, dateFinIntervention: v })} />
             </BmfChamp>
           </BmfEtape>

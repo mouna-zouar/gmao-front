@@ -207,6 +207,17 @@ export default function FicheBonMaintenance({ bonMaintenanceId, onClose, onBack,
 
   const handleSaveBon = async (e) => {
     if (e?.preventDefault) e.preventDefault();
+    const sansEquipement = formData.lotArticleImmobilistationId === '' || formData.lotArticleImmobilistationId == null;
+    const refus = sansEquipement && isNew
+      ? t("Choisissez l'équipement concerné par ce bon.")
+      : (sansEquipement && formData.arretOblig ? t("Un arrêt obligatoire porte sur un équipement : choisissez l'équipement à immobiliser.") : null);
+    if (refus) {
+      setConfirmModal({
+        show: true, type: 'warning', title: t("Équipement manquant"), message: refus,
+        confirmText: t("Fermer"), onConfirm: () => setConfirmModal((p) => ({ ...p, show: false })),
+      });
+      return;
+    }
     setIsSaving(true);
     try {
       const payload = {
@@ -249,7 +260,7 @@ export default function FicheBonMaintenance({ bonMaintenanceId, onClose, onBack,
       console.error('Erreur enregistrement bon de maintenance :', err);
       setConfirmModal({
         show: true, type: 'danger', title: t("Erreur"),
-        message: t("Impossible d'enregistrer le bon de maintenance."),
+        message: err?.response?.data?.message || t("Impossible d'enregistrer le bon de maintenance."),
         confirmText: t("Fermer"), onConfirm: () => setConfirmModal((p) => ({ ...p, show: false })),
       });
     } finally {

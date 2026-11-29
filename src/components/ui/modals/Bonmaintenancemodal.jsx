@@ -55,7 +55,12 @@ function champs(listes) {
     champLieu({ section: 'affectation', largeur: 'pleine' }),
     { nom: 'lotArticleImmobilistationId', label: 'Équipement', type: 'equipement', section: 'affectation', largeur: 'pleine',
       lieu: 'lieuId',
-      aide: 'Tapez le nom, la marque, le n° de série ou le code-barre, ou scannez l’étiquette.' },
+      valider: (v, valeurs) => {
+        if (v) return null;
+        if (valeurs.arretOblig) return t('Un arrêt obligatoire porte sur un équipement : choisis l’équipement à immobiliser.');
+        return valeurs.lieuId ? null : t('Choisis l’équipement concerné ou, à défaut, le lieu de l’intervention.');
+      },
+      aide: 'Tapez le nom, la marque, le n° de série ou le code-barre, ou scannez l’étiquette. Sans équipement précis, choisis au moins le lieu.' },
     { nom: 'gammeId', cache: true, creation: true, transformer: (v) => (v === '' || v == null ? null : Number(v)) },
     { nom: 'stock', label: '', type: 'personnalise', section: 'affectation', largeur: 'pleine', envoyer: false,
       visible: (v) => !!v.lotArticleImmobilistationId,
@@ -97,7 +102,7 @@ function enfants(v) {
       designation: x.designation.trim(), nom: x.nom || null, ordre: nombre(x.ordre), dateDebut: date(x.dateDebut), dateFin: date(x.dateFin),
       prestataireArticlesId: nombre(x.prestataireArticlesId), qte: nombre(x.qte), sousTraitantId: nombre(x.sousTraitantId),
     })),
-    intervenants: sansId(v.intervenants).map((i) => ({
+    intervenants: sansId(v.intervenants).filter((i) => nombre(i.personnelId) != null || nombre(i.sousTraitantId) != null).map((i) => ({
       personnelId: nombre(i.personnelId), sousTraitantId: nombre(i.sousTraitantId),
       dateDebutIntervention: date(i.dateDebutIntervention), dateFinIntervention: date(i.dateFinIntervention),
       nbrHeure: nombre(i.nbrHeure), coutUnitaire: nombre(i.coutUnitaire),

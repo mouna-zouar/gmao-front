@@ -141,7 +141,12 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
     { nom: 'code', label: 'Code', type: 'texte', requis: true, longueurMax: 50, section: 'identification', desactive: Boolean(fenetre.objet), transformer: (v) => String(v ?? '').trim().toUpperCase() },
     { nom: 'libelle', label: 'Libellé', type: 'texte', requis: true, longueurMax: 255, section: 'identification' },
     { nom: 'intervalleJours', label: 'Intervalle', unite: 'jours', type: 'nombre', requis: true, min: 1, section: 'periodicite' },
-    { nom: 'seuilAlerteJours', label: "Marge d'alerte", unite: 'jours', type: 'nombre', min: 0, section: 'periodicite' },
+    { nom: 'seuilAlerteJours', label: "Marge d'alerte", unite: 'jours', type: 'nombre', min: 0, section: 'periodicite',
+      aide: "Nombre de jours avant l'échéance où l'alerte apparaît. Doit être inférieur à l'intervalle.",
+      valider: (v, valeurs) => (v !== '' && v != null && valeurs.intervalleJours !== '' && valeurs.intervalleJours != null
+        && Number(v) >= Number(valeurs.intervalleJours)
+        ? t("La marge d'alerte doit être inférieure à l'intervalle ({n} j), sinon l'alerte reste allumée en permanence.", { n: valeurs.intervalleJours })
+        : null) },
     {
       nom: 'urgenceBon', label: 'Urgence du bon', type: 'liste', optionVide: '—', section: 'periodicite',
       options: Object.entries(URGENCES).map(([value, u]) => ({ value, label: `${value} · ${t(u.label)}` })),
@@ -250,6 +255,16 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
         ]}
         champs={champs}
         objet={fenetre.objet}
+        confirmerAvantEnvoi={(v) => ((v.lieuId === '' || v.lieuId == null) && !(Array.isArray(v.lotArticleImmobilistationIds) && v.lotArticleImmobilistationIds.length)
+          && (!fenetre.objet || fenetre.objet.lieuId != null || (fenetre.objet.lotArticleImmobilistationIds || []).length > 0)
+          ? {
+            icone: CalendarClock,
+            titre: t('Appliquer ce préventif à tout le parc ?'),
+            texte: t('Aucun lieu ni équipement n’est choisi : ce type s’appliquera à tous les équipements et créera des bons pour chacun à chaque échéance.'),
+            abandonner: t('Choisir une cible'),
+            envoyer: t('Oui, tout le parc'),
+          }
+          : null)}
         taille="lg"
         onEnregistrer={async (payload) => {
           const corps = { ...payload, actif: fenetre.objet ? fenetre.objet.actif !== false : true };

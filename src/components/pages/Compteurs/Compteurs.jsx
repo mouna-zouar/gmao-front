@@ -23,9 +23,13 @@ const COLONNES = [
   { cle: 'nature', label: 'Nature', valeur: (c) => natureLabel(c.nature) },
 ];
 
-const CHAMPS = [
-  { nom: 'nom', label: 'Nom', type: 'texte', requis: true, longueurMax: 100, largeur: 'pleine', autoFocus: true, placeholder: 'Ex : Heures de fonctionnement' },
-  { nom: 'unite', label: 'Unité', type: 'texte', longueurMax: 30, placeholder: 'Ex : h, km, cycles' },
+const memeNom = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+const champs = (compteurs, idCourant) => [
+  { nom: 'nom', label: 'Nom', type: 'texte', requis: true, longueurMax: 100, largeur: 'pleine', autoFocus: true, placeholder: 'Ex : Heures de fonctionnement',
+    valider: (v) => (compteurs.some((c) => c.id !== idCourant && memeNom(c.nom, v)) ? t('Ce compteur existe déjà.') : null) },
+  { nom: 'unite', label: 'Unité', type: 'texte', requis: true, longueurMax: 30, placeholder: 'Ex : h, km, cycles',
+    messageRequis: t('L’unité est obligatoire : sans elle, les relevés sont illisibles.') },
   { nom: 'nature', label: 'Nature', type: 'liste', traduireOptions: true, options: NATURES, optionVide: '— Non précisée —' },
 ];
 
@@ -72,7 +76,7 @@ export default function Compteurs() {
         surtitres={{ creation: t('Nouveau compteur'), modification: t('Modification') }}
         titres={{ creation: t('Créer un compteur'), modification: t('Modifier le compteur') }}
         sections={[{ cle: 'general', label: t('Compteur'), description: t('Ce qui est mesuré sur l’équipement et son unité') }]}
-        champs={CHAMPS}
+        champs={champs(compteurs, fenetre.objet?.id ?? null)}
         objet={fenetre.objet}
         taille="md"
         onEnregistrer={async (payload, { creation }) => {

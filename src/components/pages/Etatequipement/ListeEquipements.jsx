@@ -34,6 +34,15 @@ const joursDepuis = (iso) => {
 };
 const parId = (liste) => Object.fromEntries((liste ?? []).map((x) => [x.lotArticleImmobilistationId, x]));
 
+function finGarantie(e) {
+  const annees = Number(e.garantieAnnee) || 0;
+  const mois = Number(e.garantieMois) || 0;
+  if (!e.dateExploitation || (annees <= 0 && mois <= 0)) return null;
+  const d = new Date(e.dateExploitation);
+  if (Number.isNaN(d.getTime())) return null;
+  return new Date(d.getFullYear() + annees, d.getMonth() + mois, d.getDate());
+}
+
 export default function ListeEquipements({ onPreventifs, vues }) {
   const aDroit = useDroits();
   const peutEtiquettes = aDroit(DROITS.EQUIPEMENT_ETIQUETTES);
@@ -53,6 +62,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
   const [filtreService, setFiltreService] = useState('');
   const [serviceDe, setServiceDe] = useState({});
   const [nomsServices, setNomsServices] = useState({});
+  const [infos, setInfos] = useState({});
   useEffect(() => {
     let annule = false;
     Promise.all([
@@ -61,6 +71,11 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     ]).then(([equipements, services]) => {
       if (annule) return;
       setServiceDe(Object.fromEntries((equipements || []).filter((e) => e.serviceId != null).map((e) => [String(e.id), String(e.serviceId)])));
+      setInfos(Object.fromEntries((equipements || []).map((e) => [String(e.id), {
+        marqueModele: [e.marque, e.modele].filter(Boolean).join(' '),
+        numPiece: e.numPiece || '',
+        finGarantie: finGarantie(e),
+      }])));
       setNomsServices(Object.fromEntries((services || []).map((s) => [String(s.id), s.description || s.code || t('Service #{id}', { id: s.id })])));
     });
     return () => { annule = true; };
@@ -178,6 +193,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
 
   const total = uniques.length;
 
+  const info = (e) => infos[String(e.lotArticleImmobilistationId)] || {};
   const colonnes = useMemo(() => [
     {
       cle: 'etiquette', label: 'Étiquette', triable: false, recherche: false, largeur: 64,
@@ -256,7 +272,27 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     {
       cle: 'bon', label: 'Dernier bon', filtre: 'texte', visible: false, valeur: (e) => e.bonMaintenanceReferenceNum || '',
     },
-  ], [etiquettes, connexions, dispos, risques, enregistrement, serviceDe, nomsServices, peutModifier]); 
+    {
+      cle: 'marque', label: 'Marque et modèle', filtre: 'texte', visible: false, valeur: (e) => info(e).marqueModele || '',
+      rendu: (e) => (info(e).marqueModele ? <span className="leq-doux">{info(e).marqueModele}</span> : <span className="cl-tiret">—</span>),
+    },
+    {
+      cle: 'numPiece', label: 'N° de pièce', filtre: 'texte', visible: false, valeur: (e) => info(e).numPiece || '',
+    },
+    {
+      cle: 'garantie', label: 'Fin de garantie', visible: false,
+      valeur: (e) => info(e).finGarantie?.getTime() ?? null,
+      texte: (e) => (info(e).finGarantie ? info(e).finGarantie.toLocaleDateString(locale()) : ''),
+      rendu: (e) => {
+        const fin = info(e).finGarantie;
+        if (!fin) return <span className="cl-tiret">—</span>;
+        const jours = Math.round((fin.getTime() - Date.now()) / 86400000);
+        const ton = jours < 0 ? 'gris' : (jours <= 90 ? 'orange' : 'vert');
+        const titre = jours < 0 ? t('Garantie expirée') : t('Encore {n} j de garantie', { n: jours });
+        return <span title={titre}><Badge ton={ton}>{fin.toLocaleDateString(locale())}</Badge></span>;
+      },
+    },
+  ], [etiquettes, connexions, dispos, risques, enregistrement, serviceDe, nomsServices, peutModifier, infos]); 
   const colonnesPermises = peutEtiquettes ? colonnes : colonnes.filter((c) => c.cle !== 'etiquette');
 
 

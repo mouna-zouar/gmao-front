@@ -68,6 +68,8 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
   }, [bonMaintenanceId]); 
   const controleFait = (controles?.length ?? 0) > 0;
   const dernierControleNonConforme = controleFait && controles[0].conforme === false;
+  const dernierControleIncomplet = controleFait && controles[0].conforme == null;
+  const remiseBloquee = !controleFait || dernierControleNonConforme || dernierControleIncomplet;
   const messageServeur = (err) => err?.response?.data?.message || err?.response?.data?.error || null;
 
   const demande = decisions.find((d) => d.conforme == null) || null;
@@ -151,6 +153,10 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
     }
     if (form.conforme === 'true' && dernierControleNonConforme) {
       alert(t("Le dernier contrôle de l'équipement n'est pas conforme : refaites un contrôle conforme avant d'autoriser la remise en service."));
+      return;
+    }
+    if (form.conforme === 'true' && dernierControleIncomplet) {
+      alert(t("Le dernier contrôle ne dit pas si l'équipement fonctionne : complétez-le (onglet Contrôle) avant d'autoriser la remise en service."));
       return;
     }
     setSaving(true);
@@ -307,13 +313,15 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         labelAjout="Ajouter une décision"
       />
 
-      {!showForm && !loading && controles !== null && !dejaAutorisee && (!controleFait || dernierControleNonConforme) && (
+      {!showForm && !loading && controles !== null && !dejaAutorisee && remiseBloquee && (
         <div className="bmd-rs-bloque" role="note">
           <ShieldAlert size={18} aria-hidden="true" />
           <span>
             {!controleFait
               ? t("Contrôle de l'équipement obligatoire : faites d'abord le contrôle (onglet Contrôle), la remise en service sera possible ensuite.")
-              : t("Le dernier contrôle n'est pas conforme : refaites un contrôle conforme avant d'autoriser la remise en service.")}
+              : dernierControleIncomplet
+                ? t("Le dernier contrôle ne dit pas si l'équipement fonctionne : complétez-le (onglet Contrôle) avant d'autoriser la remise en service.")
+                : t("Le dernier contrôle n'est pas conforme : refaites un contrôle conforme avant d'autoriser la remise en service.")}
           </span>
         </div>
       )}

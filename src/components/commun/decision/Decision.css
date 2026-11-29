@@ -9,6 +9,22 @@
 .dec-conseil--rouge { --dec-fond: var(--g-red-50, #fef2f2); --dec-bord: var(--g-red-200, #fecaca); --dec-accent: var(--g-red-600, #dc2626); }
 .dec-conseil--ambre { --dec-fond: var(--g-amber-50, #fffbeb); --dec-bord: var(--g-amber-200, #fde68a); --dec-accent: var(--g-amber-600, #d97706); }
 .dec-conseil--bleu { --dec-fond: var(--g-brand-50, #ecfeff); --dec-bord: var(--g-brand-200, #a5f3fc); --dec-accent: var(--g-brand-600, #0891b2); }
+.dec-conseil { flex-direction: column; gap: 0; }
+.dec-conseil__bascule {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 0; text-align: start;
+  border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit;
+}
+.dec-conseil__bascule:focus-visible { outline: 2px solid var(--dec-accent); outline-offset: 4px; border-radius: 10px; }
+.dec-conseil__entete { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.dec-conseil__entete .dec-conseil__titre { margin: 2px 0 0; display: block; }
+.dec-conseil__entete .dec-conseil__surtitre { display: block; }
+.dec-conseil__fleche {
+  display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 9px;
+  background: var(--g-blanc, #fff); border: 1px solid var(--dec-bord); color: var(--dec-accent);
+}
+.dec-conseil__fleche svg { transition: transform .2s; }
+.dec-conseil.is-ferme { padding-block: 12px; }
+.dec-conseil__corps { margin-top: 12px; padding-inline-start: 52px; }
 .dec-conseil__icone {
   display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 11px;
   background: var(--g-blanc, #fff); color: var(--dec-accent); border: 1px solid var(--dec-bord);
@@ -37,9 +53,23 @@
   display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
   background: var(--g-brand-50, #ecfeff); color: var(--g-brand-600, #0891b2); border: 1px solid var(--g-brand-100, #cffafe);
 }
-.dec-top__titres { flex: 1; min-width: 0; }
-.dec-top__titres h3 { margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--g-slate-900, #0f172a); }
-.dec-top__titres p { margin: 2px 0 0; font-size: 0.78rem; color: var(--g-slate-500, #64748b); }
+.dec-top__titres { flex: 1; min-width: 0; display: block; }
+.dec-top__bascule {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 0; text-align: start;
+  border: 0; background: transparent; cursor: pointer; font: inherit; color: inherit;
+}
+.dec-top__bascule:focus-visible { outline: 2px solid var(--g-brand-500, #06b6d4); outline-offset: 4px; border-radius: 10px; }
+.dec-top__bascule:hover .dec-top__titre { color: var(--g-brand-700, #0e7490); }
+.dec-top__tete.is-ferme { border-bottom: 0; }
+.dec-top__compteur {
+  flex-shrink: 0; padding: 3px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; white-space: nowrap;
+  background: var(--g-slate-100, #f1f5f9); color: var(--g-slate-600, #475569); border: 1px solid var(--g-slate-200, #e2e8f0);
+}
+.dec-top__compteur--marque { background: var(--g-brand-50, #ecfeff); color: var(--g-brand-700, #0e7490); border-color: var(--g-brand-200, #a5f3fc); }
+.dec-top__compteur--ambre { background: var(--g-amber-50, #fffbeb); color: var(--g-amber-700, #b45309); border-color: var(--g-amber-200, #fde68a); }
+.dec-top__compteur--rouge { background: var(--g-red-50, #fef2f2); color: var(--g-red-700, #b91c1c); border-color: var(--g-red-200, #fecaca); }
+.dec-top__titres h3, .dec-top__titre { display: block; margin: 0; font-size: 0.98rem; font-weight: 700; color: var(--g-slate-900, #0f172a); }
+.dec-top__titres p, .dec-top__sous-titre { display: block; margin: 2px 0 0; font-size: 0.78rem; font-weight: 400; color: var(--g-slate-500, #64748b); }
 .dec-top__btn {
   display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; cursor: pointer;
   border: 1px solid var(--g-slate-200, #e2e8f0); background: var(--g-blanc, #fff); color: var(--g-slate-600, #475569);
@@ -139,7 +169,8 @@
 .dec-stock__quand b { color: var(--g-brand-700, #0e7490); }
 
 @media (max-width: 640px) {
-  .dec-conseil { flex-direction: column; }
+  .dec-conseil__corps { padding-inline-start: 0; }
+  .dec-top__compteur { display: none; }
   .dec-prev__ligne { flex-wrap: wrap; }
   .dec-stock .dec-top__tete { flex-wrap: wrap; }
   .dec-top__texte strong, .dec-top__texte small { white-space: normal; }

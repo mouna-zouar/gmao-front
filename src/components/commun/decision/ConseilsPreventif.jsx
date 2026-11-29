@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { CalendarRange, ChevronDown, PencilLine, RefreshCw } from 'lucide-react';
 import { useRequete } from '../../../store/hooks';
 import { t, locale } from '../../../i18n';
 import { phraseRaison } from './phrasesDecision';
+import TeteDecision from './TeteDecision';
 import './Decision.css';
 
 const RECOS = {
@@ -34,6 +35,8 @@ function Gain({ c }) {
 /** « Ajuster le préventif » : fréquences à rapprocher, à espacer ou à revoir, d'après les pannes des 24 derniers mois. */
 export default function ConseilsPreventif({ onModifier }) {
   const [tout, setTout] = useState(false);
+  const [ouvert, setOuvert] = useState(false);
+  const idContenu = useId();
   const { donnees, chargement, recharger } = useRequete('conseilsPreventif', {});
   const liste = donnees || [];
   const actionnables = liste.filter((c) => ACTIONNABLES.has(c.recommandation));
@@ -43,21 +46,20 @@ export default function ConseilsPreventif({ onModifier }) {
 
   return (
     <section className="dec-top dec-prev" aria-label={t('Ajuster le préventif')}>
-      <header className="dec-top__tete">
-        <span className="dec-top__icone"><CalendarRange size={18} strokeWidth={2.2} aria-hidden="true" /></span>
-        <div className="dec-top__titres">
-          <h3>{t('Ajuster le préventif')}</h3>
-          <p>{t('Comparaison des préventifs réalisés et des pannes survenues entre deux passages, sur les 24 derniers mois')}</p>
-        </div>
+      <TeteDecision icone={CalendarRange} titre={t('Ajuster le préventif')}
+        sousTitre={t('Comparaison des préventifs réalisés et des pannes survenues entre deux passages, sur les 24 derniers mois')}
+        ouvert={ouvert} onBasculer={() => setOuvert((o) => !o)} idContenu={idContenu}
+        compteur={liste.length ? (actionnables.length ? t('{n} ajustement(s) conseillé(s)', { n: actionnables.length }) : t('Rien à ajuster')) : null}
+        tonCompteur={actionnables.length ? 'ambre' : 'neutre'}>
         <button type="button" className="dec-top__btn" onClick={() => recharger(true)} title={t('Actualiser')} aria-label={t('Actualiser')}>
           <RefreshCw size={15} className={chargement ? 'dec-tourne' : ''} aria-hidden="true" />
         </button>
-      </header>
+      </TeteDecision>
 
-      {!liste.length ? (
-        <ol className="dec-top__liste">{[0, 1].map((i) => <li key={i} className="dec-top__fantome" aria-hidden="true" />)}</ol>
+      {!ouvert ? null : !liste.length ? (
+        <ol className="dec-top__liste" id={idContenu}>{[0, 1].map((i) => <li key={i} className="dec-top__fantome" aria-hidden="true" />)}</ol>
       ) : (
-        <>
+        <div id={idContenu}>
           {!affiches.length && (
             <p className="dec-prev__calme">{t('Aucun ajustement conseillé : les fréquences actuelles correspondent aux pannes observées.')}</p>
           )}
@@ -92,7 +94,7 @@ export default function ConseilsPreventif({ onModifier }) {
               {tout ? t('Masquer les types sans ajustement') : (autres === 1 ? t('Voir l’autre type (adapté ou sans historique suffisant)') : t('Voir les {n} autres types (adaptés ou sans historique suffisant)', { n: autres }))}
             </button>
           )}
-        </>
+        </div>
       )}
     </section>
   );

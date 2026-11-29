@@ -7,8 +7,11 @@ import { t } from '../../../i18n';
 
 const PARAMS = { page: 0, taille: 500 };
 const COLONNES = [{ cle: 'nom', label: 'Nom', valeur: (x) => x.nom }];
-const CHAMPS = [
-  { nom: 'nom', label: 'Nom', type: 'texte', requis: true, longueurMax: 255, largeur: 'pleine', autoFocus: true, placeholder: 'Ex : Vérification des alarmes' },
+const memeNom = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+const champs = (taches, idCourant) => [
+  { nom: 'nom', label: 'Nom', type: 'texte', requis: true, longueurMax: 255, largeur: 'pleine', autoFocus: true, placeholder: 'Ex : Vérification des alarmes',
+    valider: (v) => (taches.some((x) => x.id !== idCourant && memeNom(x.nom, v)) ? t('Cette tâche existe déjà.') : null) },
 ];
 
 export default function MaintenanceTaches() {
@@ -45,7 +48,7 @@ export default function MaintenanceTaches() {
         surtitres={{ creation: t('Nouvelle tâche'), modification: t('Modification') }}
         titres={{ creation: t('Nouvelle tâche de maintenance'), modification: t('Modifier la tâche') }}
         sections={[{ cle: 'general', label: t('Tâche'), description: t('Tâche type proposée dans les bons de maintenance') }]}
-        champs={CHAMPS}
+        champs={champs(taches, fenetre.objet?.id ?? null)}
         objet={fenetre.objet}
         taille="sm"
         onEnregistrer={async (payload, { creation }) => {

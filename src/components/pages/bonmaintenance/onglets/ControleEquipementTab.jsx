@@ -49,6 +49,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
   const [lastPersonnelId, setLastPersonnelId] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
+  const [erreurs, setErreurs] = useState({});
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
 
   const openForm = () => {
@@ -58,12 +59,14 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
       personnelId: lastPersonnelId,
     });
     setEditingId(null);
+    setErreurs({});
     setShowForm(true);
   };
 
   const fermerForm = () => {
     setShowForm(false);
     setEditingId(null);
+    setErreurs({});
   };
 
   const startEdit = (c) => {
@@ -79,6 +82,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
     });
     setEditingId(c.id);
     setSelectedId(null);
+    setErreurs({});
     setShowForm(true);
   };
 
@@ -104,6 +108,12 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
 
   const handleAdd = async (e) => {
     e.preventDefault();
+    const manque = {
+      ...(form.conforme === '' || form.conforme == null ? { conforme: t("Indiquez si l'équipement fonctionne.") } : {}),
+      ...(form.personnelId === '' || form.personnelId == null ? { personnel: t('Indiquez le contrôleur.') } : {}),
+    };
+    setErreurs(manque);
+    if (Object.keys(manque).length) return;
     setSaving(true);
     try {
       const personnel = personnels.find((p) => String(p.id) === String(form.personnelId));
@@ -134,7 +144,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
       if (idModifie) setSelectedId(idModifie);
     } catch (err) {
       console.error(err);
-      alert(editingId ? t("Échec de la modification du contrôle.") : t("Échec de l'ajout du contrôle."));
+      alert(err?.response?.data?.message || (editingId ? t("Échec de la modification du contrôle.") : t("Échec de l'ajout du contrôle.")));
     } finally {
       setSaving(false);
     }
@@ -267,12 +277,12 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
           onSubmit={handleAdd}
         >
           <BmfEtape numero={1} titre={t("Le résultat")} aide={t("La réponse la plus importante")}>
-            <BmfChamp label={t("Fonctionnement")} large>
+            <BmfChamp label={t("Fonctionnement")} large requis alerte={erreurs.conforme}>
               <BmfChoix
                 nom={t("Conformité")}
                 grand
                 value={form.conforme}
-                onChange={(v) => setForm({ ...form, conforme: v })}
+                onChange={(v) => { setForm({ ...form, conforme: v }); if (erreurs.conforme) setErreurs((x) => ({ ...x, conforme: undefined })); }}
                 options={[
                   { value: 'true', label: t("Fonctionne"), aide: t("L'équipement a passé le test"), icon: CheckCircle, ton: 'ok' },
                   { value: 'false', label: t("Ne fonctionne pas"), aide: t("Une nouvelle réparation sera nécessaire"), icon: XCircle, ton: 'alert' },
@@ -300,12 +310,12 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
           </BmfEtape>
 
           <BmfEtape numero={3} titre={t("Qui, et sur quel équipement ?")}>
-            <BmfChamp label={t("Contrôleur")} htmlFor="ctrl-tech">
+            <BmfChamp label={t("Contrôleur")} htmlFor="ctrl-tech" requis alerte={erreurs.personnel}>
               <SearchableSelect
                 id="ctrl-tech"
                 name="personnelId"
                 value={form.personnelId}
-                onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
+                onChange={(e) => { setForm({ ...form, personnelId: e.target.value }); if (erreurs.personnel) setErreurs((x) => ({ ...x, personnel: undefined })); }}
                 options={personnels}
                 placeholder={t("Tapez un nom...")}
                 emptyMessage={t("Aucun technicien ne correspond")}

@@ -45,6 +45,8 @@ import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { t, tp } from '../../../../i18n';
 import { Modale } from '../../../commun';
 
+const finAvantDebut = (debut, fin) => !!(debut && fin && fin < debut);
+
 const TACHE_ETAT_TONE = { 1: 'blue', 2: 'amber', 3: 'teal', 4: 'green', 10: 'slate' };
 
 const emptyTacheForm = {
@@ -187,6 +189,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.designation.trim()) return;
+    if (finAvantDebut(form.dateDebut, form.dateFin) || finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention)) return;
     const avecArticle = !sansDepot && form.besoinArticle === 'true';
     if (avecArticle) warnIfQuantiteInvalide(articles, form.prestataireArticlesId, form.qte, 'quantité');
 
@@ -484,13 +487,13 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
             <BmfChamp label={t("Début prévu")} htmlFor="tache-d1">
               <BmfDate id="tache-d1" value={form.dateDebut} onChange={(v) => setForm({ ...form, dateDebut: v })} />
             </BmfChamp>
-            <BmfChamp label={t("Fin prévue")} htmlFor="tache-f1">
+            <BmfChamp label={t("Fin prévue")} htmlFor="tache-f1" alerte={finAvantDebut(form.dateDebut, form.dateFin) ? t('La fin prévue est avant le début prévu.') : undefined}>
               <BmfDate id="tache-f1" value={form.dateFin} onChange={(v) => setForm({ ...form, dateFin: v })} />
             </BmfChamp>
             <BmfChamp label={t("Début réel")} aide={t("Quand le travail a vraiment commencé")} htmlFor="tache-d2">
               <BmfDate id="tache-d2" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
             </BmfChamp>
-            <BmfChamp label={t("Fin réelle")} aide={t("Quand le travail a vraiment fini")} htmlFor="tache-f2">
+            <BmfChamp label={t("Fin réelle")} aide={t("Quand le travail a vraiment fini")} htmlFor="tache-f2" alerte={finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention) ? t('La fin réelle est avant le début réel.') : undefined}>
               <BmfDate id="tache-f2" value={form.dateFinIntervention} onChange={(v) => setForm({ ...form, dateFinIntervention: v })} />
             </BmfChamp>
           </BmfEtape>

@@ -36,6 +36,8 @@ const IconeTableau = () => (
 const TRIS = {
   bon: (a, b) => String(a.bon).localeCompare(String(b.bon), undefined, { numeric: true }) || (a.t.ordre ?? 0) - (b.t.ordre ?? 0),
   designation: (a, b) => String(a.t.designation || '').localeCompare(String(b.t.designation || '')),
+  equipement: (a, b) => String(a.equipement || '').localeCompare(String(b.equipement || '')),
+  intervenant: (a, b) => String(a.t.intervenantNom || '').localeCompare(String(b.t.intervenantNom || '')),
   debut: (a, b) => (Date.parse(a.t.dateDebut) || 0) - (Date.parse(b.t.dateDebut) || 0),
   fin: (a, b) => (Date.parse(a.t.dateFin) || 0) - (Date.parse(b.t.dateFin) || 0),
   etat: (a, b) => COLONNES.findIndex((c) => c.etat === a.t.etat) - COLONNES.findIndex((c) => c.etat === b.t.etat),
@@ -66,6 +68,7 @@ export default function BonMaintenanceTachesKanban() {
   const [searchTerm, setSearchTerm] = useState('');
   const [vue, setVue] = useState(lireVue);
   const [filtreEtat, setFiltreEtat] = useState('tous');
+  const [filtreIntervenant, setFiltreIntervenant] = useState('tous');
   const [tri, setTri] = useState({ cle: 'bon', sens: 1 });
 
   const changerVue = (v) => { setVue(v); ecrireVue(v); };
@@ -103,7 +106,7 @@ export default function BonMaintenanceTachesKanban() {
     setTaches((prev) => prev.map((tache_) => (tache_.id === tache.id ? { ...tache_, etat: nouvelEtat } : tache_)));
     try {
       const updated = await bonMaintenanceTacheService.update(tache.id, { ...tache, etat: nouvelEtat });
-      setTaches((prev) => prev.map((tache_) => (tache_.id === updated.id ? updated : tache_)));
+      setTaches((prev) => prev.map((tache_) => (tache_.id === updated.id ? { ...updated, intervenantNom: tache_.intervenantNom } : tache_)));
       return true;
     } catch (err) {
       console.error(err);
@@ -172,18 +175,30 @@ export default function BonMaintenanceTachesKanban() {
     deplacerTache(tache, etat);
   };
 
+  const equipementDe = (tache) => bonsParId[tache.bonMaintenanceId]?.equipementDesignation || '';
+
+  const intervenantsListe = useMemo(() => {
+    const noms = new Set(taches.map((x) => x.intervenantNom).filter(Boolean));
+    return [...noms].sort((a, b) => a.localeCompare(b, 'fr', { sensitivity: 'base' }));
+  }, [taches]);
+  const sansIntervenant = useMemo(() => taches.some((x) => !x.intervenantNom), [taches]);
+
   const filteredTaches = useMemo(() => {
     const terme = searchTerm.trim().toLowerCase();
-    if (!terme) return taches;
     return taches.filter((tache) => {
+      if (filtreIntervenant === 'aucun' && tache.intervenantNom) return false;
+      if (filtreIntervenant !== 'tous' && filtreIntervenant !== 'aucun' && tache.intervenantNom !== filtreIntervenant) return false;
+      if (!terme) return true;
       const bon = bonsParId[tache.bonMaintenanceId];
       return (
         (tache.designation?.toLowerCase() || '').includes(terme)
         || (bon?.num?.toLowerCase() || '').includes(terme)
         || (bon?.titre?.toLowerCase() || '').includes(terme)
+        || (bon?.equipementDesignation?.toLowerCase() || '').includes(terme)
+        || (tache.intervenantNom?.toLowerCase() || '').includes(terme)
       );
     });
-  }, [taches, searchTerm, bonsParId]);
+  }, [taches, searchTerm, bonsParId, filtreIntervenant]);
 
   const tachesParEtat = useMemo(() => {
     const map = {};
@@ -203,7 +218,7 @@ export default function BonMaintenanceTachesKanban() {
   const lignesTableau = useMemo(() => {
     const lignes = filteredTaches
       .filter((tache) => filtreEtat === 'tous' || tache.etat === Number(filtreEtat))
-      .map((tache) => ({ t: tache, bon: nomBon(tache) }));
+      .map((tache) => ({ t: tache, bon: nomBon(tache), equipement: equipementDe(tache) }));
     lignes.sort((a, b) => TRIS[tri.cle](a, b) * tri.sens);
     return lignes;
   }, [filteredTaches, filtreEtat, tri, bonsParId]);
@@ -253,7 +268,7 @@ export default function BonMaintenanceTachesKanban() {
           <Search strokeWidth={2} aria-hidden="true" />
           <input
             type="text"
-            placeholder={t("Rechercher par désignation, numéro ou titre de bon...")}
+            placeholder={t("Rechercher une tâche, un bon, un équipement ou un intervenant...")}
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
           />
@@ -264,7 +279,14 @@ export default function BonMaintenanceTachesKanban() {
             {COLONNES.map((c) => <option key={c.etat} value={c.etat}>{t(c.label)}</option>)}
           </select>
         )}
-        <button className="bmk-reset" onClick={() => { setSearchTerm(''); setFiltreEtat('tous'); }}>{t("Réinitialiser")}</button>
+        <select className="bmk-filtre-etat" value={filtreIntervenant} onChange={(e) => setFiltreIntervenant(e.target.value)} aria-label={t('Filtrer par intervenant')}>
+          <option value="tous">{t('Tous les intervenants')}</option>
+          {intervenantsListe.map((nom) => (
+            <option key={nom} value={nom}>{t('{nom} ({n})', { nom, n: taches.filter((x) => x.intervenantNom === nom && x.etat !== 10).length })}</option>
+          ))}
+          {sansIntervenant && <option value="aucun">{t('Sans intervenant')}</option>}
+        </select>
+        <button className="bmk-reset" onClick={() => { setSearchTerm(''); setFiltreEtat('tous'); setFiltreIntervenant('tous'); }}>{t("Réinitialiser")}</button>
 
         <div className="bmk-vues" role="group" aria-label={t("Affichage")}>
           <button type="button" className={`bmk-vue ${vue === 'tableau' ? 'is-active' : ''}`} aria-pressed={vue === 'tableau'} onClick={() => changerVue('tableau')}>
@@ -283,7 +305,7 @@ export default function BonMaintenanceTachesKanban() {
       ) : vue === 'tableau' ? (
         <div className="bmk-table-carte">
           {lignesTableau.length === 0 ? (
-            <div className="bmk-table-vide">{searchTerm || filtreEtat !== 'tous' ? t('Aucune tâche ne correspond à ces filtres.') : t('Aucune tâche')}</div>
+            <div className="bmk-table-vide">{searchTerm || filtreEtat !== 'tous' || filtreIntervenant !== 'tous' ? t('Aucune tâche ne correspond à ces filtres.') : t('Aucune tâche')}</div>
           ) : (
             <div className="bmk-table-defilement">
               <table className="bmk-table">
@@ -291,6 +313,8 @@ export default function BonMaintenanceTachesKanban() {
                   <tr>
                     {entete('bon', t('Bon'))}
                     {entete('designation', t('Désignation'))}
+                    {entete('equipement', t('Équipement'))}
+                    {entete('intervenant', t('Intervenant'))}
                     {entete('debut', t('Début'))}
                     {entete('fin', t('Fin'))}
                     <th className="bmk-num">{t('Qté')}</th>
@@ -299,10 +323,12 @@ export default function BonMaintenanceTachesKanban() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lignesTableau.map(({ t: tache, bon }) => (
+                  {lignesTableau.map(({ t: tache, bon, equipement }) => (
                     <tr key={tache.id} className={savingId === tache.id ? 'is-saving' : ''}>
                       <td className="bmk-td-bon">{bon}</td>
                       <td className="bmk-td-designation">{tache.ordre != null ? <span className="bmk-ordre">{tache.ordre}.</span> : null} {tache.designation}</td>
+                      <td className="bmk-td-equipement" title={equipement}>{equipement || '—'}</td>
+                      <td>{tache.intervenantNom || <span className="bmk-sans-intervenant">{t('Non affectée')}</span>}</td>
                       <td className="bmk-td-date">{formatDateTime(tache.dateDebut)}</td>
                       <td className="bmk-td-date">{formatDateTime(tache.dateFin)}</td>
                       <td className="bmk-num">{tache.qte ?? '—'}</td>
@@ -351,7 +377,7 @@ export default function BonMaintenanceTachesKanban() {
                           onDragStart={(e) => handleDragStart(e, tache)}
                           onDragEnd={handleDragEnd}
                         >
-                          <div className="bmk-card-bon">{nomBon(tache)}</div>
+                          <div className="bmk-card-bon">{nomBon(tache)}{equipementDe(tache) ? ` · ${equipementDe(tache)}` : ''}</div>
                           <div className="bmk-card-title">
                             {tache.ordre != null ? `${tache.ordre}. ` : ''}{tache.designation}
                           </div>
@@ -363,7 +389,10 @@ export default function BonMaintenanceTachesKanban() {
                           </div>
 
                           <div className="bmk-card-footer">
-                            {tache.qte != null ? <span className="bmk-card-qte">{t('Qté')} {tache.qte}</span> : <span />}
+                            <span className="bmk-card-infos">
+                              {tache.intervenantNom ? <span className="bmk-card-intervenant">{tache.intervenantNom}</span> : null}
+                              {tache.qte != null ? <span className="bmk-card-qte">{t('Qté')} {tache.qte}</span> : null}
+                            </span>
 
                             {selectEtat(tache)}
                           </div>

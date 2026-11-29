@@ -32,6 +32,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import FiltreLieu, { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
+import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import { useActionsReclamation, actionsPossibles, estAffectee, reclamationVerrouillee, nomGroupe, nomTechnicien } from './ReclamationActions';
 import { ICONES_MODULES } from '../../../constants/modules';
@@ -98,9 +99,22 @@ function personnelLabel(r) {
   return nomTechnicien(r);
 }
 
+function equipementLabel(r) {
+  if (r.equipementDesignation) return r.equipementDesignation;
+  return r.lotArticleImmobilistationId != null ? t('Équipement #{id}', { id: r.lotArticleImmobilistationId }) : '';
+}
+
+function codePanneLabel(r) {
+  if (!r.codePanneCode) return '';
+  return r.codePanneLibelle ? `${r.codePanneCode} · ${r.codePanneLibelle}` : r.codePanneCode;
+}
+
 const RECLAMATION_COLUMNS_DEFAULT = [
   { key: 'num',         label: 'Numéro',            visible: true, searchable: true  },
   { key: 'description', label: 'Description',       visible: true, searchable: true  },
+  { key: 'equipement',  label: 'Équipement',        visible: true, searchable: true  },
+  { key: 'codePanne',   label: 'Code panne',        visible: true, searchable: true  },
+  { key: 'lieu',        label: 'Lieu',              visible: false, searchable: true },
   { key: 'service',     label: 'Service',           visible: true, searchable: false },
   { key: 'criticite',   label: 'Criticité',         visible: true, searchable: false },
   { key: 'urgence',     label: 'Urgence',           visible: true, searchable: false },
@@ -115,6 +129,9 @@ function getColumnSearchValue(r, key) {
   switch (key) {
     case 'num':         return r.num || '';
     case 'description': return r.description || '';
+    case 'equipement':  return equipementLabel(r);
+    case 'codePanne':   return codePanneLabel(r);
+    case 'lieu':        return r.lieuChemin || '';
     case 'service':     return r.serviceNom || r.service?.description || '';
     case 'criticite':   return niveauLabel(r.criticite);
     case 'urgence':     return niveauLabel(r.urgence);
@@ -129,7 +146,7 @@ function getColumnSearchValue(r, key) {
 const COLONNES_TEXTE = RECLAMATION_COLUMNS_DEFAULT.map((c) => ({
   cle: c.key,
   label: c.label,
-  filtre: ['num', 'description', 'titre'].includes(c.key) ? 'texte' : (['criticite', 'urgence', 'priorite', 'etat', 'lecture'].includes(c.key) ? 'liste' : undefined),
+  filtre: ['num', 'description', 'titre', 'equipement', 'lieu'].includes(c.key) ? 'texte' : (['criticite', 'urgence', 'priorite', 'etat', 'lecture', 'codePanne'].includes(c.key) ? 'liste' : undefined),
   texte: (r) => (c.key === 'lecture' ? (r.dateLecture ? t('Lu') : t('Non lu')) : t(getColumnSearchValue(r, c.key))),
 }));
 const COLONNE_TEXTE = Object.fromEntries(COLONNES_TEXTE.map((c) => [c.cle, c]));
@@ -137,6 +154,9 @@ const COLONNE_TEXTE = Object.fromEntries(COLONNES_TEXTE.map((c) => [c.cle, c]));
 const SORTABLE_COLUMNS = {
   num:         (r) => r.num || '',
   description: (r) => r.description || '',
+  equipement:  (r) => equipementLabel(r),
+  codePanne:   (r) => r.codePanneCode || '',
+  lieu:        (r) => r.lieuChemin || '',
   service:     (r) => r.serviceNom || r.service?.description || '',
   criticite:   (r) => r.criticite ?? -1,
   urgence:     (r) => r.urgence ?? -1,
@@ -149,7 +169,7 @@ const SORTABLE_COLUMNS = {
 
 export default function Reclamations() {
   const executer = useExecuter();
-  const reclamations = useAppSelector(moduleReclamations.selecteurs.elements);
+  const reclamationsBrutes = useAppSelector(moduleReclamations.selecteurs.elements);
   const statutReclamations = useAppSelector(moduleReclamations.selecteurs.statut);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -160,6 +180,12 @@ export default function Reclamations() {
   const [lieuFilter, setLieuFilter] = useState('');
   const carteLieux = useCarteLieux();
   const dansLieu = useFiltreLieu(carteLieux, lieuFilter);
+  const reclamations = useMemo(() => (carteLieux
+    ? reclamationsBrutes.map((r) => {
+      const lieuChemin = cheminLieu(carteLieux, lieuDeLigne(carteLieux, r.lieuId, r.lotArticleImmobilistationId)) || '';
+      return lieuChemin === (r.lieuChemin || '') ? r : { ...r, lieuChemin };
+    })
+    : reclamationsBrutes), [reclamationsBrutes, carteLieux]);
 
   const [sortColumn, setSortColumn] = useState('date');
   const [sortDirection, setSortDirection] = useState('desc');
@@ -339,6 +365,29 @@ export default function Reclamations() {
   const TABLE_COLUMNS_DEF = {
     num: { cell: (r) => <td key="num" className="liste-num">{r.num || '—'}</td> },
     description: { cell: (r) => <td key="description" className="reclamations-desc-cell">{t(r.description)}</td> },
+    equipement: {
+      cell: (r) => {
+        const nom = equipementLabel(r);
+        if (nom) return <td key="equipement" className="reclamations-equipement-cell" title={nom}>{nom}</td>;
+        return (
+          <td key="equipement" className="reclamations-equipement-cell">
+            {r.lieuChemin
+              ? <span className="reclamations-sans-equipement" title={t('Réclamation sur un lieu, sans équipement')}><MapPin size={13} />{r.lieuChemin}</span>
+              : '—'}
+          </td>
+        );
+      },
+    },
+    codePanne: {
+      cell: (r) => (
+        <td key="codePanne">
+          {r.codePanneCode
+            ? <span className="reclamations-code-panne" title={codePanneLabel(r)}>{r.codePanneCode}</span>
+            : '—'}
+        </td>
+      ),
+    },
+    lieu: { cell: (r) => <td key="lieu" className="reclamations-lieu-cell" title={r.lieuChemin || ''}>{r.lieuChemin || '—'}</td> },
     service: { cell: (r) => <td key="service">{r.serviceNom || r.service?.description || '—'}</td> },
     criticite: { cell: (r) => <td key="criticite">{r.criticite ? <BadgeStatut type="niveau" valeur={r.criticite} taille="petit" /> : '—'}</td> },
     urgence: { cell: (r) => <td key="urgence">{r.urgence ? <BadgeStatut type="niveau" valeur={r.urgence} taille="petit" /> : '—'}</td> },
@@ -623,10 +672,13 @@ export default function Reclamations() {
   const lancerAction = (nom) => actionsRec.lancer(nom, selectedReclamation);
 
   const donneesTableau = () => {
-    const entetes = ['Numéro', 'Description', 'Criticité', 'Urgence', 'Groupe', 'Technicien', 'Date', 'État'].map((e) => t(e));
+    const entetes = ['Numéro', 'Description', 'Équipement', 'Code panne', 'Lieu', 'Criticité', 'Urgence', 'Groupe', 'Technicien', 'Date', 'État'].map((e) => t(e));
     const lignes = filteredReclamations.map((r) => [
       r.num || '',
       (r.description || ''),
+      equipementLabel(r),
+      codePanneLabel(r),
+      r.lieuChemin || '',
       t(niveauLabel(r.criticite)),
       t(niveauLabel(r.urgence)),
       nomGroupe(r),

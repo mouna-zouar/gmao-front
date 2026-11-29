@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { PackageSearch, RefreshCw, ShoppingCart } from 'lucide-react';
 import { useRequete } from '../../../store/hooks';
 import { t, locale } from '../../../i18n';
 import { phraseRaison, tonRaison } from './phrasesDecision';
+import TeteDecision from './TeteDecision';
 import './Decision.css';
 
 const CLE_DELAI = 'gmao.stock.delai-fournisseur';
@@ -21,6 +22,8 @@ const date = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(loca
 /** « Stock : commander quoi, et quand ? ». onCommander reçoit les lignes à mettre dans une commande fournisseur. */
 export default function PrevisionStock({ onCommander }) {
   const [delai, setDelai] = useState(lireDelai);
+  const [ouvert, setOuvert] = useState(false);
+  const idContenu = useId();
   const [saisie, setSaisie] = useState(String(lireDelai()));
   const { donnees, chargement, recharger } = useRequete('previsionsStock', { delaiJours: delai });
   const liste = donnees?.previsions || [];
@@ -40,12 +43,13 @@ export default function PrevisionStock({ onCommander }) {
 
   return (
     <section className="dec-top dec-stock" aria-label={t('Commander quoi, et quand ?')}>
-      <header className="dec-top__tete">
-        <span className="dec-top__icone"><PackageSearch size={18} strokeWidth={2.2} aria-hidden="true" /></span>
-        <div className="dec-top__titres">
-          <h3>{t('Commander quoi, et quand ?')}</h3>
-          <p>{t('Prévision d’après la consommation des 12 derniers mois et les pièces des tâches déjà prévues')}</p>
-        </div>
+      <TeteDecision icone={PackageSearch} titre={t('Commander quoi, et quand ?')}
+        sousTitre={t('Prévision d’après la consommation des 12 derniers mois et les pièces des tâches déjà prévues')}
+        ouvert={ouvert} onBasculer={() => setOuvert((o) => !o)} idContenu={idContenu}
+        compteur={!donnees ? null : urgents.length
+          ? t('{n} à commander maintenant', { n: urgents.length })
+          : t('{n} pièce(s) à surveiller', { n: liste.length })}
+        tonCompteur={urgents.length ? 'rouge' : 'ambre'}>
         <label className="dec-stock__delai">
           {t('Délai fournisseur')}
           <input type="number" min="1" max="180" value={saisie} onChange={(e) => setSaisie(e.target.value)}
@@ -60,12 +64,12 @@ export default function PrevisionStock({ onCommander }) {
         <button type="button" className="dec-top__btn" onClick={() => recharger(true)} title={t('Actualiser')} aria-label={t('Actualiser')}>
           <RefreshCw size={15} className={chargement ? 'dec-tourne' : ''} aria-hidden="true" />
         </button>
-      </header>
+      </TeteDecision>
 
-      {!donnees ? (
-        <ol className="dec-top__liste">{[0, 1].map((i) => <li key={i} className="dec-top__fantome" aria-hidden="true" />)}</ol>
+      {!ouvert ? null : !donnees ? (
+        <ol className="dec-top__liste" id={idContenu}>{[0, 1].map((i) => <li key={i} className="dec-top__fantome" aria-hidden="true" />)}</ol>
       ) : (
-        <ul className="dec-prev__liste">
+        <ul className="dec-prev__liste" id={idContenu}>
           {liste.map((p) => {
             const r = RECOS[p.recommandation] || RECOS.OK;
             const unite = p.unite ? ` ${p.unite}` : '';
