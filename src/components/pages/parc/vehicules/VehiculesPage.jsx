@@ -3,8 +3,8 @@ import { exporterExcel } from '../../../../utils/exportExcel';
 import { DROITS, useDroits } from '../../../../constants/privileges';
 import {
   CheckCircle2, Bookmark, Navigation, Wrench, Ban, XCircle, Tag, Loader2,
-  AlertTriangle, Settings, Truck, AlertOctagon,
-  ArrowLeft, Printer, FileText, Gauge,
+  AlertTriangle, Settings, Truck,
+  Printer, FileText, Gauge,
   Info, History as HistoryIcon, Wallet, ChartColumn, Download, Search, Settings2, SquarePen, Trash2 } from 'lucide-react';
 import vehiculeService from '../../../../services/vehiculeService';
 import { commePage, obtenirVehicules } from '../../../../store/referentiels';
@@ -30,6 +30,24 @@ import { t, tp, locale } from '../../../../i18n';
 import { imprimerListe, imprimerFiche } from '../../../../utils/imprimerListe';
 import './VehiculesPage.css';
 import Pagination from '../../../commun/Pagination';
+import { Badge, Onglets } from '../../../commun';
+import {
+  FicheBloc, FicheContenu, FicheEntete, FicheGrille, FicheLigne, FicheLignes, FichePage,
+} from '../../../commun/FicheDetail';
+import { tonDepuisCouleur } from '../../../commun/ficheTon';
+
+const NATURE_SUIVI = { 0: 'Temps', 1: 'Cycles', 2: 'Distance' };
+const NOTIF_LABELS = { 0: 'Aucune', 1: 'Email', 2: 'SMS', 3: 'Email + SMS' };
+const dateFiche = (d) => (d ? new Date(d).toLocaleDateString(locale()) : '—');
+const kmFiche = (v) => (v == null ? '—' : t('{n} km', { n: Number(v).toLocaleString(locale(), { maximumFractionDigits: 0 }) }));
+
+function Echeance({ date, maintenant }) {
+  if (!date) return <span>—</span>;
+  const jours = Math.ceil((new Date(date).getTime() - maintenant) / 86400000);
+  const ton = jours < 0 ? 'rouge' : jours <= 30 ? 'ambre' : 'vert';
+  const texte = jours < 0 ? t('Expirée depuis {n} j', { n: Math.abs(jours) }) : jours === 0 ? t('Aujourd’hui') : t('Dans {n} j', { n: jours });
+  return <span className="fd-echeance">{dateFiche(date)} <Badge ton={ton}>{texte}</Badge></span>;
+}
 
 const PAGE_SIZE = 10;
 
@@ -80,6 +98,7 @@ export default function VehiculesPage() {
   const [viewMode, setViewMode] = useState('list');
   const [activeTab, setActiveTab] = useState('infos');
   const [isTransitioning, setIsTransitioning] = useState(false);
+  const [maintenantFiche] = useState(() => Date.now());
 
   const [searchTerm, setSearchTerm] = useState('');
   const [etatFilter, setEtatFilter] = useState('all');
@@ -519,266 +538,128 @@ export default function VehiculesPage() {
 
     return (
       <div className={`vehicules-container ${isTransitioning ? 'is-transitioning' : ''}`}>
-        <div className="vd-page">
-
-          <header className="vd-hero">
-            <div className="vd-hero-bg" aria-hidden="true" />
-
-            <div className="vd-hero-content">
-              <div className="vd-hero-topbar">
-                <button
-                  type="button"
-                  className="vd-hero-back"
-                  onClick={handleBackToList}
-                >
-                  <ArrowLeft size={16} strokeWidth={2.4} className="rtl-miroir" />
-                  {t("Retour à la liste")}
+        <FichePage>
+          <FicheEntete
+            icone={Truck}
+            titre={<bdi dir="ltr">{selectedVehicule.matricule || `#${selectedVehicule.id}`}</bdi>}
+            sousTitre={[selectedVehicule.marque, typeLabel(selectedVehicule.type)].filter(Boolean).join(' · ')}
+            badges={(
+              <>
+                <Badge ton={tonDepuisCouleur(etatVehiculeColor(selectedVehicule.etat))}>{t(etatVehiculeLabel(selectedVehicule.etat))}</Badge>
+                <Badge ton={tonDepuisCouleur(criticiteColor(selectedVehicule.criticite))}>
+                  {t('Criticité : {c}', { c: `${selectedVehicule.criticite || 'C3'} · ${t(criticiteLabel(selectedVehicule.criticite))}` })}
+                </Badge>
+                <Badge ton="gris">{km}</Badge>
+              </>
+            )}
+            onRetour={handleBackToList}
+            libelleRetour={t('Retour à la liste')}
+            actions={(
+              <>
+                {peutModifier && (
+                  <button type="button" className="cl-action cl-action--bleu" onClick={openEdit}>
+                    <SquarePen size={18} /> <span>{t('Modifier')}</span>
+                  </button>
+                )}
+                <button type="button" className="cl-action cl-action--gris" onClick={handlePrint}>
+                  <Printer size={18} /> <span>{t('Imprimer')}</span>
                 </button>
+              </>
+            )}
+          />
 
-                <div className="vd-hero-actions">
-                  {peutModifier && (
-                  <button
-                    type="button"
-                    className="vd-hero-btn"
-                    onClick={openEdit}
-                  >
-                    <FileText size={16} strokeWidth={2.4} />
-                    {t("Modifier")}
-                  </button>
-                  )}
-                  <button
-                    type="button"
-                    className="vd-hero-btn"
-                    onClick={handlePrint}
-                  >
-                    <Printer size={16} strokeWidth={2.4} />
-                    {t("Imprimer")}
-                  </button>
-                </div>
-              </div>
+          <Onglets
+            onglets={TABS.map((tab) => ({ cle: tab.key, label: tab.label, icone: tab.icon }))}
+            actif={activeTab}
+            onChanger={setActiveTab}
+            ariaLabel={t('Rubriques de la fiche véhicule')}
+          />
 
-              <div className="vd-hero-main">
-                <div className="vd-hero-left">
-                  <div className="vd-hero-icon">
-                    <Truck size={24} strokeWidth={2.2} />
-                  </div>
-
-                  <div className="vd-hero-text">
-                    <span className="vd-hero-eyebrow">{t("Fiche détaillée")}</span>
-                    <h3 className="vd-hero-title">
-                      {selectedVehicule.matricule || `#${selectedVehicule.id}`}
-                    </h3>
-                    {selectedVehicule.marque && (
-                      <p className="vd-hero-sub">{selectedVehicule.marque}</p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="vd-hero-chips">
-                  <span className="vd-hero-chip">
-                    <Truck size={14} strokeWidth={2.4} />
-                    {typeLabel(selectedVehicule.type)}
-                  </span>
-                  <span className="vd-hero-chip">
-                    <Gauge size={14} strokeWidth={2.4} />
-                    <strong>{km}</strong>
-                  </span>
-                  <span className="vd-hero-chip vd-hero-chip-state">
-                    {t(etatVehiculeLabel(selectedVehicule.etat))}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </header>
-
-          <div className="vd-kpi-grid">
-            <div className="vd-kpi kpi-blue">
-              <div className="vd-kpi-icon">
-                <Truck size={20} strokeWidth={2.3} />
-              </div>
-              <div className="vd-kpi-body">
-                <span className="vd-kpi-value">{typeLabel(selectedVehicule.type)}</span>
-                <span className="vd-kpi-label">{t("Type de véhicule")}</span>
-              </div>
-            </div>
-
-            <div className="vd-kpi kpi-teal">
-              <div className="vd-kpi-icon">
-                <Gauge size={20} strokeWidth={2.3} />
-              </div>
-              <div className="vd-kpi-body">
-                <span className="vd-kpi-value">{km}</span>
-                <span className="vd-kpi-label">{t("Kilométrage actuel")}</span>
-              </div>
-            </div>
-
-            <div className="vd-kpi kpi-amber">
-              <div className="vd-kpi-icon">
-                <AlertOctagon size={20} strokeWidth={2.3} />
-              </div>
-              <div className="vd-kpi-body">
-                <span className="vd-kpi-value">
-                  {selectedVehicule.criticite || 'C3'}
-                </span>
-                <span className="vd-kpi-label">
-                  {t("Criticité")} · {t(criticiteLabel(selectedVehicule.criticite))}
-                </span>
-              </div>
-            </div>
-
-            <div className="vd-kpi kpi-green">
-              <div className="vd-kpi-icon">
-                <CheckCircle2 size={20} strokeWidth={2.3} />
-              </div>
-              <div className="vd-kpi-body">
-                <span className="vd-kpi-value">
-                  {t(etatVehiculeLabel(selectedVehicule.etat))}
-                </span>
-                <span className="vd-kpi-label">{t("État actuel")}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="vd-tabs-container">
-            <nav className="vd-tabs" role="tablist">
-              {TABS.map((tab) => {
-                const TabIcon = tab.icon;
-                const isActive = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-controls={`vd-tabpanel-${tab.key}`}
-                    className={`vd-tab ${isActive ? 'is-active' : ''}`}
-                    onClick={() => setActiveTab(tab.key)}
-                  >
-                    <span className="vd-tab-icon">
-                      <TabIcon size={16} strokeWidth={2.4} />
-                    </span>
-                    <span className="vd-tab-label">{t(tab.label)}</span>
-                  </button>
-                );
-              })}
-            </nav>
-
-            <div className="vd-tab-content">
-
-              {activeTab === 'infos' && (
-                <div
-                  className="vd-tabpanel"
-                  role="tabpanel"
-                  id="vd-tabpanel-infos"
-                >
-                  <div className="vd-card">
-                    <dl className="vd-dl">
-                      <div>
-                        <dt>
-                          <FileText size={13} strokeWidth={2.4} />
-                          {t("Matricule")}
-                        </dt>
-                        <dd>
-                          <span className="vd-mono">
-                            {selectedVehicule.matricule || '—'}
-                          </span>
-                        </dd>
+          <FicheContenu>
+            {activeTab === 'infos' && (
+              <FicheGrille colonnes={2}>
+                <FicheBloc titre={t('Identité')} icone={FileText}>
+                  <FicheLignes>
+                    <FicheLigne label={t('Matricule')} mono>{selectedVehicule.matricule || '—'}</FicheLigne>
+                    <FicheLigne label={t('Marque')}>{selectedVehicule.marque || '—'}</FicheLigne>
+                    <FicheLigne label={t('N° châssis')} mono>{selectedVehicule.numChassis || '—'}</FicheLigne>
+                    <FicheLigne label={t('Type')}>{typeLabel(selectedVehicule.type)}</FicheLigne>
+                    <FicheLigne label={t('Mode de suivi')}>{NATURE_SUIVI[selectedVehicule.nature] ? t(NATURE_SUIVI[selectedVehicule.nature]) : '—'}</FicheLigne>
+                  </FicheLignes>
+                </FicheBloc>
+                <FicheBloc titre={t('État')} icone={CheckCircle2}>
+                  <FicheLignes>
+                    <FicheLigne label={t('État actuel')}>
+                      <Badge ton={tonDepuisCouleur(etatVehiculeColor(selectedVehicule.etat))}>{t(etatVehiculeLabel(selectedVehicule.etat))}</Badge>
+                    </FicheLigne>
+                    <FicheLigne label={t('Criticité')}>
+                      <Badge ton={tonDepuisCouleur(criticiteColor(selectedVehicule.criticite))}>
+                        {selectedVehicule.criticite || 'C3'} · {t(criticiteLabel(selectedVehicule.criticite))}
+                      </Badge>
+                    </FicheLigne>
+                    <FicheLigne label={t('Prochain événement')}>{dateFiche(selectedVehicule.dateProchEvt)}</FicheLigne>
+                    <FicheLigne label={t('Notification')}>
+                      {t(NOTIF_LABELS[selectedVehicule.notif] || 'Aucune')}
+                      {selectedVehicule.notifNbrJr ? ` · ${t('{n} j avant', { n: selectedVehicule.notifNbrJr })}` : ''}
+                    </FicheLigne>
+                  </FicheLignes>
+                </FicheBloc>
+                <FicheBloc titre={t('Kilométrage et vidange')} icone={Gauge}>
+                  <FicheLignes>
+                    <FicheLigne label={t('Kilométrage actuel')}>{km}</FicheLigne>
+                    <FicheLigne label={t('Dernière vidange')}>
+                      {dateFiche(selectedVehicule.dateDernierVidange)}{selectedVehicule.kmDernierVidange != null ? ` · ${kmFiche(selectedVehicule.kmDernierVidange)}` : ''}
+                    </FicheLigne>
+                    <FicheLigne label={t('Prochaine vidange')}>
+                      {selectedVehicule.kmProchainVidange != null ? kmFiche(selectedVehicule.kmProchainVidange) : dateFiche(selectedVehicule.dateProchainVidange)}
+                    </FicheLigne>
+                  </FicheLignes>
+                  {selectedVehicule.kmDernierVidange != null && selectedVehicule.kmProchainVidange > selectedVehicule.kmDernierVidange && selectedVehicule.kilometrage != null && (() => {
+                    const total = selectedVehicule.kmProchainVidange - selectedVehicule.kmDernierVidange;
+                    const fait = Math.min(100, Math.max(0, ((selectedVehicule.kilometrage - selectedVehicule.kmDernierVidange) / total) * 100));
+                    const reste = selectedVehicule.kmProchainVidange - selectedVehicule.kilometrage;
+                    return (
+                      <div className="fd-jauge">
+                        <div className={`fd-jauge-barre ${reste < 0 ? 'fd-ton--rouge' : fait >= 85 ? 'fd-ton--ambre' : ''}`} aria-hidden="true"><span style={{ width: `${fait}%` }} /></div>
+                        <p>{reste < 0 ? t('Vidange dépassée de {km}', { km: kmFiche(-reste) }) : t('Encore {km} avant la vidange', { km: kmFiche(reste) })}</p>
                       </div>
-                      <div>
-                        <dt>
-                          <Truck size={13} strokeWidth={2.4} />
-                          {t("Marque")}
-                        </dt>
-                        <dd>{selectedVehicule.marque || '—'}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <FileText size={13} strokeWidth={2.4} />
-                          {t("N° Châssis")}
-                        </dt>
-                        <dd>
-                          <span className="vd-mono">
-                            {selectedVehicule.numChassis || '—'}
-                          </span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <Truck size={13} strokeWidth={2.4} />
-                          {t("Type")}
-                        </dt>
-                        <dd>{typeLabel(selectedVehicule.type)}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <Gauge size={13} strokeWidth={2.4} />
-                          {t("Kilométrage")}
-                        </dt>
-                        <dd>{km}</dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <AlertOctagon size={13} strokeWidth={2.4} />
-                          {t("Criticité")}
-                        </dt>
-                        <dd>
-                          <span className={`vehicules-pill color-${criticiteColor(selectedVehicule.criticite)}`}>
-                            {selectedVehicule.criticite || 'C3'} · {t(criticiteLabel(selectedVehicule.criticite))}
-                          </span>
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>
-                          <CheckCircle2 size={13} strokeWidth={2.4} />
-                          {t("État actuel")}
-                        </dt>
-                        <dd>
-                          <span className={`vehicules-pill color-${etatVehiculeColor(selectedVehicule.etat)}`}>
-                            {t(etatVehiculeLabel(selectedVehicule.etat))}
-                          </span>
-                        </dd>
-                      </div>
-                    </dl>
-                  </div>
-                </div>
-              )}
+                    );
+                  })()}
+                </FicheBloc>
+                <FicheBloc titre={t('Échéances')} icone={AlertTriangle}>
+                  <FicheLignes>
+                    <FicheLigne label={t('Assurance')}><Echeance date={selectedVehicule.dateProchainAssurance} maintenant={maintenantFiche} /></FicheLigne>
+                    <FicheLigne label={t('Visite technique')}><Echeance date={selectedVehicule.dateProchainVisiteTech} maintenant={maintenantFiche} /></FicheLigne>
+                    <FicheLigne label={t('Vignette')}><Echeance date={selectedVehicule.dateProchainVignette} maintenant={maintenantFiche} /></FicheLigne>
+                    <FicheLigne label={t('Vidange (date)')}><Echeance date={selectedVehicule.dateProchainVidange} maintenant={maintenantFiche} /></FicheLigne>
+                  </FicheLignes>
+                </FicheBloc>
+              </FicheGrille>
+            )}
 
-              {activeTab === 'maintenance' && (
-                <div
-                  className="vd-tabpanel"
-                  role="tabpanel"
-                  id="vd-tabpanel-maintenance"
-                >
-                  <VehiculeMaintenancePanel
-                    vehicule={selectedVehicule}
-                    onOpenBon={(bonId) => { window.location.href = `/bons-maintenance?id=${bonId}`; }}
-                    onBonCree={handleBonCree}
-                  />
-                </div>
-              )}
+            {activeTab === 'maintenance' && (
+              <FicheBloc titre={t('Maintenance préventive')} icone={Wrench}>
+                <VehiculeMaintenancePanel
+                  vehicule={selectedVehicule}
+                  onOpenBon={(bonId) => { window.location.href = `/bons-maintenance?id=${bonId}`; }}
+                  onBonCree={handleBonCree}
+                />
+              </FicheBloc>
+            )}
 
-              {activeTab === 'historique' && (
-                <div
-                  className="vd-tabpanel"
-                  role="tabpanel"
-                  id="vd-tabpanel-historique"
-                >
-                  <VehiculeKilometrageHistorique vehiculeId={selectedVehicule.id} />
-                </div>
-              )}
+            {activeTab === 'historique' && (
+              <FicheBloc titre={t('Historique du compteur')} icone={HistoryIcon}>
+                <VehiculeKilometrageHistorique vehiculeId={selectedVehicule.id} />
+              </FicheBloc>
+            )}
 
-              {activeTab === 'cout' && (
-                <div
-                  className="vd-tabpanel"
-                  role="tabpanel"
-                  id="vd-tabpanel-cout"
-                >
-                  <VehiculeCoutOnglet vehicule={selectedVehicule} />
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
+            {activeTab === 'cout' && (
+              <FicheBloc titre={t('Coût')} icone={Wallet}>
+                <VehiculeCoutOnglet vehicule={selectedVehicule} />
+              </FicheBloc>
+            )}
+          </FicheContenu>
+        </FichePage>
 
         <VehiculeModal
           isOpen={modalOpen}

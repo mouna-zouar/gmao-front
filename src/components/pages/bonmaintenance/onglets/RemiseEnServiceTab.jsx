@@ -23,6 +23,10 @@ import {
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
 import bonMaintenanceRemiseEnServiceService from '../../../../services/bonMaintenanceRemiseEnServiceService';
 import authService from '../../../../services/Authservice';
+// Styles des listes / décisions : nécessaires aussi quand l'onglet est ouvert
+// hors de la fiche du bon (ex. « Remise en service » depuis les réclamations).
+import '../Bonmaintenancedetails.css';
+import '../BmdEpure.css';
 import '../BmdRemise.css';
 import { obtenirEquipements } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';

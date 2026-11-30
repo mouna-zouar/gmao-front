@@ -40,3 +40,12 @@
 .vmd-page .rcx-bons-entete h2 .vmd-icone-titre { margin: 0; flex: none; }
 .vmd-page .rcx-bons-entete h2 .vmd-compte { margin: 0; vertical-align: 0; }
 .vmd-table td:first-child { white-space: nowrap; }
+
+/* Fiche au style GMAO (fiche équipement) */
+.vmd-page .vmd-titre { outline: none; }
+.vmd-page .vmd-erreur { margin: 0; background: var(--g-alerte-50, #fdecec); color: var(--g-alerte-700, #a8262d); }
+.vmd-page .vmd-sous { color: var(--g-slate-500); }
+.vmd-page .vmd-total td { font-weight: 800; color: var(--g-slate-900); background: var(--g-slate-50); }
+.vmd-page .eqf-table td .tb-badge + .tb-badge { margin-inline-start: 4px; }
+.vmd-page .rcx-tourne { animation: vmd-tourne 0.9s linear infinite; }
+@keyframes vmd-tourne { to { transform: rotate(360deg); } }
