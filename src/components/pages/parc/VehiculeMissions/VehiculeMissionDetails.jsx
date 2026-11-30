@@ -1,9 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowLeft, ArrowRight, Edit, Printer, Navigation, Car, User, MapPin, Calendar, Gauge, Fuel,
-  Receipt, FileText, Clock, Play, CheckCircle2, XCircle, Check, Flag, Loader2, AlertCircle,
-  AlertTriangle, Timer,
+  ArrowLeft, Edit, Printer, Navigation, Car, Calendar, Gauge, Fuel,
+  Receipt, FileText, Play, Flag, Loader2, AlertCircle,
+  AlertTriangle, Info, ClipboardCheck, Route as RouteIcon,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Badge, Onglets } from '../../../commun';
+import {
+  FicheBloc, FicheContenu, FicheEntete, FicheGrille, FicheLigne, FicheLignes, FichePage,
+} from '../../../commun/FicheDetail';
+import vehiculeControleService from '../../../../services/vehiculeControleService';
+import { RESULTATS as RESULTATS_CONTROLE, libelleCarburant, libelleType as libelleControle } from '../Controles/checklist';
 import vehiculeBonCarburantService from '../../../../services/vehiculeBonCarburantService';
 import vehiculeAmendeService from '../../../../services/Vehiculeamendeservice';
 import { carburantTypeLabel } from '../../../../constants/carburantType';
@@ -14,12 +21,12 @@ import '../../Reclamations/Reclamationdetails.css';
 import './VehiculeMissionDetails.css';
 
 const ETAT_EN_CLAIR = {
-  0: { texte: 'Planifiée', ton: 'action' },
-  1: { texte: 'En cours', ton: 'attention' },
-  2: { texte: 'Terminée', ton: 'ok' },
-  3: { texte: 'Annulée', ton: 'alerte' },
+  0: { texte: 'Planifiée', ton: 'bleu' },
+  1: { texte: 'En cours', ton: 'ambre' },
+  2: { texte: 'Terminée', ton: 'vert' },
+  3: { texte: 'Annulée', ton: 'rouge' },
 };
-const STATUT_AMENDE_TON = { 0: 'attention', 1: 'info', 2: 'ok', 3: 'neutre' };
+const STATUT_AMENDE_TON = { 0: 'ambre', 1: 'bleu', 2: 'vert', 3: 'gris' };
 
 const nombre = (v, dec = 0) =>
   v == null || v === '' || isNaN(Number(v)) ? '—' : Number(v).toLocaleString(locale(), { minimumFractionDigits: dec, maximumFractionDigits: dec });
@@ -42,38 +49,6 @@ function duree(debut, fin) {
 }
 const nomPersonne = (p) => (p ? `${p.nom || ''} ${p.prenom || ''}`.trim() : null);
 
-function construireParcours(m) {
-  const annulee = m.etat === 3;
-  const demarree = m.etat >= 1 && m.etat !== 3 || !!m.dateDebutReel;
-  const terminee = m.etat === 2;
-  const etapes = [
-    { key: 'planifiee', label: 'Planifiée', icon: Calendar, statut: 'fait', detail: m.dateCreation ? t('Créée le {d}', { d: dateSeule(m.dateCreation) }) : t('Mission enregistrée') },
-    {
-      key: 'demarree', label: 'Démarrée', icon: Play,
-      statut: demarree ? (m.etat === 1 ? 'actuel' : 'fait') : annulee ? 'barre' : 'actuel',
-      detail: m.dateDebutReel ? dateHeure(m.dateDebutReel) : t('Départ prévu {d}', { d: dateHeure(m.dateDebut) }),
-    },
-    {
-      key: 'terminee', label: 'Terminée', icon: Flag,
-      statut: terminee ? 'fait' : annulee ? 'barre' : 'avenir',
-      detail: m.dateFinReel ? dateHeure(m.dateFinReel) : t('Retour prévu {d}', { d: dateHeure(m.dateFin) }),
-    },
-  ];
-  if (annulee) etapes.push({ key: 'annulee', label: 'Annulée', icon: XCircle, statut: 'probleme', detail: m.motifExecution || t('Mission annulée') });
-  if (m.etat === 0) etapes[0].statut = 'fait';
-  return etapes;
-}
-
-function prochaineAction(m, parcouru) {
-  switch (m.etat) {
-    case 0: return { ton: 'action', icon: Play, titre: 'Démarrer la mission', texte: 'Le véhicule part : démarrez la mission pour relever le kilométrage de départ.', bouton: { label: 'Démarrer', action: 'demarrer' } };
-    case 1: return { ton: 'action', icon: Flag, titre: 'Terminer la mission', texte: 'Au retour du véhicule, saisissez le kilométrage de retour pour clôturer la mission.', bouton: { label: 'Terminer', action: 'terminer' } };
-    case 2: return { ton: 'fini', icon: CheckCircle2, titre: 'Mission terminée', texte: parcouru != null ? t('{km} km parcourus. Les pleins et les amendes restent modifiables depuis la mission.', { km: nombre(parcouru) }) : 'Les pleins et les amendes restent modifiables depuis la mission.' };
-    case 3: return { ton: 'neutre', icon: XCircle, titre: 'Mission annulée', texte: m.motifExecution || 'Cette mission a été annulée.' };
-    default: return null;
-  }
-}
-
 export default function VehiculeMissionDetails({
   mission, vehicule, conducteur, source, destination, version = 0,
   onBack, onModifier, onDemarrer, onTerminer, onTracage,
@@ -82,6 +57,8 @@ export default function VehiculeMissionDetails({
   const [amendes, setAmendes] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
+  const [controles, setControles] = useState([]);
+  const [onglet, setOnglet] = useState('infos');
   const titreRef = useRef(null);
 
   useEffect(() => {
@@ -92,10 +69,12 @@ export default function VehiculeMissionDetails({
     Promise.allSettled([
       vehiculeBonCarburantService.getByMission(mission.id),
       vehiculeAmendeService.getByMission(mission.id),
-    ]).then(([b, a]) => {
+      vehiculeControleService.getByMission(mission.id),
+    ]).then(([b, a, c]) => {
       if (annule) return;
       setBons(b.status === 'fulfilled' ? b.value : []);
       setAmendes(a.status === 'fulfilled' ? a.value : []);
+      setControles(c.status === 'fulfilled' ? c.value || [] : []);
       if (b.status === 'rejected' || a.status === 'rejected') setErreur(t('Une partie des informations n’a pas pu être chargée.'));
     }).finally(() => { if (!annule) setChargement(false); });
     return () => { annule = true; };
@@ -134,22 +113,11 @@ export default function VehiculeMissionDetails({
   const fin = mission.dateFinReel || mission.dateFin;
   const nomConducteur = nomPersonne(conducteur) || mission.conducteurNom || null;
   const nomVehicule = vehicule ? [vehicule.matricule, vehicule.marque, vehicule.modele].filter(Boolean).join(' · ') : null;
-  const etapes = construireParcours(mission);
-  const action = prochaineAction(mission, parcouru);
-  const ActionIcon = action?.icon;
-
-  const executer = (a) => {
-    if (a?.action === 'demarrer') onDemarrer?.();
-    if (a?.action === 'terminer') onTerminer?.();
-  };
-
-  const vitaux = [
-    { key: 'etat', icon: FileText, label: 'État', valeur: t(etat.texte), ton: etat.ton },
-    { key: 'duree', icon: Timer, label: 'Durée', valeur: duree(debut, fin) || '—', ton: 'neutre' },
-    { key: 'km', icon: Gauge, label: 'Distance parcourue', valeur: parcouru != null ? `${nombre(parcouru)} ${t('km')}` : '—', ton: parcouru != null ? 'action' : 'neutre' },
-    { key: 'carburant', icon: Fuel, label: 'Carburant', valeur: `${nombre(totaux.carburant, 2)} ${t('DT')}`, ton: bons.length ? 'attention' : 'neutre' },
-    { key: 'conso', icon: Gauge, label: 'Consommation', valeur: conso != null ? `${nombre(conso, 1)} ${t('L/100 km')}` : '—', ton: 'neutre' },
-    { key: 'amendes', icon: Receipt, label: 'Amendes', valeur: amendes.length ? `${nombre(totaux.montantAmendes, 3)} ${t('DT')}` : t('Aucune'), ton: totaux.aRegler ? 'alerte' : amendes.length ? 'ok' : 'neutre' },
+  const onglets = [
+    { cle: 'infos', label: t('Informations'), icone: Info },
+    { cle: 'pleins', label: t('Bons de carburant'), icone: Fuel, n: bons.length },
+    { cle: 'amendes', label: t('Amendes'), icone: Receipt, n: amendes.length, ton: totaux.aRegler ? 'rouge' : undefined },
+    { cle: 'controles', label: t('États des lieux'), icone: ClipboardCheck, n: controles.length },
   ];
 
   const imprimer = () => {
@@ -199,116 +167,100 @@ export default function VehiculeMissionDetails({
     });
   };
 
+  const chargementBloc = <p className="fd-vide"><Loader2 size={16} className="rcx-tourne" /> {t('Chargement...')}</p>;
+
   return (
-    <div className="rcx-page vmd-page">
-      <div className="rcx-barre">
-        <button type="button" className="rcx-btn rcx-btn--clair" onClick={onBack}>
-          <ArrowLeft size={18} className="vmd-retour" /> {t('Toutes les missions')}
-        </button>
-        <div className="rcx-barre-droite">
-          {onModifier && (
-            <button type="button" className="rcx-btn rcx-btn--clair" onClick={onModifier}>
-              <Edit size={17} /> {t('Modifier')}
-            </button>
-          )}
-          {onTracage && (
-            <button type="button" className="rcx-btn rcx-btn--clair" onClick={onTracage}>
-              <Navigation size={17} /> {t('Traçage')}
-            </button>
-          )}
-          <button type="button" className="rcx-btn rcx-btn--clair" onClick={imprimer} disabled={chargement}>
-            <Printer size={17} /> {t('Imprimer la fiche')}
-          </button>
-        </div>
-      </div>
+    <FichePage className="vmd-page">
+      <FicheEntete
+        icone={RouteIcon}
+        titre={<span tabIndex={-1} ref={titreRef} className="vmd-titre">{titre}</span>}
+        sousTitre={<>{ltr(ref)} · {source?.nom || '—'} → {destination?.nom || '—'}</>}
+        badges={(
+          <>
+            <Badge ton={etat.ton}>{t(etat.texte)}</Badge>
+            <Badge ton="gris">{dateHeure(debut)} → {dateHeure(fin)}</Badge>
+            {parcouru != null && <Badge ton="teal">{nombre(parcouru)} {t('km')}</Badge>}
+            {totaux.aRegler > 0 && <Badge ton="rouge">{t('{n} amende(s) à régler', { n: totaux.aRegler })}</Badge>}
+          </>
+        )}
+        onRetour={onBack}
+        libelleRetour={t('Toutes les missions')}
+        actions={(
+          <>
+            {mission.etat === 0 && onDemarrer && (
+              <button type="button" className="cl-action cl-action--vert" onClick={onDemarrer}><Play size={18} /> <span>{t('Démarrer')}</span></button>
+            )}
+            {mission.etat === 1 && onTerminer && (
+              <button type="button" className="cl-action cl-action--violet" onClick={onTerminer}><Flag size={18} /> <span>{t('Terminer')}</span></button>
+            )}
+            {onModifier && (
+              <button type="button" className="cl-action cl-action--bleu" onClick={onModifier}><Edit size={18} /> <span>{t('Modifier')}</span></button>
+            )}
+            {onTracage && (
+              <button type="button" className="cl-action cl-action--teal" onClick={onTracage}><Navigation size={18} /> <span>{t('Traçage')}</span></button>
+            )}
+            <button type="button" className="cl-action cl-action--gris" onClick={imprimer} disabled={chargement}><Printer size={18} /> <span>{t('Imprimer')}</span></button>
+          </>
+        )}
+      />
 
-      <section className="rcx-identite" aria-label={t('Informations générales de la mission')}>
-        <div className={`rcx-bracelet rcx-ton--${etat.ton}`}>
-          <span className="rcx-bracelet-etat">{t(etat.texte)}</span>
-          <span className="rcx-bracelet-num">{ltr(ref)}</span>
-          <span className="rcx-bracelet-trou" aria-hidden="true" />
-        </div>
+      {erreur && <p className="vmd-erreur"><AlertTriangle size={16} /> {erreur}</p>}
 
-        <h1 className="rcx-titre" tabIndex={-1} ref={titreRef}>{titre}</h1>
-        <p className="rcx-resume vmd-trajet">
-          <MapPin size={17} /> <strong>{source?.nom || '—'}</strong>
-          <ArrowRight size={16} className="vmd-fleche" /> <strong>{destination?.nom || '—'}</strong>
-          <span className="vmd-periode">{dateHeure(debut)} <ArrowRight size={13} className="vmd-fleche" /> {dateHeure(fin)}</span>
-        </p>
+      <Onglets onglets={onglets} actif={onglet} onChanger={setOnglet} ariaLabel={t('Rubriques de la mission')} />
 
-        {mission.commentaire && (
-          <figure className="rcx-citation">
-            <figcaption>{t('Observations')}</figcaption>
-            <blockquote>{mission.commentaire}</blockquote>
-          </figure>
+      <FicheContenu>
+        {onglet === 'infos' && (
+          <FicheGrille colonnes={2}>
+            <FicheBloc titre={t('Mission')} icone={FileText}>
+              <FicheLignes>
+                <FicheLigne label={t('Numéro')} mono>{ltr(ref)}</FicheLigne>
+                <FicheLigne label={t('État')}><Badge ton={etat.ton}>{t(etat.texte)}</Badge></FicheLigne>
+                <FicheLigne label={t('Départ')}>{source?.nom || '—'}</FicheLigne>
+                <FicheLigne label={t('Destination')}>{destination?.nom || '—'}</FicheLigne>
+                <FicheLigne label={t('Créée le')}>{dateSeule(mission.dateCreation)}{mission.personnelCreationNom ? ` · ${mission.personnelCreationNom}` : ''}</FicheLigne>
+                {mission.motif && <FicheLigne label={t('Motif')}>{mission.motif}</FicheLigne>}
+                {mission.motifExecution && <FicheLigne label={t("Motif d'exécution")}>{mission.motifExecution}</FicheLigne>}
+                {mission.commentaire && <FicheLigne label={t('Observations')}>{mission.commentaire}</FicheLigne>}
+              </FicheLignes>
+            </FicheBloc>
+            <FicheBloc titre={t('Véhicule et conducteur')} icone={Car}>
+              <FicheLignes>
+                <FicheLigne label={t('Véhicule')}>{vehicule?.matricule ? <bdi dir="ltr">{vehicule.matricule}</bdi> : '—'}</FicheLigne>
+                <FicheLigne label={t('Marque')}>{vehicule?.marque || '—'}</FicheLigne>
+                <FicheLigne label={t('Conducteur')}>{nomConducteur || '—'}</FicheLigne>
+                <FicheLigne label={t('Matricule conducteur')} mono>{conducteur?.matricule || '—'}</FicheLigne>
+              </FicheLignes>
+            </FicheBloc>
+            <FicheBloc titre={t('Période et kilométrage')} icone={Calendar}>
+              <FicheLignes>
+                <FicheLigne label={t('Départ prévu')}>{dateHeure(mission.dateDebut)}</FicheLigne>
+                <FicheLigne label={t('Retour prévu')}>{dateHeure(mission.dateFin)}</FicheLigne>
+                <FicheLigne label={t('Départ réel')}>{dateHeure(mission.dateDebutReel)}</FicheLigne>
+                <FicheLigne label={t('Retour réel')}>{dateHeure(mission.dateFinReel)}</FicheLigne>
+                <FicheLigne label={t('Kilométrage départ')}>{mission.kilometrageDepart != null ? `${nombre(mission.kilometrageDepart)} ${t('km')}` : '—'}</FicheLigne>
+                <FicheLigne label={t('Kilométrage retour')}>{mission.kilometrageRetour != null ? `${nombre(mission.kilometrageRetour)} ${t('km')}` : '—'}</FicheLigne>
+              </FicheLignes>
+            </FicheBloc>
+            <FicheBloc titre={t('Bilan')} icone={Gauge}>
+              <FicheLignes>
+                <FicheLigne label={t('Durée')}>{duree(debut, fin) || '—'}</FicheLigne>
+                <FicheLigne label={t('Distance parcourue')}>{parcouru != null ? `${nombre(parcouru)} ${t('km')}` : '—'}</FicheLigne>
+                <FicheLigne label={t('Carburant')}>{`${nombre(totaux.carburant, 2)} ${t('DT')}`}{totaux.litres ? ` · ${nombre(totaux.litres, 2)} L` : ''}</FicheLigne>
+                <FicheLigne label={t('Consommation')}>{conso != null ? `${nombre(conso, 1)} ${t('L/100 km')}` : '—'}</FicheLigne>
+                <FicheLigne label={t('Amendes')}>
+                  {amendes.length ? <Badge ton={totaux.aRegler ? 'rouge' : 'vert'}>{`${nombre(totaux.montantAmendes, 3)} ${t('DT')}`}</Badge> : t('Aucune')}
+                </FicheLigne>
+              </FicheLignes>
+            </FicheBloc>
+          </FicheGrille>
         )}
 
-        <dl className="rcx-fiche">
-          <div><dt><Car size={15} /> {t('Véhicule')}</dt><dd>{vehicule ? <bdi>{nomVehicule}</bdi> : '—'}</dd></div>
-          <div><dt><User size={15} /> {t('Conducteur')}</dt><dd>{nomConducteur || '—'}{conducteur?.matricule ? <small className="vmd-sous"> · {conducteur.matricule}</small> : null}</dd></div>
-          <div><dt><Calendar size={15} /> {t('Créée le')}</dt><dd>{dateSeule(mission.dateCreation)}{mission.personnelCreationNom ? <small className="vmd-sous"> · {mission.personnelCreationNom}</small> : null}</dd></div>
-        </dl>
-      </section>
-
-      <div className="rcx-grille">
-        <div className="rcx-col-principale">
-          <section className="rcx-parcours" aria-label={t('Parcours de la mission')}>
-            <div className="rcx-parcours-entete">
-              <h2>{t('Parcours de la mission')}</h2>
-              <span className="rcx-parcours-compte">
-                {mission.etat === 2 ? t('Terminé') : mission.etat === 3 ? t('Annulée') : t('Étape {n} sur {total}', { n: mission.etat === 1 ? 2 : 1, total: 3 })}
-              </span>
-            </div>
-            <ol className="rcx-ligne" style={{ '--rcx-p': mission.etat === 2 ? 1 : mission.etat === 1 ? 0.5 : 0 }}>
-              {etapes.map((e) => {
-                const Icon = e.statut === 'fait' ? Check : e.statut === 'probleme' ? XCircle : e.icon;
-                return (
-                  <li key={e.key} className={`rcx-station is-${e.statut}`}>
-                    <span className="rcx-station-point" aria-hidden="true"><Icon size={18} strokeWidth={2.4} /></span>
-                    <span className="rcx-station-nom">{t(e.label)}</span>
-                    <span className="rcx-station-aide">{e.detail}</span>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-
-          {action && (
-            <div className="rcx-duo rcx-duo--seul">
-              <section className={`rcx-maintenant rcx-maintenant--${action.ton}`} aria-label={t('À faire maintenant')}>
-                <span className="rcx-maintenant-icone"><ActionIcon size={26} /></span>
-                <p className="rcx-maintenant-sur">{mission.etat <= 1 ? t('À faire maintenant') : t('Situation')}</p>
-                <h2 className="rcx-maintenant-titre">{t(action.titre)}</h2>
-                <p className="rcx-maintenant-texte">{t(action.texte)}</p>
-                {action.bouton && ({ demarrer: onDemarrer, terminer: onTerminer })[action.bouton.action] && (
-                  <div className="rcx-maintenant-actions">
-                    <button type="button" className="rcx-btn rcx-btn--principal" onClick={() => executer(action.bouton)}>
-                      {t(action.bouton.label)}
-                    </button>
-                  </div>
-                )}
-              </section>
-            </div>
-          )}
-
-          {erreur && <p className="vmd-erreur"><AlertTriangle size={16} /> {erreur}</p>}
-
-          <section className="rcx-bons" aria-label={t('Bons de carburant')}>
-            <div className="rcx-bons-entete">
-              <h2><Fuel size={19} className="vmd-icone-titre" /> {t('Bons de carburant')} <span className="vmd-compte">{bons.length}</span></h2>
-              {onModifier && (
-                <button type="button" className="rcx-btn rcx-btn--fantome" onClick={onModifier}>
-                  <Edit size={16} /> {t('Gérer les pleins')}
-                </button>
-              )}
-            </div>
-            {chargement ? (
-              <div className="rcx-vide"><p><Loader2 size={18} className="rcx-tourne" /> {t('Chargement...')}</p></div>
-            ) : bons.length === 0 ? (
-              <div className="rcx-vide"><p>{t('Aucun plein pour cette mission.')}</p></div>
-            ) : (
-              <div className="vmd-table-wrap">
-                <table className="vmd-table">
+        {onglet === 'pleins' && (
+          <FicheBloc titre={t('Bons de carburant')} icone={Fuel}
+            action={onModifier ? <button type="button" className="cl-action" onClick={onModifier}><Edit size={16} /> <span>{t('Gérer les pleins')}</span></button> : null}>
+            {chargement ? chargementBloc : bons.length === 0 ? <p className="fd-vide">{t('Aucun plein pour cette mission.')}</p> : (
+              <div className="eqf-table-cadre">
+                <table className="eqf-table">
                   <thead>
                     <tr>
                       <th>{t('Date')}</th><th>{t('Station')}</th><th>{t('Carburant')}</th>
@@ -326,36 +278,25 @@ export default function VehiculeMissionDetails({
                         <td className="vmd-num"><strong>{nombre(b.montant, 2)} {t('DT')}</strong></td>
                       </tr>
                     ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
+                    <tr className="vmd-total">
                       <td colSpan={3}>{t('Total')}</td>
                       <td className="vmd-num">{nombre(totaux.litres, 2)}</td>
                       <td />
                       <td className="vmd-num">{nombre(totaux.carburant, 2)} {t('DT')}</td>
                     </tr>
-                  </tfoot>
+                  </tbody>
                 </table>
               </div>
             )}
-          </section>
+          </FicheBloc>
+        )}
 
-          <section className="rcx-bons" aria-label={t('Amendes')}>
-            <div className="rcx-bons-entete">
-              <h2><Receipt size={19} className="vmd-icone-titre" /> {t('Amendes')} <span className="vmd-compte">{amendes.length}</span></h2>
-              {onModifier && (
-                <button type="button" className="rcx-btn rcx-btn--fantome" onClick={onModifier}>
-                  <Edit size={16} /> {t('Gérer les amendes')}
-                </button>
-              )}
-            </div>
-            {chargement ? (
-              <div className="rcx-vide"><p><Loader2 size={18} className="rcx-tourne" /> {t('Chargement...')}</p></div>
-            ) : amendes.length === 0 ? (
-              <div className="rcx-vide"><p>{t('Aucune amende pour cette mission.')}</p></div>
-            ) : (
-              <div className="vmd-table-wrap">
-                <table className="vmd-table">
+        {onglet === 'amendes' && (
+          <FicheBloc titre={t('Amendes')} icone={Receipt}
+            action={onModifier ? <button type="button" className="cl-action" onClick={onModifier}><Edit size={16} /> <span>{t('Gérer les amendes')}</span></button> : null}>
+            {chargement ? chargementBloc : amendes.length === 0 ? <p className="fd-vide">{t('Aucune amende pour cette mission.')}</p> : (
+              <div className="eqf-table-cadre">
+                <table className="eqf-table">
                   <thead>
                     <tr>
                       <th>{t('N°')}</th><th>{t("Date de l'infraction")}</th><th>{t('Type')}</th><th>{t('Lieu')}</th>
@@ -370,60 +311,50 @@ export default function VehiculeMissionDetails({
                         <td>{t(TYPES_INFRACTION[a.type] ?? '—')}</td>
                         <td>{a.lieu || '—'}</td>
                         <td>
-                          <span className={`rcx-pastille rcx-ton--${STATUT_AMENDE_TON[a.statut] ?? 'neutre'}`}>{t(STATUTS_AMENDE[a.statut] ?? '—')}</span>
-                          {a.enRetard && <span className="rcx-pastille rcx-ton--alerte vmd-pastille">{t('En retard')}</span>}
+                          <Badge ton={STATUT_AMENDE_TON[a.statut] ?? 'gris'}>{t(STATUTS_AMENDE[a.statut] ?? '—')}</Badge>
+                          {a.enRetard && <> <Badge ton="rouge">{t('En retard')}</Badge></>}
                         </td>
                         <td>{dateSeule(a.dateLimitePaiement)}</td>
                         <td className="vmd-num"><strong>{nombre(a.montant, 3)} {t('DT')}</strong></td>
                       </tr>
                     ))}
-                  </tbody>
-                  <tfoot>
-                    <tr>
+                    <tr className="vmd-total">
                       <td colSpan={6}>{t('Total')}</td>
                       <td className="vmd-num">{nombre(totaux.montantAmendes, 3)} {t('DT')}</td>
                     </tr>
-                  </tfoot>
+                  </tbody>
                 </table>
               </div>
             )}
-          </section>
-        </div>
+          </FicheBloc>
+        )}
 
-        <aside className="rcx-col-cote">
-          <section className="rcx-vitaux" aria-label={t("En un coup d'œil")}>
-            <h2>{t("En un coup d'œil")}</h2>
-            <ul>
-              {vitaux.map((v) => {
-                const Icon = v.icon;
-                return (
-                  <li key={v.key}>
-                    <div className="rcx-vital">
-                      <span className="rcx-vital-icone"><Icon size={17} /></span>
-                      <span className="rcx-vital-label">{t(v.label)}</span>
-                      <span className={`rcx-vital-valeur rcx-ton--${v.ton}`}>{v.valeur}</span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-
-          <section className="rcx-vitaux vmd-carte" aria-label={t('Période et kilométrage')}>
-            <h2>{t('Période et kilométrage')}</h2>
-            <dl className="vmd-champs">
-              <div><dt><Clock size={14} /> {t('Départ prévu')}</dt><dd>{dateHeure(mission.dateDebut)}</dd></div>
-              <div><dt><Clock size={14} /> {t('Retour prévu')}</dt><dd>{dateHeure(mission.dateFin)}</dd></div>
-              <div><dt><Play size={14} /> {t('Départ réel')}</dt><dd>{dateHeure(mission.dateDebutReel)}</dd></div>
-              <div><dt><Flag size={14} /> {t('Retour réel')}</dt><dd>{dateHeure(mission.dateFinReel)}</dd></div>
-              <div><dt><Gauge size={14} /> {t('Kilométrage départ')}</dt><dd>{mission.kilometrageDepart != null ? `${nombre(mission.kilometrageDepart)} ${t('km')}` : '—'}</dd></div>
-              <div><dt><Gauge size={14} /> {t('Kilométrage retour')}</dt><dd>{mission.kilometrageRetour != null ? `${nombre(mission.kilometrageRetour)} ${t('km')}` : '—'}</dd></div>
-              {mission.motif && <div className="vmd-large"><dt><FileText size={14} /> {t('Motif')}</dt><dd>{mission.motif}</dd></div>}
-              {mission.motifExecution && <div className="vmd-large"><dt><FileText size={14} /> {t("Motif d'exécution")}</dt><dd>{mission.motifExecution}</dd></div>}
-            </dl>
-          </section>
-        </aside>
-      </div>
-    </div>
+        {onglet === 'controles' && (
+          <FicheBloc titre={t('États des lieux')} icone={ClipboardCheck}>
+            {chargement ? chargementBloc : controles.length === 0 ? <p className="fd-vide">{t('Aucun état des lieux pour cette mission.')}</p> : (
+              <div className="eqf-table-cadre">
+                <table className="eqf-table">
+                  <thead>
+                    <tr><th>{t('Date')}</th><th>{t('Type')}</th><th className="vmd-num">{t('Kilométrage')}</th><th>{t('Carburant')}</th><th>{t('Résultat')}</th><th>{t('Bon')}</th></tr>
+                  </thead>
+                  <tbody>
+                    {controles.map((c) => (
+                      <tr key={c.id}>
+                        <td>{dateHeure(c.dateControle)}</td>
+                        <td>{libelleControle(c.type)}</td>
+                        <td className="vmd-num">{c.kilometrage != null ? `${nombre(c.kilometrage)} ${t('km')}` : '—'}</td>
+                        <td>{libelleCarburant(c.niveauCarburant)}</td>
+                        <td><Badge ton={RESULTATS_CONTROLE[c.resultat]?.ton || 'gris'}>{t(RESULTATS_CONTROLE[c.resultat]?.label || '—')}</Badge></td>
+                        <td>{c.bonMaintenanceNum ? <Link to={`/bons-maintenance?id=${c.bonMaintenanceId}`}>{c.bonMaintenanceNum}</Link> : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </FicheBloc>
+        )}
+      </FicheContenu>
+    </FichePage>
   );
 }
