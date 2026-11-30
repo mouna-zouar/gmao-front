@@ -76,16 +76,6 @@ export default function VehiculeAmendes() {
     return p ? nomPersonnel(p) : (a.conducteurId != null ? t('Personnel #{id}', { id: a.conducteurId }) : '');
   }, [personnels]);
 
-  const stats = useMemo(() => {
-    const ouvertes = amendes.filter((a) => a.statut === A_PAYER || a.statut === CONTESTEE);
-    return {
-      aPayer: amendes.filter((a) => a.statut === A_PAYER).length,
-      enRetard: amendes.filter((a) => a.enRetard).length,
-      contestees: amendes.filter((a) => a.statut === CONTESTEE).length,
-      reste: ouvertes.reduce((s, a) => s + (Number(a.montant) || 0), 0),
-      paye: amendes.filter((a) => a.statut === PAYEE).reduce((s, a) => s + (Number(a.montantPaye ?? a.montant) || 0), 0),
-    };
-  }, [amendes]);
 
   const colonnes = useMemo(() => [
     {
@@ -186,7 +176,6 @@ export default function VehiculeAmendes() {
     { label: 'Payée le', texte: (a) => formatDate(a.datePaiement) },
   ], [vehicules, conducteurTexte]);
 
-  const basculer = (v) => setFiltreStatut((f) => (f === v ? 'all' : v));
   const lignes = amendes.filter((a) => (filtreStatut === 'all' || (filtreStatut === 'retard' ? a.enRetard : String(a.statut) === filtreStatut))
     && (filtreType === 'all' || String(a.type) === filtreType));
 
@@ -243,18 +232,11 @@ export default function VehiculeAmendes() {
 
   return (
     <PageListe
+      sansEntete
       classe="vam-page"
       icone={ICONES_MODULES.amendes}
       titre={t('Amendes véhicules')}
       sousTitre={t('Contraventions du parc : qui conduisait, et suivi du paiement')}
-      stats={[
-        { label: t('Total'), valeur: amendes.length, actif: filtreStatut === 'all', onClick: () => setFiltreStatut('all') },
-        { label: t('À payer'), valeur: stats.aPayer, ton: 'ambre', icone: Clock, actif: filtreStatut === '0', onClick: () => basculer('0') },
-        { label: t('En retard'), valeur: stats.enRetard, ton: 'rouge', icone: AlertTriangle, alerte: stats.enRetard > 0, actif: filtreStatut === 'retard', onClick: () => basculer('retard') },
-        { label: t('Contestées'), valeur: stats.contestees, ton: 'bleu', icone: Scale, actif: filtreStatut === '1', onClick: () => basculer('1') },
-        { label: t('Reste à régler'), valeur: formatMontant(stats.reste), ton: 'orange' },
-        { label: t('Payé'), valeur: formatMontant(stats.paye), ton: 'vert' },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}

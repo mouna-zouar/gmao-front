@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Brain, ClipboardList, FileText, MapPin, MessageSquare, Users, Wrench } from 'lucide-react';
+import { Brain, ClipboardList, FileText, MapPin, Users, Wrench } from 'lucide-react';
 import ModaleFormulaire from '../../commun/ModaleFormulaire';
 import { commePage, obtenirArticles, obtenirEquipements, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
 import authService from '../../../services/Authservice';
@@ -9,7 +9,7 @@ import { t } from '../../../i18n';
 import { champLieu } from '../../../services/lieuxCache';
 import ChoixGammeCreation, { etapesEnTaches } from './ChoixGammeCreation';
 import {
-  AssistantDiagnostic, ChoixTypeEntretien, ListeCommentaires, ListeIntervenants, ListeTaches, StockEquipement,
+  AssistantDiagnostic, ChoixTypeEntretien, ListeIntervenants, ListeTaches, StockEquipement,
 } from './BonMaintenanceSaisie';
 
 const NIVEAUX = [
@@ -25,12 +25,11 @@ function maintenant() {
 }
 
 const SECTIONS = [
-  { cle: 'general', label: 'Général', icone: FileText, description: "Titre, description, niveau d'urgence et type d'entretien" },
-  { cle: 'affectation', label: 'Affectation', icone: MapPin, description: 'Lieu, équipement et dates' },
+  { cle: 'affectation', label: 'Équipement', icone: MapPin, description: 'Lieu et équipement concernés' },
+  { cle: 'general', label: 'Intervention', icone: FileText, description: "Titre, description, urgence, dates et type d'entretien" },
   { cle: 'diagnostic', label: 'Diagnostic', icone: Brain, description: "Assistant basé sur l'historique des interventions, puis cause, effet et remède" },
   { cle: 'intervenants', label: 'Intervenants', icone: Users, creation: true, description: 'Techniciens et sous-traitants affectés' },
   { cle: 'taches', label: 'Tâches', icone: ClipboardList, creation: true, description: 'Opérations prévues pour cette intervention' },
-  { cle: 'commentaires', label: 'Commentaires', icone: MessageSquare, description: 'Notes et précisions sur le bon' },
 ];
 
 const nombre = (v) => (v === '' || v == null ? null : Number(v));
@@ -46,15 +45,18 @@ function champs(listes) {
     { nom: 'description', label: 'Description', type: 'zone', lignes: 4, section: 'general', largeur: 'pleine', placeholder: "Décris le problème ou l'opération à réaliser..." },
     { nom: 'urgence', label: 'Urgence', type: 'liste', section: 'general', options: NIVEAUX, optionVide: '—', traduireOptions: true },
     { nom: 'sourceInformation', label: "Source de l'information", type: 'liste', section: 'general', options: SOURCES_INFORMATION, optionVide: '—', traduireOptions: true },
+    { nom: 'date', label: 'Date début', type: 'dateheure', section: 'general' },
+    { nom: 'dateFinIntervention', label: 'Date fin', type: 'dateheure', section: 'general',
+      valider: (v, valeurs) => (v && valeurs.date && v < valeurs.date ? t('La fin est avant le début.') : null) },
     { nom: 'type', label: "Type d'entretien", type: 'personnalise', section: 'general', largeur: 'pleine', transformer: nombre,
       rendu: ({ valeur, changer }) => <ChoixTypeEntretien valeur={valeur} changer={changer} /> },
     { nom: 'arretOblig', label: '', type: 'case', section: 'general', largeur: 'pleine',
       texteCase: "Arrêt obligatoire de l'équipement", aide: "L'équipement sera immobilisé pendant l'intervention." },
     { nom: 'serviceId', cache: true },
     { nom: 'serviceNom', cache: true, envoyer: false },
-    champLieu({ section: 'affectation', largeur: 'pleine' }),
+    champLieu({ section: 'affectation', largeur: 'pleine', etoile: true }),
     { nom: 'lotArticleImmobilistationId', label: 'Équipement', type: 'equipement', section: 'affectation', largeur: 'pleine',
-      lieu: 'lieuId',
+      lieu: 'lieuId', autoFocus: true, etoile: true,
       valider: (v, valeurs) => {
         if (v) return null;
         if (valeurs.arretOblig) return t('Un arrêt obligatoire porte sur un équipement : choisis l’équipement à immobiliser.');
@@ -67,9 +69,6 @@ function champs(listes) {
       rendu: ({ valeurs }) => <StockEquipement equipementId={valeurs.lotArticleImmobilistationId} /> },
     { nom: 'prestataireId', cache: true },
     { nom: 'personnelDemandantId', cache: true },
-    { nom: 'date', label: 'Date début', type: 'dateheure', section: 'affectation' },
-    { nom: 'dateFinIntervention', label: 'Date fin', type: 'dateheure', section: 'affectation',
-      valider: (v, valeurs) => (v && valeurs.date && v < valeurs.date ? t('La fin est avant le début.') : null) },
     { nom: 'assistantDiagnostic', label: '', type: 'personnalise', section: 'diagnostic', largeur: 'pleine', envoyer: false,
       rendu: ({ valeurs, changerChamp }) => <AssistantDiagnostic valeurs={valeurs} changerChamp={changerChamp} /> },
     { nom: 'cause', label: 'Cause', section: 'diagnostic' },
@@ -89,9 +88,8 @@ function champs(listes) {
           <ListeTaches valeur={valeur} changer={changer} intervenants={valeurs.intervenants} articles={articles} prestataires={prestataires} chargement={chargement} />
         </>
       ) },
-    { nom: 'commentaires', label: '', type: 'personnalise', section: 'commentaires', largeur: 'pleine', creation: true, envoyer: false, defaut: [],
-      rendu: ({ valeur, changer }) => <ListeCommentaires valeur={valeur} changer={changer} /> },
-    { nom: 'commentaire', label: 'Commentaire général', type: 'zone', lignes: 4, section: 'commentaires', largeur: 'pleine', placeholder: 'Notes internes, contexte particulier...' },
+    { nom: 'commentaire', type: 'personnalise', visible: () => false, rendu: () => null,
+      transformer: (v) => (typeof v === 'string' ? v.trim() || null : v ?? null) },
   ];
 }
 
@@ -109,7 +107,6 @@ function enfants(v) {
       forfait: i.forfait === '' || !i.sousTraitantId ? null : Number(i.forfait),
       commentaire: i.commentaire.trim() || null,
     })),
-    commentaires: sansId(v.commentaires),
   };
 }
 

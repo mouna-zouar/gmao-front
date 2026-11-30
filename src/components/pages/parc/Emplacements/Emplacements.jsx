@@ -65,13 +65,10 @@ export default function Emplacements() {
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.emplacements}
       titre={t('Emplacements')}
       sousTitre={t('Lieux et sites référencés')}
-      stats={[
-        { label: t('Total'), valeur: emplacements.length },
-        { label: t('Avec adresse'), valeur: emplacements.filter((e) => e.adresse).length, ton: 'bleu' },
-      ]}
       colonnes={COLONNES}
       lignes={emplacements}
       chargement={chargement}

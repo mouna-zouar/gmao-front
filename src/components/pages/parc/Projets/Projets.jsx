@@ -123,8 +123,6 @@ export default function Projets() {
   ], [prestataires, emplacements]);
 
   const lignes = filtreEtat === 'all' ? projets : projets.filter((p) => String(p.etat) === filtreEtat);
-  const compte = (v) => projets.filter((p) => p.etat === v).length;
-  const basculer = (v) => setFiltreEtat((f) => (f === v ? 'all' : v));
 
   const enregistrer = async (payload, { creation }) => {
     if (creation) await projetService.create(payload);
@@ -134,15 +132,10 @@ export default function Projets() {
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.projets}
       titre={t('Projets')}
       sousTitre={t('Gestion des projets et leur affectation')}
-      stats={[
-        { label: t('Total'), valeur: projets.length, actif: filtreEtat === 'all', onClick: () => setFiltreEtat('all') },
-        { label: t('Planifiés'), valeur: compte(0), ton: 'orange', icone: Hourglass, actif: filtreEtat === '0', onClick: () => basculer('0') },
-        { label: t('En cours'), valeur: compte(1), ton: 'bleu', icone: Activity, actif: filtreEtat === '1', onClick: () => basculer('1') },
-        { label: t('Terminés'), valeur: compte(2), ton: 'vert', icone: CheckCircle2, actif: filtreEtat === '2', onClick: () => basculer('2') },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}

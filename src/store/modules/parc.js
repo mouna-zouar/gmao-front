@@ -30,7 +30,7 @@ export const missionsParc = creerModule({
     terminer: (id, kilometrage, motif) => vehiculeMissionService.terminer(id, kilometrage, motif),
   },
   validiteMs: 2 * MIN,
-  invalidePar: /^vehicule-mission/,
+  invalidePar: [/^vehicule-mission/, /^vehicule-controles/],
 });
 
 export const reservationsParc = creerModule({

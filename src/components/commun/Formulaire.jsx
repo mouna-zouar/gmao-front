@@ -135,7 +135,7 @@ export function Champ({ champ, valeur, erreur, onChange, valeurs }) {
     <div className={`cf-champ cf-champ--${champ.largeur || 'demi'} ${erreur ? 'a-erreur' : ''}`}>
       {champ.type !== 'case' && champ.label && (
         <label htmlFor={id} className="cf-label">
-          {t(champ.label)}{champ.requis && <span className="cf-requis" aria-hidden="true">*</span>}
+          {t(champ.label)}{(champ.requis || champ.etoile) && <span className="cf-requis" aria-hidden="true">*</span>}
           {champ.unite && <small>({t(champ.unite)})</small>}
         </label>
       )}

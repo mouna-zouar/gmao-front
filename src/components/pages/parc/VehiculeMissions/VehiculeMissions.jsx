@@ -4,7 +4,8 @@ import { AlertTriangle, Car, CheckCircle2, Clock, ExternalLink, Eye, Loader2, Ma
 import { ICONES_MODULES } from '../../../../constants/modules';
 import { commePage, obtenirEmplacements, obtenirPersonnels, obtenirVehicules } from '../../../../store/referentiels';
 import VehiculeMissionModal from '../../../ui/modals/VehiculeMissionModal';
-import TerminerMissionModal from '../../../ui/modals/TerminerMissionModal';
+import ControleVehiculeModal from '../Controles/ControleVehiculeModal';
+import { TYPE_DEPART, TYPE_RETOUR } from '../Controles/checklist';
 import PageModal from '../../../ui/modals/PageModal';
 import VehiculeMissionDetails from './VehiculeMissionDetails';
 import VehiculeTracage from './VehiculeTracage';
@@ -47,7 +48,7 @@ export default function VehiculeMissions() {
   const [selection, setSelection] = useState(null);
   const [fenetre, setFenetre] = useState(false);
   const [tracageOuvert, setTracageOuvert] = useState(false);
-  const [terminerOuvert, setTerminerOuvert] = useState(false);
+  const [controle, setControle] = useState(null);
   const [detailsId, setDetailsId] = useState(null);
   const [detailsVersion, setDetailsVersion] = useState(0);
 
@@ -84,14 +85,14 @@ export default function VehiculeMissions() {
       rendu: (m) => <span className="vms-cell-num">{m.num || m.numero || `#${m.id}`}</span>,
     },
     {
-      cle: 'vehicule', label: 'Véhicule', valeur: (m) => vehicules[m.vehiculeId]?.nom || '',
-      texte: (m) => { const v = vehicules[m.vehiculeId]; return [v?.nom, v?.immatriculation].filter(Boolean).join(' '); },
+      cle: 'vehicule', label: 'Véhicule', valeur: (m) => vehicules[m.vehiculeId]?.matricule || '',
+      texte: (m) => { const v = vehicules[m.vehiculeId]; return [v?.matricule, v?.marque].filter(Boolean).join(' '); },
       rendu: (m) => { const v = vehicules[m.vehiculeId]; return (
         <div className="vms-cell-vehicle">
           <div className="vms-cell-vehicle-icon"><Car size={14} strokeWidth={2.2} /></div>
           <div className="vms-cell-vehicle-text">
-            <span className="vms-cell-main">{v?.nom || t('Véhicule #{id}', { id: m.vehiculeId })}</span>
-            {v?.immatriculation && <span className="vms-cell-sub">{v.immatriculation}</span>}
+            <bdi className="vms-cell-main" dir="ltr">{v?.matricule || t('Véhicule #{id}', { id: m.vehiculeId })}</bdi>
+            {v?.marque && <span className="vms-cell-sub">{v.marque}</span>}
           </div>
         </div>
       ); },
@@ -146,8 +147,8 @@ export default function VehiculeMissions() {
 
   const colonnesExport = useMemo(() => [
     { label: 'N°', texte: (m) => m.num || m.numero },
-    { label: 'Véhicule', texte: (m) => vehicules[m.vehiculeId]?.nom },
-    { label: 'Immatriculation', texte: (m) => vehicules[m.vehiculeId]?.immatriculation },
+    { label: 'Véhicule', texte: (m) => vehicules[m.vehiculeId]?.matricule },
+    { label: 'Marque', texte: (m) => vehicules[m.vehiculeId]?.marque },
     { label: 'Conducteur', texte: (m) => nomPersonne(conducteurDe(m)) },
     { label: 'Départ', texte: (m) => dateHeure(m.dateDepart || m.dateDebut) },
     { label: 'Retour', texte: (m) => dateHeure(m.dateRetour || m.dateFin) },
@@ -159,21 +160,11 @@ export default function VehiculeMissions() {
 
   const etatsPresents = useMemo(() => [...new Set(missions.map((m) => m.etat).filter((e) => e != null))].sort((a, b) => a - b), [missions]);
   const lignes = filtreEtat === 'all' ? missions : missions.filter((m) => String(m.etat) === filtreEtat);
-  const compte = (e) => missions.filter((m) => m.etat === e).length;
-  const basculer = (v) => setFiltreEtat((f) => (f === v ? 'all' : v));
 
-  const demarrer = async (m) => {
-    setErreurAction('');
-    try {
-      await facadeMissions.demarrer(m.id);
-      await charger();
-      setDetailsVersion((v) => v + 1);
-    } catch (err) {
-      setErreurAction(err.response?.data?.message || t('Échec du démarrage de la mission.'));
-    }
-  };
-  const confirmerTerminer = async (kmRetour, motif) => {
-    await facadeMissions.terminer(selection.id, kmRetour, motif);
+  const demarrer = (m) => { setErreurAction(''); setControle({ type: TYPE_DEPART, mission: m }); };
+  const terminer = (m) => { setErreurAction(''); setControle({ type: TYPE_RETOUR, mission: m }); };
+  const apresControle = async () => {
+    setControle(null);
     await charger();
     setDetailsVersion((v) => v + 1);
   };
@@ -195,7 +186,7 @@ export default function VehiculeMissions() {
     ...(peutDemarrer ? [{ label: t('Démarrer'), icone: Play, classe: 'cl-action--bleu', besoinSelection: true, desactive: s?.etat !== 0,
       aide: t('Démarrer la mission sélectionnée'), onClick: demarrer }] : []),
     ...(peutTerminer ? [{ label: t('Terminer'), icone: CheckCircle2, classe: 'cl-action--violet', besoinSelection: true, desactive: s?.etat !== 1,
-      aide: t('Terminer la mission sélectionnée'), onClick: () => setTerminerOuvert(true) }] : []),
+      aide: t('Terminer la mission sélectionnée'), onClick: terminer }] : []),
   ];
 
   const missionDetails = detailsId != null ? (missions.find((m) => m.id === detailsId) ?? null) : null;
@@ -214,20 +205,15 @@ export default function VehiculeMissions() {
           onBack={() => setDetailsId(null)}
           onModifier={peutModifier ? depuisDetails(() => setFenetre(true)) : undefined}
           onDemarrer={peutDemarrer ? depuisDetails(demarrer) : undefined}
-          onTerminer={peutTerminer ? depuisDetails(() => setTerminerOuvert(true)) : undefined}
+          onTerminer={peutTerminer ? depuisDetails(terminer) : undefined}
           onTracage={peutTracer ? depuisDetails(() => setTracageOuvert(true)) : undefined}
         />
       ) : (
         <PageListe
+          sansEntete
           icone={ICONES_MODULES.missions}
           titre={t('Missions véhicules')}
           sousTitre={t('Déplacements, affectations et suivi des missions par véhicule')}
-          stats={[
-            { label: t('Total'), valeur: missions.length, actif: filtreEtat === 'all', onClick: () => setFiltreEtat('all') },
-            { label: t('Planifiées'), valeur: compte(0), ton: 'gris', icone: Clock, actif: filtreEtat === '0', onClick: () => basculer('0') },
-            { label: t('En cours'), valeur: compte(1), ton: 'bleu', icone: Loader2, actif: filtreEtat === '1', onClick: () => basculer('1') },
-            { label: t('Terminées'), valeur: compte(2), ton: 'vert', icone: CheckCircle2, actif: filtreEtat === '2', onClick: () => basculer('2') },
-          ]}
           colonnes={colonnes}
           lignes={lignes}
           chargement={chargement}
@@ -274,13 +260,16 @@ export default function VehiculeMissions() {
       >
         <VehiculeTracage isModal initialVehiculeId={selection?.vehiculeId ?? null} initialMission={selection ?? null} />
       </PageModal>
-      <TerminerMissionModal
-        isOpen={terminerOuvert}
-        onClose={() => setTerminerOuvert(false)}
-        mission={selection}
-        vehicule={selection ? vehicules[selection.vehiculeId] : null}
-        onConfirm={confirmerTerminer}
-      />
+      {controle && (
+        <ControleVehiculeModal
+          type={controle.type}
+          mission={controle.mission}
+          vehicule={vehicules[controle.mission.vehiculeId] || null}
+          vehicules={vehicules}
+          onFermer={() => setControle(null)}
+          onTermine={apresControle}
+        />
+      )}
     </>
   );
 }

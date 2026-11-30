@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Activity, AlertTriangle, ArrowLeft, Boxes, CalendarClock, ChevronRight, Coins, Download, FileText, History,
+  Activity, AlertTriangle, ArrowLeft, Boxes, Check, CalendarClock, ChevronRight, Coins, Download, FileText, History,
   Image as IconeImage, Info, Loader2, LogIn, Network, Paperclip, Printer, QrCode, ShieldCheck, Sparkles, Trash2, Upload, Wrench, X,
 } from 'lucide-react';
 import equipementService from '../../../services/equipementService';
@@ -99,18 +99,35 @@ function Documents({ equipementId, documents, onChange, peutModifier = true }) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState('');
   const [aSupprimer, setASupprimer] = useState(null);
+  const [etape, setEtape] = useState('saisie');
+  const [apercu, setApercu] = useState(null);
   const champFichier = useRef(null);
+
+  useEffect(() => () => { if (apercu) URL.revokeObjectURL(apercu); }, [apercu]);
+
+  const choisirFichier = (f) => {
+    setFichier(f);
+    setApercu(f && (f.type.startsWith('image/') || f.type === 'application/pdf') ? URL.createObjectURL(f) : null);
+    if (f && !titre) setTitre(f.name.replace(/\.[^.]+$/, ''));
+  };
+
+  const fermerFormulaire = () => {
+    setOuvert(false);
+    setEtape('saisie');
+    choisirFichier(null);
+    setTitre('');
+    setErreur('');
+  };
 
   const envoyer = async (e) => {
     e.preventDefault();
     if (!fichier) return;
+    if (etape === 'saisie') { setEtape('verification'); return; }
     setEnvoi(true);
     setErreur('');
     try {
       await equipementService.ajouterDocument(equipementId, fichier, { titre: titre.trim(), categorie });
-      setFichier(null);
-      setTitre('');
-      setOuvert(false);
+      fermerFormulaire();
       onChange();
     } catch (err) {
       setErreur(err?.response?.data?.message || t('Le document n’a pas pu être envoyé.'));
@@ -141,31 +158,59 @@ function Documents({ equipementId, documents, onChange, peutModifier = true }) {
     >
       {ouvert && (
         <form className="eq-doc-form" onSubmit={envoyer}>
-          <button type="button" className={`eq-depot ${fichier ? 'a-fichier' : ''}`} onClick={() => champFichier.current?.click()}>
-            <Upload size={18} />
-            <span>{fichier ? fichier.name : t('Choisir un fichier (PDF, image, Word, Excel — 20 Mo max.)')}</span>
-          </button>
-          <input
-            ref={champFichier}
-            type="file"
-            hidden
-            accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"
-            onChange={(e) => { const f = e.target.files?.[0] || null; setFichier(f); if (f && !titre) setTitre(f.name.replace(/\.[^.]+$/, '')); }}
-          />
-          <label>
-            {t('Titre')}
-            <input value={titre} onChange={(e) => setTitre(e.target.value)} />
-          </label>
-          <label>
-            {t('Catégorie')}
-            <select value={categorie} onChange={(e) => setCategorie(e.target.value)}>
-              {Object.entries(CATEGORIES_DOCUMENT).map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
-            </select>
-          </label>
+          <ol className="eq-doc-etapes" aria-label={t('Étapes')}>
+            <li className={etape === 'saisie' ? 'est-active' : 'est-faite'}>
+              <span>{etape === 'saisie' ? '1' : <Check size={12} />}</span> {t('Document')}
+            </li>
+            <li className={etape === 'verification' ? 'est-active' : ''}><span>2</span> {t('Vérification')}</li>
+          </ol>
+
+          {etape === 'saisie' ? (
+            <>
+              <button type="button" className={`eq-depot ${fichier ? 'a-fichier' : ''}`} onClick={() => champFichier.current?.click()}>
+                <Upload size={18} />
+                <span>{fichier ? fichier.name : t('Choisir un fichier (PDF, image, Word, Excel — 20 Mo max.)')}</span>
+              </button>
+              <input
+                ref={champFichier}
+                type="file"
+                hidden
+                accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx,.txt"
+                onChange={(e) => choisirFichier(e.target.files?.[0] || null)}
+              />
+              <label>
+                {t('Titre')}
+                <input value={titre} onChange={(e) => setTitre(e.target.value)} />
+              </label>
+              <label>
+                {t('Catégorie')}
+                <select value={categorie} onChange={(e) => setCategorie(e.target.value)}>
+                  {Object.entries(CATEGORIES_DOCUMENT).map(([v, l]) => <option key={v} value={v}>{t(l)}</option>)}
+                </select>
+              </label>
+            </>
+          ) : (
+            <div className="eq-doc-verif">
+              {apercu && (fichier?.type === 'application/pdf'
+                ? <iframe className="eq-doc-apercu" src={apercu} title={fichier.name} />
+                : <img className="eq-doc-apercu" src={apercu} alt={titre || fichier?.name} />)}
+              <dl className="eq-doc-recap">
+                <div><dt>{t('Fichier')}</dt><dd>{fichier?.name}</dd></div>
+                <div><dt>{t('Taille')}</dt><dd>{taille(fichier?.size) || '—'}</dd></div>
+                <div><dt>{t('Titre')}</dt><dd>{titre.trim() || fichier?.name}</dd></div>
+                <div><dt>{t('Catégorie')}</dt><dd>{t(CATEGORIES_DOCUMENT[categorie] || 'Autre')}</dd></div>
+              </dl>
+            </div>
+          )}
+
           <div className="eq-doc-form-actions">
-            <button type="button" className="eq-bouton eq-bouton--clair" onClick={() => { setOuvert(false); setFichier(null); setErreur(''); }}>{t('Annuler')}</button>
+            {etape === 'saisie' ? (
+              <button type="button" className="eq-bouton eq-bouton--clair" onClick={fermerFormulaire}>{t('Annuler')}</button>
+            ) : (
+              <button type="button" className="eq-bouton eq-bouton--clair" onClick={() => setEtape('saisie')} disabled={envoi}>{t('Modifier')}</button>
+            )}
             <button type="submit" className="eq-bouton" disabled={!fichier || envoi}>
-              {envoi && <Loader2 size={16} className="eq-tourne" />} {t('Enregistrer')}
+              {envoi && <Loader2 size={16} className="eq-tourne" />} {etape === 'saisie' ? t('Suivant') : <><Check size={16} /> {t('Valider et ajouter')}</>}
             </button>
           </div>
         </form>

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { Check, Info, TriangleAlert } from 'lucide-react';
 import './ConfirmModal.css';
 
@@ -37,7 +38,9 @@ const ConfirmModal = ({
         }
     };
 
-    return (
+    // Portail vers <body> : la fenêtre reste centrée sur l'écran même si un parent
+    // crée un bloc conteneur (transform, filter, animation…).
+    return createPortal(
         <div className="modal-overlay confirm-overlay" onClick={onClose}>
             <div className="confirm-modal-container" onClick={(e) => e.stopPropagation()}>
                 <div className="confirm-modal-content">
@@ -70,7 +73,8 @@ const ConfirmModal = ({
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 };
 

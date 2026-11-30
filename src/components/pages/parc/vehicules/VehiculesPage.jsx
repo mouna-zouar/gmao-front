@@ -3,11 +3,9 @@ import { exporterExcel } from '../../../../utils/exportExcel';
 import { DROITS, useDroits } from '../../../../constants/privileges';
 import {
   CheckCircle2, Bookmark, Navigation, Wrench, Ban, XCircle, Tag, Loader2,
-  AlertTriangle, Settings, Truck, ShieldCheck, HardHat, AlertOctagon,
+  AlertTriangle, Settings, Truck, AlertOctagon,
   ArrowLeft, Printer, FileText, Gauge,
-  Info, History as HistoryIcon, Wallet, ChartColumn, Download, Search, SquarePen, Trash2 } from 'lucide-react';
-import { ICONES_MODULES } from '../../../../constants/modules';
-import { PastillesStats } from '../../../commun';
+  Info, History as HistoryIcon, Wallet, ChartColumn, Download, Search, Settings2, SquarePen, Trash2 } from 'lucide-react';
 import vehiculeService from '../../../../services/vehiculeService';
 import { commePage, obtenirVehicules } from '../../../../store/referentiels';
 import vehiculeMaintenanceService from '../../../../services/vehiculeMaintenanceService';
@@ -440,15 +438,6 @@ export default function VehiculesPage() {
 
   const nextEtats = allowedNextEtats(selectedVehicule?.etat);
 
-  const stats = useMemo(() => {
-    const total = vehicules.length;
-    const enService = vehicules.filter((v) => (v.etat ?? 0) === 0).length;
-    const enMaintenance = vehicules.filter((v) => (v.etat ?? 0) === 3).length;
-    const enAlerte = Object.values(alertesMaintenance).filter(
-      (a) => a.enRetard > 0
-    ).length;
-    return { total, enService, enMaintenance, enAlerte };
-  }, [vehicules, alertesMaintenance]);
 
   const TABLE_COLUMNS_DEF = {
     matricule: {
@@ -815,32 +804,6 @@ export default function VehiculesPage() {
   return (
     <div className={`vehicules-container ${isTransitioning ? 'is-transitioning' : ''}`}>
 
-      <div className="vehicules-header-card">
-        <div className="vehicules-header-title-box">
-          <button
-            type="button"
-            className="vehicules-header-icon vehicules-header-icon-btn"
-            onClick={openColumnSettings}
-            title={t("Paramètres des colonnes")}
-            aria-label={t("Paramètres des colonnes")}
-          >
-            <ICONES_MODULES.vehicules size={24} strokeWidth={2} aria-hidden="true" />
-          </button>
-          <div>
-            <h2>{t("Véhicules")}</h2>
-          </div>
-        </div>
-        <PastillesStats
-          ariaLabel={t('Véhicules par état')}
-          stats={[
-            { cle: 'total', label: t('Véhicules au total'), valeur: stats.total, icone: Truck },
-            { cle: 'service', label: t('En service'), valeur: stats.enService, ton: 'vert', icone: ShieldCheck },
-            { cle: 'maintenance', label: t('En maintenance'), valeur: stats.enMaintenance, ton: 'orange', icone: HardHat },
-            { cle: 'alerte', label: t('Alertes actives'), valeur: stats.enAlerte, ton: 'rouge', icone: AlertOctagon, alerte: stats.enAlerte > 0 },
-          ]}
-        />
-      </div>
-
       <CoutsParcResume version={coutsVersion} onOuvrir={() => setCoutsOpen(true)} />
 
       <div className="vehicules-actions-bar">
@@ -983,6 +946,9 @@ export default function VehiculesPage() {
           </button>
           <button className="vehicules-export-btn stats" title={t("Statistiques")} onClick={handleStats}>
             <ChartColumn size={18} strokeWidth={2.5} aria-hidden="true" />
+          </button>
+          <button className="vehicules-export-btn" title={t("Paramètres des colonnes")} aria-label={t("Paramètres des colonnes")} onClick={openColumnSettings}>
+            <Settings2 size={18} strokeWidth={2.5} aria-hidden="true" />
           </button>
         </div>
       </div>

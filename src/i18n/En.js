@@ -3911,7 +3911,7 @@ const en = {
   "Soumettre à validation": "Submit for approval",
   "Soumettre": "Submit",
   "Envoyer {num} au responsable pour validation ?": "Send {num} to the manager for approval?",
-  "Valider {num} ? Elle pourra ensuite être transférée à Cubix.": "Approve {num}? It can then be transferred to Cubix.",
+  "Valider {num} ? Elle pourra ensuite être envoyée au stock.": "Approve {num}? It can then be sent to stock.",
   "Réceptionner": "Receive",
   "Clôturer {num} ? Documents et mouvements de stock sont rapprochés.": "Close {num}? Documents and stock movements are reconciled.",
   "Reçu": "Received",

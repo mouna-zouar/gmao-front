@@ -45,6 +45,7 @@ const ALL_ITEMS = [
             { label: 'Tableau de bord des bons', path: '/bon-maintenance-dashboard', icon: petit(M.tableauDeBord) },
             { label: 'Bons de maintenance', path: '/bons-maintenance', icon: petit(M.bonsMaintenance), motsCles: 'bon intervention équipements' },
             { label: 'Tâches des bons', path: '/bon-maintenance-taches', icon: petit(M.tachesBons), motsCles: 'kanban' },
+            { label: 'Documents d’achat', path: '/documents-achat', icon: petit(M.documentsAchat), motsCles: 'commande fournisseur demande fourniture réception cubix achat' },
             { label: 'Alertes de stock', path: '/stock-alertes', icon: petit(M.stock), motsCles: 'seuil rupture réapprovisionnement commande pièces magasin cubix' },
             { label: 'Maintenance prédictive', path: '/maintenance-predictive', icon: petit(M.maintenancePredictive) },
             
@@ -96,7 +97,7 @@ const ALL_ITEMS = [
             { label: 'Paramètres système', path: '/parametres-systeme', icon: petit(M.parametresSysteme) },
           //  { label: 'Tables de paramétrage', path: '/tables-parametrage', icon: petit(M.tablesParametrage), motsCles: 'listes valeurs' },
           //  { label: 'Référentiel des tâches', path: '/taches', icon: petit(M.referentielTaches), motsCles: 'tâches types' },
-            { label: 'Gammes d’intervention', path: '/gammes', icon: petit(M.gammes), motsCles: 'gammes procédures modèles job plans' },
+          //  { label: 'Gammes d’intervention', path: '/gammes', icon: petit(M.gammes), motsCles: 'gammes procédures modèles job plans' },  → dans Paramètres système
           //  { label: 'Compteurs', path: '/referentiels/compteurs', icon: petit(M.compteurs), motsCles: 'référentiel' },
         ],
     },
@@ -139,6 +140,7 @@ const ALL_ITEMS = [
         icon: grand(M.carburant),
         children: [
             { label: 'Bons de carburant', path: '/vehicule-bons-carburant', icon: petit(M.carburant) },
+            { label: 'Contrôles', path: '/vehicule-controles', icon: petit(M.controles), motsCles: 'check-list état des lieux inspection départ retour' },
             { label: 'Incidents', path: '/vehicule-incidents', icon: petit(M.incidents), motsCles: 'accident' },
             { label: 'Amendes', path: '/vehicule-amendes', icon: petit(M.amendes), motsCles: 'infraction contravention' },
         ],

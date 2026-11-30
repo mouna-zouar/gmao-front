@@ -37,6 +37,7 @@ import { ChampValeur } from './ChampsParametre';
 import { ReglesConditionnellesVue } from './ReglesConditionnellesVue';
 import { CodesPanneVue } from './CodesPanneVue';
 import { ChecklistsReclamationVue } from './ChecklistsReclamationVue';
+import Gammes from '../gammes/Gammes';
 import { obtenirReferentiel } from '../../../store/referentiels';
 
 function codeTache(cle) {
@@ -48,6 +49,7 @@ const RUBRIQUES = [
   { id: 'general', section: 'Application', titre: 'Général', aide: 'Langue de l’application sur cet ordinateur.', Icone: Languages },
   { id: 'planif', section: 'Automatisation', groupe: 'Planification des traitements', titre: 'Traitements automatiques', aide: 'Quand les analyses et les alertes tournent toutes seules.', Icone: CalendarClock },
   { id: 'preventif', section: 'Automatisation', titre: 'Maintenance préventive', aide: 'Déclenchement des bons préventifs et types de maintenance réglementaire.', Icone: Wrench },
+  { id: 'gammes', section: 'Automatisation', titre: 'Gammes d’intervention', aide: 'Procédures types (étapes, durée) reprises dans les bons de maintenance.', Icone: ICONES_MODULES.gammes },
   { id: 'codes_panne', section: 'Réclamations', titre: 'Codes panne', aide: 'Codes proposés par l’IA pendant la saisie des réclamations.', Icone: Tags },
   { id: 'checklists', section: 'Réclamations', titre: 'Check-lists des réclamations', aide: 'Vérifications que le demandeur fait avant d’envoyer une réclamation, selon la famille de l’équipement.', Icone: ClipboardCheck },
   { id: 'lecture', section: 'Réclamations', groupe: 'Lu / non lu (notifications)', titre: 'Lu / non lu', aide: 'Notifications de lecture et délais avant rappel ou alerte pour les réclamations et bons non lus.', Icone: Eye },
@@ -139,7 +141,7 @@ export default function ParametresSysteme() {
 
   const rubriques = useMemo(() => [
     ...RUBRIQUES.map((r) => ({ ...r, items: parRubrique.m.get(r.id) || [] }))
-      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.items.length > 0),
+      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes' || r.items.length > 0),
     ...parRubrique.autres,
   ], [parRubrique]);
 
@@ -363,6 +365,7 @@ export default function ParametresSysteme() {
         </>
       );
     }
+    if (r.id === 'gammes') return <div className="ps-carte ps-carte--libre"><Gammes /></div>;
     if (r.id === 'codes_panne') return <div className="ps-carte"><CodesPanneVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'checklists') return <div className="ps-carte"><ChecklistsReclamationVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'sla') return <div className="ps-carte">{tableauSla(r.items)}</div>;
@@ -381,7 +384,7 @@ export default function ParametresSysteme() {
 
   const resumeTuile = (r) => {
     if (r.id === 'general') return t('Langue de l’application');
-    if (r.id === 'codes_panne' || r.id === 'checklists') return t('Liste à gérer');
+    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes') return t('Liste à gérer');
     if (r.id === 'preventif') return t('Types, règles et déclenchement');
     if (r.id === 'planif') {
       const actifs = r.items.filter((p) => /\.actif$/.test(p.cle));

@@ -21,7 +21,7 @@ export function CaseSelection({ coche, partiel = false, disabled = false, onChan
   );
 }
 
-export default function SelectionMultiple({ nombre, total, libelle, onToutSelectionner, onVider, onSupprimer, suppressionEnCours }) {
+export default function SelectionMultiple({ nombre, total, libelle, onToutSelectionner, onVider, onSupprimer, suppressionEnCours, children }) {
   if (!nombre) return null;
   return (
     <div className="selection-barre" role="region" aria-label={t('Sélection')}>
@@ -39,6 +39,7 @@ export default function SelectionMultiple({ nombre, total, libelle, onToutSelect
         {t('Désélectionner')}
       </button>
       <span className="selection-barre__espace" />
+      {children}
       {onSupprimer && (
         <button type="button" className="selection-barre__supprimer" onClick={onSupprimer} disabled={suppressionEnCours}>
           <Trash2 size={16} aria-hidden="true" />

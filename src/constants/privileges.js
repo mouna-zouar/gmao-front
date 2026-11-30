@@ -84,6 +84,7 @@ export const DROITS_PAGES = {
   '/reclamations': D.RECLAMATIONS,
   '/reclamation-dashboard': D.RECLAMATIONS_TABLEAU,
   '/bons-maintenance': D.BONS,
+  '/documents-achat': D.BONS,
   '/fiche-bon-maintenance': D.BONS,
   '/bon-maintenance-dashboard': D.BONS_TABLEAU,
   '/bon-maintenance-taches': D.TACHES_BONS,
@@ -128,6 +129,7 @@ export const DROITS_PAGES = {
   '/parc-planning': D.PLANNING_PARC,
   '/vehicule-bons-carburant': D.BONS_CARBURANT,
   '/vehicule-incidents': D.INCIDENTS,
+  '/vehicule-controles': D.MISSIONS,
   '/vehicule-amendes': D.AMENDES,
   '/vehicule-couts': D.COUTS_VEHICULES,
 };

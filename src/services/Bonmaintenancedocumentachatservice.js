@@ -1,6 +1,11 @@
 import api from './api';
 
 const bonMaintenanceDocumentAchatService = {
+  async getAll() {
+    const { data } = await api.get('/bon-maintenance-document-achat');
+    return data;
+  },
+
   async findByBonMaintenanceId(bonMaintenanceId) {
     const { data } = await api.get(`/bon-maintenance-document-achat/bon-maintenance/${bonMaintenanceId}`);
     return data;

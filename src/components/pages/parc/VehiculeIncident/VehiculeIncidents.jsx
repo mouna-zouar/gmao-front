@@ -137,9 +137,6 @@ export default function VehiculeIncidents() {
 
   const lignes = incidents.filter((i) => (filtreEtat === 'all' || String(i.etat) === filtreEtat)
     && (filtreGravite === 'all' || String(i.gravite) === filtreGravite));
-  const compte = (...etats) => incidents.filter((i) => etats.includes(i.etat)).length;
-  const basculer = (v) => setFiltreEtat((f) => (f === v ? 'all' : v));
-  const coutTotal = incidents.reduce((s, i) => s + (Number(i.cout) || 0), 0);
 
   const actions = selection
     ? Object.keys(ETAT_META).map(Number).filter((k) => k !== Number(selection.etat)).map((cible) => ({
@@ -155,16 +152,10 @@ export default function VehiculeIncidents() {
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.incidents}
       titre={t('Incidents véhicule')}
       sousTitre={t('Suivi des accidents, pannes et événements sur le parc')}
-      stats={[
-        { label: t('Total'), valeur: incidents.length, actif: filtreEtat === 'all', onClick: () => setFiltreEtat('all') },
-        { label: t('Déclarés'), valeur: compte(0), ton: 'ambre', icone: AlertTriangle, actif: filtreEtat === '0', onClick: () => basculer('0') },
-        { label: t('En cours'), valeur: compte(1), ton: 'bleu', icone: Activity, actif: filtreEtat === '1', onClick: () => basculer('1') },
-        { label: t('Résolus'), valeur: compte(2, 3), ton: 'vert', icone: XCircle, actif: filtreEtat === '2', onClick: () => basculer('2') },
-        { label: t('Coût'), valeur: formatMontant(coutTotal), ton: 'rouge' },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}

@@ -1,8 +1,9 @@
 import {
     Activity, Boxes, BrainCircuit, CalendarSync, Calculator, CalendarCheck, CalendarDays, CalendarRange, Car, ChartColumn,
     ClipboardList, FolderKanban, Fuel, Gauge, GraduationCap, House, IdCard, LayoutDashboard, ListChecks, MapPin,
-    MessageSquareWarning, MonitorDot, Navigation, Receipt, Route, Settings, ShieldAlert, SlidersHorizontal, Table2,
+    MessageSquareWarning, MonitorDot, ShoppingCart, Navigation, Receipt, Route, Settings, ShieldAlert, SlidersHorizontal, Table2,
     Timer, TrendingUp, TriangleAlert, UserCheck, UserCog, UserRound, Wrench, ListOrdered, PackageX, Target, Ruler, Siren,
+    ClipboardCheck,
 } from 'lucide-react';
 
 export const ICONES_MODULES = {
@@ -14,6 +15,7 @@ export const ICONES_MODULES = {
     bonsMaintenance: Wrench,
     tachesBons: ClipboardList,
     stock: PackageX,
+    documentsAchat: ShoppingCart,
     indicateurs: Target,
     metrologie: Ruler,
     materiovigilance: Siren,
@@ -49,5 +51,6 @@ export const ICONES_MODULES = {
     planningParc: CalendarDays,
     carburant: Fuel,
     incidents: TriangleAlert,
+    controles: ClipboardCheck,
     amendes: Receipt,
 };

@@ -3910,7 +3910,7 @@ const ar = {
   "Soumettre à validation": "إرسال للمصادقة",
   "Soumettre": "إرسال",
   "Envoyer {num} au responsable pour validation ?": "إرسال {num} إلى المسؤول للمصادقة؟",
-  "Valider {num} ? Elle pourra ensuite être transférée à Cubix.": "المصادقة على {num}؟ يمكن بعدها تحويلها إلى Cubix.",
+  "Valider {num} ? Elle pourra ensuite être envoyée au stock.": "المصادقة على {num}؟ يمكن بعدها إرسالها إلى المخزون.",
   "Réceptionner": "استلام",
   "Clôturer {num} ? Documents et mouvements de stock sont rapprochés.": "إغلاق {num}؟ تمت مطابقة الوثائق وحركات المخزون.",
   "Reçu": "المستلم",

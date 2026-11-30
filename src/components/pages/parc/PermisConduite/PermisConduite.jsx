@@ -11,7 +11,6 @@ import { commePage, obtenirPersonnels } from '../../../../store/referentiels';
 import { facadePermis } from '../../../../store/facades';
 
 const CATEGORIE_LABELS = { A1: 'A1', A: 'A', B: 'B', B_E: 'B+E', C: 'C', C_E: 'C+E', D: 'D', D_E: 'D+E', F: 'F' };
-const POIDS_LOURD = ['C', 'C_E', 'D', 'D_E'];
 const categorieLabel = (code) => CATEGORIE_LABELS[code] ?? code;
 const formatDate = (iso) => {
   if (!iso) return '—';
@@ -119,9 +118,6 @@ export default function PermisConduite() {
     return (filtreCategorie === 'all' || (p.categories ?? []).includes(filtreCategorie))
       && (filtreStatut === 'all' || (filtreStatut === 'valide' && !exp) || (filtreStatut === 'expire' && exp));
   });
-  const basculer = (v) => setFiltreStatut((f) => (f === v ? 'all' : v));
-  const nbExpires = permis.filter((p) => estExpire(p.dateExpiration)).length;
-  const nbPoidsLourd = permis.filter((p) => (p.categories ?? []).some((c) => POIDS_LOURD.includes(c))).length;
 
   const imprimer = (p) => {
     const x = personnels[p.personnelId];
@@ -151,15 +147,10 @@ export default function PermisConduite() {
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.permis}
       titre={t('Permis de conduire')}
       sousTitre={t('Suivi des permis des conducteurs et de leurs catégories (réglementation tunisienne)')}
-      stats={[
-        { label: t('Total'), valeur: permis.length, actif: filtreStatut === 'all', onClick: () => setFiltreStatut('all') },
-        { label: t('Valides'), valeur: permis.length - nbExpires, ton: 'vert', icone: CheckCircle2, actif: filtreStatut === 'valide', onClick: () => basculer('valide') },
-        { label: t('Expirés'), valeur: nbExpires, ton: 'rouge', icone: XCircle, alerte: nbExpires > 0, actif: filtreStatut === 'expire', onClick: () => basculer('expire') },
-        { label: t('Poids lourd / bus'), valeur: nbPoidsLourd, ton: 'violet' },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}

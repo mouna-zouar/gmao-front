@@ -17,6 +17,7 @@ const IMPORTS = {
     PlanningTechnicien: () => import('../components/pages/planning/Planningtechnicien'),
     PlanningEquipe: () => import('../components/pages/planning/PlanningEquipe'),
     StockAlertes: () => import('../components/pages/stock/StockAlertes'),
+    DocumentsAchat: () => import('../components/pages/DocumentsAchat/DocumentsAchat'),
     IndicateursPerformance: () => import('../components/pages/Indicateurs/IndicateursPerformance'),
     Metrologie: () => import('../components/pages/Metrologie/Metrologie'),
     Materiovigilance: () => import('../components/pages/Metrologie/Materiovigilance'),
@@ -38,6 +39,7 @@ const IMPORTS = {
     VehiculeTracage: () => import('../components/pages/parc/VehiculeMissions/VehiculeTracage'),
     VehiculeBonsCarburant: () => import('../components/pages/parc/VehiculeBonsCarburant/VehiculeBonsCarburant'),
     VehiculeIncidents: () => import('../components/pages/parc/VehiculeIncident/VehiculeIncidents'),
+    ControlesVehicules: () => import('../components/pages/parc/Controles/Controles'),
     VehiculeReservations: () => import('../components/pages/parc/VehiculeReservations/VehiculeReservations'),
     Projets: () => import('../components/pages/parc/Projets/Projets'),
     Emplacements: () => import('../components/pages/parc/Emplacements/Emplacements'),
@@ -69,6 +71,7 @@ const PlanningParIntervenant = lazy(IMPORTS.PlanningParIntervenant);
 const PlanningTechnicien = lazy(IMPORTS.PlanningTechnicien);
 const PlanningEquipe = lazy(IMPORTS.PlanningEquipe);
 const StockAlertes = lazy(IMPORTS.StockAlertes);
+const DocumentsAchat = lazy(IMPORTS.DocumentsAchat);
 const IndicateursPerformance = lazy(IMPORTS.IndicateursPerformance);
 const Metrologie = lazy(IMPORTS.Metrologie);
 const Materiovigilance = lazy(IMPORTS.Materiovigilance);
@@ -90,6 +93,7 @@ const VehiculeMissions = lazy(IMPORTS.VehiculeMissions);
 const VehiculeTracage = lazy(IMPORTS.VehiculeTracage);
 const VehiculeBonsCarburant = lazy(IMPORTS.VehiculeBonsCarburant);
 const VehiculeIncidents = lazy(IMPORTS.VehiculeIncidents);
+const ControlesVehicules = lazy(IMPORTS.ControlesVehicules);
 const VehiculeReservations = lazy(IMPORTS.VehiculeReservations);
 const Projets = lazy(IMPORTS.Projets);
 const Emplacements = lazy(IMPORTS.Emplacements);
@@ -131,6 +135,7 @@ const IMPORT_PAR_CHEMIN = {
     '/planning-technicien': IMPORTS.PlanningTechnicien,
     '/planning-equipe': IMPORTS.PlanningEquipe,
     '/stock-alertes': IMPORTS.StockAlertes,
+    '/documents-achat': IMPORTS.DocumentsAchat,
     '/indicateurs': IMPORTS.IndicateursPerformance,
     '/metrologie': IMPORTS.Metrologie,
     '/materiovigilance': IMPORTS.Materiovigilance,
@@ -153,6 +158,7 @@ const IMPORT_PAR_CHEMIN = {
     '/vehicule-tracage': IMPORTS.VehiculeTracage,
     '/vehicule-bons-carburant': IMPORTS.VehiculeBonsCarburant,
     '/vehicule-incidents': IMPORTS.VehiculeIncidents,
+    '/vehicule-controles': IMPORTS.ControlesVehicules,
     '/vehicule-reservations': IMPORTS.VehiculeReservations,
     '/vehicule-amendes': IMPORTS.VehiculeAmendes,
     '/vehicule-couts': IMPORTS.VehiculeCouts,
@@ -228,6 +234,7 @@ const AppRoutes = () => {
             <Route path="/planning-technicien" element={<PlanningTechnicien />} />
             <Route path="/planning-equipe" element={<PlanningEquipe />} />
             <Route path="/stock-alertes" element={<StockAlertes />} />
+            <Route path="/documents-achat" element={<DocumentsAchat />} />
             <Route path="/indicateurs" element={<IndicateursPerformance />} />
             <Route path="/metrologie" element={<Metrologie />} />
             <Route path="/materiovigilance" element={<Materiovigilance />} />
@@ -251,6 +258,7 @@ const AppRoutes = () => {
             <Route path="/vehicule-tracage" element={<VehiculeTracage />} />
             <Route path="/vehicule-bons-carburant" element={<VehiculeBonsCarburant />} />
             <Route path="/vehicule-incidents" element={<VehiculeIncidents />} />
+            <Route path="/vehicule-controles" element={<ControlesVehicules />} />
             <Route path="/vehicule-reservations" element={<VehiculeReservations />} />
             <Route path="/vehicule-amendes" element={<VehiculeAmendes />} />
             <Route path="/vehicule-couts" element={<VehiculeCouts />} />

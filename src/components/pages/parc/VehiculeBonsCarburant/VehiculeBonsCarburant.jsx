@@ -90,30 +90,15 @@ export default function VehiculeBonsCarburant() {
 
   const lignes = filtreVehicule === 'all' ? bons : bons.filter((b) => String(b.vehiculeId) === filtreVehicule);
 
-  const stats = useMemo(() => {
-    const maintenant = new Date();
-    const duMois = (b) => { const d = new Date(b.date); return d.getMonth() === maintenant.getMonth() && d.getFullYear() === maintenant.getFullYear(); };
-    const somme = (liste, cle) => liste.reduce((s, b) => s + (Number(b[cle]) || 0), 0);
-    return {
-      montantTotal: somme(bons, 'montant'),
-      montantMois: somme(bons.filter(duMois), 'montant'),
-      kmTotal: somme(bons, 'kilometrage'),
-    };
-  }, [bons]);
 
   const vehiculesTries = Object.values(vehicules).sort((a, b) => String(a.matricule || '').localeCompare(String(b.matricule || '')));
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.carburant}
       titre={t('Bons carburant')}
       sousTitre={t('Suivi des pleins de carburant par véhicule et conducteur')}
-      stats={[
-        { label: t('Total'), valeur: bons.length },
-        { label: t('Montant'), valeur: formatMontant(stats.montantTotal), ton: 'bleu' },
-        { label: t('Ce mois'), valeur: formatMontant(stats.montantMois), ton: 'vert' },
-        { label: t('km cumulés'), valeur: Number(stats.kmTotal).toLocaleString(locale()), ton: 'orange' },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}

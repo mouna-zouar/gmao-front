@@ -138,8 +138,6 @@ export default function VehiculeReservations() {
   ], [vehicules, personnels]);
 
   const lignes = filtreEtat === 'all' ? reservations : reservations.filter((r) => String(r.etat) === filtreEtat);
-  const compte = (...etats) => reservations.filter((r) => etats.includes(r.etat)).length;
-  const basculer = (v) => setFiltreEtat((f) => (f === v ? 'all' : v));
 
   const actions = ETAT_ACTIONS.map((a) => {
     const permis = Boolean(selection) && a.depuis.includes(selection.etat);
@@ -157,16 +155,10 @@ export default function VehiculeReservations() {
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.reservations}
       titre={t('Réservations véhicule')}
       sousTitre={t('Planning des réservations et affectations de véhicules')}
-      stats={[
-        { label: t('Total'), valeur: reservations.length, actif: filtreEtat === 'all', onClick: () => setFiltreEtat('all') },
-        { label: t('En attente'), valeur: compte(0), ton: 'orange', icone: Hourglass, actif: filtreEtat === '0', onClick: () => basculer('0') },
-        { label: t('Acceptées'), valeur: compte(1), ton: 'vert', icone: CheckCircle2, actif: filtreEtat === '1', onClick: () => basculer('1') },
-        { label: t('Terminées'), valeur: compte(4), ton: 'bleu', icone: Activity, actif: filtreEtat === '4', onClick: () => basculer('4') },
-        { label: t('Refusées / annulées'), valeur: compte(2, 3), ton: 'rouge', icone: XCircle },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}

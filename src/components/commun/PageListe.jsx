@@ -4,6 +4,7 @@ import {
   AlertTriangle, ArrowDown, ArrowUp, ArrowUpDown, Download, Inbox, Loader2, Pencil, Plus, Printer, RotateCcw, Search, Settings2, Trash2,
 } from 'lucide-react';
 import ConfirmModal from '../ui/modals/ConfirmModal';
+import SelectionMultiple, { CaseSelection } from '../ui/Listes/SelectionMultiple';
 import ColumnSettingsModal from '../ui/modals/ColumnSettingsModal';
 import Pagination from './Pagination';
 import LignesChargement from './LignesChargement';
@@ -23,6 +24,7 @@ export default function PageListe({
   selection: selectionControlee, onSelection, avantTableau, children,
   triInitial, colonnesExport, filtresImpression = [], classe,
   sansEntete = false, finActions,
+  coches, onCoches, libelleCoches, actionsCoches,
 }) {
   const cle = cleStockage ? `gmao.liste.${cleStockage}.colonnes` : null;
   const [reglages, setReglages] = useState(() => {
@@ -77,6 +79,29 @@ export default function PageListe({
   useEffect(() => { setPage(0); }, [recherche, tri, lignes.length, filtresCol]);
   const pageLignes = filtrees.slice(page * taille, page * taille + taille);
   const idSel = selection?.[cleLigne];
+
+  const multi = Boolean(coches && onCoches);
+  const [derniereCoche, setDerniereCoche] = useState(null);
+  const nbCoches = multi ? lignes.filter((l) => coches.has(l[cleLigne])).length : 0;
+  const pageCochee = multi && pageLignes.length > 0 && pageLignes.every((l) => coches.has(l[cleLigne]));
+  const pagePartielle = multi && !pageCochee && pageLignes.some((l) => coches.has(l[cleLigne]));
+  const basculerCoche = (l, index, plage) => {
+    const suite = new Set(coches);
+    const cocher = !coches.has(l[cleLigne]);
+    if (plage && derniereCoche != null) {
+      const [a, b] = [Math.min(derniereCoche, index), Math.max(derniereCoche, index)];
+      pageLignes.slice(a, b + 1).forEach((x) => (cocher ? suite.add(x[cleLigne]) : suite.delete(x[cleLigne])));
+    } else if (cocher) suite.add(l[cleLigne]);
+    else suite.delete(l[cleLigne]);
+    onCoches(suite);
+    setDerniereCoche(index);
+  };
+  const basculerPage = () => {
+    const suite = new Set(coches);
+    pageLignes.forEach((l) => (pageCochee ? suite.delete(l[cleLigne]) : suite.add(l[cleLigne])));
+    onCoches(suite);
+  };
+  const nbColonnes = (visibles.length || 1) + (multi ? 1 : 0);
 
   const trier = (c) => {
     if (c.triable === false) return;
@@ -197,10 +222,28 @@ export default function PageListe({
       {erreur && <p className="cl-erreur" role="alert"><AlertTriangle size={18} /> {erreur}</p>}
       {avantTableau}
 
+      {multi && (
+        <SelectionMultiple
+          nombre={nbCoches}
+          total={filtrees.length}
+          libelle={libelleCoches || ((n) => t('Lignes sélectionnées : {n}', { n }))}
+          onToutSelectionner={() => onCoches(new Set(filtrees.map((l) => l[cleLigne])))}
+          onVider={() => { onCoches(new Set()); setDerniereCoche(null); }}
+        >
+          {actionsCoches}
+        </SelectionMultiple>
+      )}
+
       <div className="cl-table-cadre">
         <table className="cl-table">
           <thead>
             <tr>
+              {multi && (
+                <th className="selection-col">
+                  <CaseSelection coche={pageCochee} partiel={pagePartielle} disabled={pageLignes.length === 0} onChange={basculerPage}
+                    label={pageCochee ? t('Décocher les lignes de cette page') : t('Cocher les lignes de cette page')} />
+                </th>
+              )}
               {visibles.map((c) => {
                 const actif = tri.cle === c.cle;
                 return (
@@ -231,20 +274,26 @@ export default function PageListe({
           </thead>
           <tbody>
             {chargement ? (
-              <LignesChargement colonnes={visibles.length || 1} />
+              <LignesChargement colonnes={nbColonnes} premiereCase={multi} />
             ) : filtrees.length === 0 ? (
-              <tr><td colSpan={visibles.length || 1}><div className="cl-vide"><Inbox size={30} strokeWidth={1.6} />
+              <tr><td colSpan={nbColonnes}><div className="cl-vide"><Inbox size={30} strokeWidth={1.6} />
                 {lignes.length === 0 ? (vide.aucun || t('Aucun élément pour l’instant.')) : (vide.aucunFiltre || t('Aucun élément ne correspond à ces filtres.'))}
               </div></td></tr>
-            ) : pageLignes.map((l) => {
+            ) : pageLignes.map((l, index) => {
               const id = l[cleLigne];
               return (
-                <tr key={id} className={idSel === id ? 'est-selectionnee' : ''} tabIndex={0}
+                <tr key={id} className={`${idSel === id ? 'est-selectionnee' : ''} ${multi && coches.has(id) ? 'is-coche' : ''}`.trim()} tabIndex={0}
                   onClick={() => choisir(idSel === id ? null : l)}
                   onDoubleClick={ouvrir ? () => { window.getSelection?.()?.removeAllRanges(); choisir(l); ouvrir(l); } : undefined}
                   onKeyDown={(e) => { if (e.key === 'Enter' && ouvrir) { choisir(l); ouvrir(l); } }}
                   title={ouvrir ? t('Double-clic pour ouvrir la fiche') : undefined}
                   aria-selected={idSel === id}>
+                  {multi && (
+                    <td className="selection-col" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+                      <CaseSelection coche={coches.has(id)} onChange={(e) => basculerCoche(l, index, e.nativeEvent?.shiftKey)}
+                        label={t('Sélectionner la ligne')} />
+                    </td>
+                  )}
                   {visibles.map((c) => (
                     <td key={c.cle} className={c.alignement === 'droite' ? 'a-droite' : ''}>
                       {c.rendu ? c.rendu(l) : (texte(c, l) || <span className="cl-tiret">—</span>)}

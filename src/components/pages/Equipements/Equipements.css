@@ -1205,3 +1205,17 @@
 .eq-mc-modale .eq-mc-mode { justify-content: center; }
 .eq-lia-plus { align-self: flex-start; }
 .eq-lia-supplement { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px dashed var(--g-slate-200); border-radius: 10px; background: var(--g-slate-50); }
+
+/* Ajout de document : étape de vérification */
+.eq-doc-etapes { display: flex; gap: 18px; margin: 0; padding: 0; list-style: none; font-size: 13px; font-weight: 600; color: var(--eq-ink-soft); }
+.eq-doc-etapes li { display: inline-flex; align-items: center; gap: 6px; }
+.eq-doc-etapes li span { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--eq-line); font-size: 11px; color: var(--eq-ink-soft); }
+.eq-doc-etapes li.est-active { color: var(--eq-brand-deep); }
+.eq-doc-etapes li.est-active span { background: var(--eq-brand); color: #fff; }
+.eq-doc-etapes li.est-faite span { background: var(--eq-brand-wash); color: var(--eq-brand-deep); }
+.eq-doc-verif { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
+.eq-doc-apercu { flex: 0 0 180px; width: 180px; height: 220px; border: 1px solid var(--eq-line); border-radius: 10px; background: var(--eq-surface); object-fit: contain; }
+.eq-doc-recap { flex: 1 1 220px; display: grid; gap: 8px; margin: 0; }
+.eq-doc-recap div { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 8px; font-size: 13px; }
+.eq-doc-recap dt { font-weight: 600; color: var(--eq-ink-soft); }
+.eq-doc-recap dd { margin: 0; color: var(--eq-ink); overflow-wrap: anywhere; }

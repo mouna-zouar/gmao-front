@@ -85,20 +85,13 @@ export default function VehiculeConducteurs() {
   ], [vehicules, personnels]);
 
   const lignes = filtreMode === 'all' ? affectations : affectations.filter((a) => String(a.modeAffectation) === filtreMode);
-  const compte = (m) => affectations.filter((a) => a.modeAffectation === m).length;
-  const basculer = (v) => setFiltreMode((f) => (f === v ? 'all' : v));
 
   return (
     <PageListe
+      sansEntete
       icone={ICONES_MODULES.conducteurs}
       titre={t('Véhicules / Conducteurs')}
       sousTitre={t('Historique des affectations de conducteurs aux véhicules')}
-      stats={[
-        { label: t('Total'), valeur: affectations.length, actif: filtreMode === 'all', onClick: () => setFiltreMode('all') },
-        { label: t('Principaux'), valeur: compte(0), ton: 'vert', actif: filtreMode === '0', onClick: () => basculer('0') },
-        { label: t('Temporaires'), valeur: compte(2), ton: 'bleu', actif: filtreMode === '2', onClick: () => basculer('2') },
-        { label: t('Remplacements'), valeur: compte(3), ton: 'orange', actif: filtreMode === '3', onClick: () => basculer('3') },
-      ]}
       colonnes={colonnes}
       lignes={lignes}
       chargement={chargement}
