@@ -456,6 +456,8 @@ export function BmdDataTable({
   searchPlaceholder = 'Filtrer...',
   getRowClassName,
   getRowTitle,
+  onDeleteRow,
+  peutSupprimerLigne,
 }) {
   const [filtre, setFiltre] = useState('');
 
@@ -497,13 +499,14 @@ export function BmdDataTable({
               {columns.map((c) => (
                 <th key={c.key} style={{ width: c.width, textAlign: alignement(c.align) }}>{t(c.label)}</th>
               ))}
+              {onDeleteRow && <th className="bmd-table-action-col" aria-label={t('Supprimer')} />}
               <th className="bmd-table-chevron-col" aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
             {visibles.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + 1} className="bmd-table-empty">
+                <td colSpan={columns.length + (onDeleteRow ? 2 : 1)} className="bmd-table-empty">
                   {t('Aucun résultat pour « {q} »', { q: filtre })}
                 </td>
               </tr>
@@ -525,6 +528,14 @@ export function BmdDataTable({
                       </td>
                     );
                   })}
+                  {onDeleteRow && (
+                    <td className="bmd-table-action-col">
+                      {(!peutSupprimerLigne || peutSupprimerLigne(r)) && <button type="button" className="bmd-ligne-supprimer" title={t('Supprimer')} aria-label={t('Supprimer')}
+                        onClick={(e) => { e.stopPropagation(); onDeleteRow(r); }} onKeyDown={(e) => e.stopPropagation()}>
+                        <Trash2 size={15} />
+                      </button>}
+                    </td>
+                  )}
                   <td className="bmd-table-chevron-col"><ChevronRight size={16} /></td>
                 </tr>
               ))

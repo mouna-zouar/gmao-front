@@ -16,6 +16,16 @@ export const nomPersonnel = (p) => `${p?.nom || ''} ${p?.prenom || ''}`.trim() +
 const aideMatricule = (p) => (p.matricule ? t('Matricule : {m}', { m: p.matricule }) : null);
 const aideCode = (p) => (p.code ? t('Code : {c}', { c: p.code }) : null);
 const nouvelId = () => Date.now() + Math.random();
+const maintenantLocal = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+const nomIntervenantAjoute = (i, { personnels = [], techniciens = [], prestataires = [] }) => {
+  const p = personnels.find((x) => String(x.id) === String(i.personnelId)) || techniciens.find((x) => String(x.id) === String(i.personnelId));
+  if (p) return `${p.nom || ''} ${p.prenom || ''}`.trim();
+  return nomPrestataire(prestataires.find((x) => String(x.id) === String(i.sousTraitantId)));
+};
 const sansEntree = (e) => { if (e.key === 'Enter' && e.target.tagName === 'INPUT') e.preventDefault(); };
 
 export function ChoixTypeEntretien({ valeur, changer }) {
@@ -142,7 +152,7 @@ function Elements({ elements, icone: Icone, vide, rendu, onRetirer }) {
 const INTERVENANT_VIDE = { personnelId: '', sousTraitantId: '', dateDebutIntervention: '', dateFinIntervention: '', nbrHeure: '', coutUnitaire: '', forfait: '', commentaire: '' };
 
 export function ListeIntervenants({ valeur = [], changer, valeurs, changerChamp, techniciens, personnels, prestataires, chargement }) {
-  const [form, setForm] = useState(INTERVENANT_VIDE);
+  const [form, setForm] = useState(() => ({ ...INTERVENANT_VIDE, dateDebutIntervention: maintenantLocal() }));
   const [message, setMessage] = useState(null);
   const [sugg, setSugg] = useState({ liste: [], chargement: false, erreur: null, demande: false });
   const maj = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setMessage(null); };
@@ -164,10 +174,14 @@ export function ListeIntervenants({ valeur = [], changer, valeurs, changerChamp,
   const ajouter = () => {
     if (!form.personnelId && !form.sousTraitantId) { setMessage(t('Sélectionne un technicien ou un sous-traitant.')); return; }
     changer([...valeur, { ...form, _id: nouvelId() }]);
-    setForm(INTERVENANT_VIDE);
+    setForm({ ...INTERVENANT_VIDE, dateDebutIntervention: maintenantLocal() });
   };
 
   const retirer = (id) => {
+    if ((valeurs.taches || []).some((x) => x._intervenant === id)) {
+      setMessage(t('Cet intervenant est affecté à une tâche : retirez la tâche ou changez son intervenant avant.'));
+      return;
+    }
     const retire = valeur.find((i) => i._id === id);
     const reste = valeur.filter((i) => i._id !== id);
     changer(reste);
@@ -177,11 +191,7 @@ export function ListeIntervenants({ valeur = [], changer, valeurs, changerChamp,
     }
   };
 
-  const nomIntervenant = (i) => {
-    const p = personnels.find((x) => String(x.id) === String(i.personnelId)) || techniciens.find((x) => String(x.id) === String(i.personnelId));
-    if (p) return `${p.nom || ''} ${p.prenom || ''}`.trim();
-    return nomPrestataire(prestataires.find((x) => String(x.id) === String(i.sousTraitantId)));
-  };
+  const nomIntervenant = (i) => nomIntervenantAjoute(i, { personnels, techniciens, prestataires });
 
   return (
     <>
@@ -254,10 +264,11 @@ export function ListeIntervenants({ valeur = [], changer, valeurs, changerChamp,
   );
 }
 
-const TACHE_VIDE = { designation: '', ordre: '', dateDebut: '', dateFin: '', prestataireArticlesId: '', qte: '', sousTraitantId: '' };
+const TACHE_VIDE = { designation: '', ordre: '', dateDebut: '', dateFin: '', prestataireArticlesId: '', qte: '', sousTraitantId: '', _intervenant: '' };
 
-export function ListeTaches({ valeur = [], changer, intervenants = [], articles, prestataires, chargement }) {
-  const [form, setForm] = useState(TACHE_VIDE);
+export function ListeTaches({ valeur = [], changer, intervenants = [], articles, prestataires, chargement, personnels = [], techniciens = [] }) {
+  const [form, setForm] = useState(() => ({ ...TACHE_VIDE, dateDebut: maintenantLocal() }));
+  const nomIntervenant = (i) => nomIntervenantAjoute(i, { personnels, techniciens, prestataires });
   const [message, setMessage] = useState(null);
   const [stock, setStock] = useState({ chargement: false, qte: null });
   const maj = (k, v) => { setForm((f) => ({ ...f, [k]: v })); setMessage(null); };
@@ -276,8 +287,9 @@ export function ListeTaches({ valeur = [], changer, intervenants = [], articles,
 
   const ajouter = () => {
     if (!form.designation.trim()) { setMessage(t('La désignation de la tâche est obligatoire.')); return; }
+    if (!form._intervenant && !form.sousTraitantId) { setMessage(t('Choisissez un intervenant ou un sous-traitant.')); return; }
     changer([...valeur, { ...form, _id: nouvelId() }]);
-    setForm(TACHE_VIDE);
+    setForm({ ...TACHE_VIDE, dateDebut: maintenantLocal() });
   };
 
   return (
@@ -295,7 +307,14 @@ export function ListeTaches({ valeur = [], changer, intervenants = [], articles,
         </div>
         <label className="cf-ajout__champ cf-ajout__champ--etroit"><span>{t('Qté')}</span><input type="number" min="0" value={form.qte} onChange={(e) => maj('qte', e.target.value)} /></label>
         <div className="cf-ajout__champ cf-ajout__champ--large">
-          <span>{t('Sous-traitant')}</span>
+          <span>{t('Intervenant')} *</span>
+          <ListeRecherche id="bm-tache-intervenant" name="_intervenant" value={form._intervenant} onChange={(e) => maj('_intervenant', e.target.value === '' ? '' : Number(e.target.value))}
+            options={intervenants} getValue={(i) => i._id} getLabel={nomIntervenant} disabled={intervenants.length === 0}
+            placeholder={intervenants.length ? t('Intervenant du bon...') : t("Ajoutez d'abord un intervenant à l'étape « Intervenants »")}
+            emptyMessage={t('Aucun intervenant ne correspond')} allowEmpty emptyOptionLabel={t('— Intervenant —')} />
+        </div>
+        <div className="cf-ajout__champ cf-ajout__champ--large">
+          <span>{t('Sous-traitant')} *</span>
           <ListeRecherche id="bm-tache-st" name="sousTraitantId" value={form.sousTraitantId} onChange={(e) => maj('sousTraitantId', e.target.value)}
             options={sousTraitants} getLabel={nomPrestataire} getOptionHint={aideCode} disabled={sousTraitants.length === 0}
             placeholder={sousTraitants.length ? t('Sous-traitant du bon...') : t('Aucun sous-traitant sur le bon')}
@@ -315,12 +334,14 @@ export function ListeTaches({ valeur = [], changer, intervenants = [], articles,
         rendu={(x) => {
           const article = articles.find((a) => String(a.id) === String(x.prestataireArticlesId));
           const st = x.sousTraitantId ? prestataires.find((p) => String(p.id) === String(x.sousTraitantId)) : null;
+          const interv = x._intervenant ? intervenants.find((i) => i._id === x._intervenant) : null;
           return (
             <>
               <strong>{x.designation}</strong>
-              {(x.nom || article || x.qte || st) && (
+              {(x.nom || article || x.qte || st || interv) && (
                 <small>
                   {[
+                    interv && nomIntervenant(interv),
                     x.nom,
                     article && <><Package size={12} aria-hidden="true" /> {article.designation}</>,
                     x.qte && t('Qté {n}', { n: x.qte }),

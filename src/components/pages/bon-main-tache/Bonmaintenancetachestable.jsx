@@ -4,6 +4,7 @@ import bonMaintenanceTacheService from '../../../services/Bonmaintenancetacheser
 import { useAppSelector, useExecuter } from '../../../store/hooks';
 import { bons as moduleBons } from '../../../store/modules/bons';
 import ConfirmModal from '../../ui/modals/ConfirmModal';
+import Pagination from '../../commun/Pagination';
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { t, locale } from '../../../i18n';
 import {  Search, SquareKanban, Table2, TriangleAlert } from 'lucide-react';
@@ -23,6 +24,16 @@ function lireVue() {
 }
 function ecrireVue(v) {
   try { window.localStorage.setItem(CLE_VUE, v); } catch {}
+}
+const LIMITES_COLONNE = [5, 10, 20, 0];
+function lireNombre(cle, defaut, permis) {
+  try {
+    const n = Number(window.localStorage.getItem(cle));
+    return permis.includes(n) && window.localStorage.getItem(cle) !== null ? n : defaut;
+  } catch { return defaut; }
+}
+function ecrireNombre(cle, n) {
+  try { window.localStorage.setItem(cle, String(n)); } catch {}
 }
 
 const IconeKanban = () => (
@@ -69,6 +80,9 @@ export default function BonMaintenanceTachesKanban() {
   const [filtreEtat, setFiltreEtat] = useState('tous');
   const [filtreIntervenant, setFiltreIntervenant] = useState('tous');
   const [tri, setTri] = useState({ cle: 'bon', sens: 1 });
+  const [pagination, setPagination] = useState({ cle: '', page: 0, enPlus: {} });
+  const [tailleTableau, setTailleTableau] = useState(() => lireNombre('bmk-taille', 25, [10, 25, 50, 100]));
+  const [limiteColonne, setLimiteColonne] = useState(() => lireNombre('bmk-limite-colonne', 10, LIMITES_COLONNE));
 
   const changerVue = (v) => { setVue(v); ecrireVue(v); };
   const trierPar = (cle) => setTri((t_) => ({ cle, sens: t_.cle === cle ? -t_.sens : 1 }));
@@ -175,6 +189,7 @@ export default function BonMaintenanceTachesKanban() {
   };
 
   const equipementDe = (tache) => bonsParId[tache.bonMaintenanceId]?.equipementDesignation || '';
+  const estCritique = (tache) => bonsParId[tache.bonMaintenanceId]?.priorite === 'P1';
 
   const intervenantsListe = useMemo(() => {
     const noms = new Set(taches.map((x) => x.intervenantNom).filter(Boolean));
@@ -218,9 +233,21 @@ export default function BonMaintenanceTachesKanban() {
     const lignes = filteredTaches
       .filter((tache) => filtreEtat === 'tous' || tache.etat === Number(filtreEtat))
       .map((tache) => ({ t: tache, bon: nomBon(tache), equipement: equipementDe(tache) }));
-    lignes.sort((a, b) => TRIS[tri.cle](a, b) * tri.sens);
+    lignes.sort((a, b) => (Number(estCritique(b.t)) - Number(estCritique(a.t))) || TRIS[tri.cle](a, b) * tri.sens);
     return lignes;
   }, [filteredTaches, filtreEtat, tri, bonsParId]);
+
+  // Revenir à la 1re page (et replier les colonnes) dès qu'un filtre, le tri ou la limite change.
+  const clePagination = JSON.stringify([searchTerm, filtreEtat, filtreIntervenant, tri, tailleTableau, limiteColonne]);
+  const pageTableau = pagination.cle === clePagination ? pagination.page : 0;
+  const enPlus = pagination.cle === clePagination ? pagination.enPlus : {};
+  const setPageTableau = (page) => setPagination({ cle: clePagination, page, enPlus });
+  const voirPlus = (etat) => setPagination({ cle: clePagination, page: pageTableau, enPlus: { ...enPlus, [etat]: (enPlus[etat] || 0) + limiteColonne } });
+  const nbPagesTableau = Math.max(1, Math.ceil(lignesTableau.length / tailleTableau));
+  const pageCourante = Math.min(pageTableau, nbPagesTableau - 1);
+  const lignesPage = lignesTableau.slice(pageCourante * tailleTableau, (pageCourante + 1) * tailleTableau);
+  const changerTaille = (n) => { setTailleTableau(n); ecrireNombre('bmk-taille', n); };
+  const changerLimite = (n) => { setLimiteColonne(n); ecrireNombre('bmk-limite-colonne', n); };
 
   const entete = (cle, libelle) => (
     <th aria-sort={tri.cle === cle ? (tri.sens === 1 ? 'ascending' : 'descending') : 'none'}>
@@ -261,6 +288,11 @@ export default function BonMaintenanceTachesKanban() {
           <select className="bmk-filtre-etat" value={filtreEtat} onChange={(e) => setFiltreEtat(e.target.value)} aria-label={t('Filtrer par état')}>
             <option value="tous">{t('Tous les états')}</option>
             {COLONNES.map((c) => <option key={c.etat} value={c.etat}>{t(c.label)}</option>)}
+          </select>
+        )}
+        {vue === 'kanban' && (
+          <select className="bmk-filtre-etat" value={limiteColonne} onChange={(e) => changerLimite(Number(e.target.value))} aria-label={t('Tâches par colonne')}>
+            {LIMITES_COLONNE.map((n) => <option key={n} value={n}>{n ? t('{n} par colonne', { n }) : t('Toutes par colonne')}</option>)}
           </select>
         )}
         <select className="bmk-filtre-etat" value={filtreIntervenant} onChange={(e) => setFiltreIntervenant(e.target.value)} aria-label={t('Filtrer par intervenant')}>
@@ -308,10 +340,10 @@ export default function BonMaintenanceTachesKanban() {
                   </tr>
                 </thead>
                 <tbody>
-                  {lignesTableau.map(({ t: tache, bon, equipement }) => (
-                    <tr key={tache.id} className={savingId === tache.id ? 'is-saving' : ''}>
+                  {lignesPage.map(({ t: tache, bon, equipement }) => (
+                    <tr key={tache.id} className={`${savingId === tache.id ? 'is-saving' : ''} ${estCritique(tache) ? 'is-critique' : ''}`.trim()} title={estCritique(tache) ? t('Bon critique : priorité P1 Immédiate') : undefined}>
                       <td className="bmk-td-bon">{bon}</td>
-                      <td className="bmk-td-designation">{tache.ordre != null ? <span className="bmk-ordre">{tache.ordre}.</span> : null} {tache.designation}</td>
+                      <td className="bmk-td-designation">{tache.designation}</td>
                       <td className="bmk-td-equipement" title={equipement}>{equipement || '—'}</td>
                       <td>{tache.intervenantNom || <span className="bmk-sans-intervenant">{t('Non affectée')}</span>}</td>
                       <td className="bmk-td-date">{formatDateTime(tache.dateDebut)}</td>
@@ -325,11 +357,15 @@ export default function BonMaintenanceTachesKanban() {
               </table>
             </div>
           )}
+          <Pagination page={pageCourante} taille={tailleTableau} total={lignesTableau.length} onPage={setPageTableau} onTaille={changerTaille} />
         </div>
       ) : (
         <div className="bmk-board">
           {COLONNES.map((col) => {
             const cartes = tachesParEtat[col.etat];
+            const nbVisibles = limiteColonne ? limiteColonne + (enPlus[col.etat] || 0) : cartes.length;
+            const cartesVisibles = cartes.slice(0, nbVisibles);
+            const restantes = cartes.length - cartesVisibles.length;
             const isOver = dragOverEtat === col.etat && draggingId != null;
             return (
               <section
@@ -353,18 +389,19 @@ export default function BonMaintenanceTachesKanban() {
                   {cartes.length === 0 ? (
                     <div className="bmk-column-empty">{t("Aucune tâche")}</div>
                   ) : (
-                    cartes.map((tache) => {
+                    cartesVisibles.map((tache) => {
                       return (
                         <article
                           key={tache.id}
-                          className={`bmk-card ${draggingId === tache.id ? 'is-dragging' : ''} ${savingId === tache.id ? 'is-saving' : ''}`}
+                          className={`bmk-card ${draggingId === tache.id ? 'is-dragging' : ''} ${savingId === tache.id ? 'is-saving' : ''} ${estCritique(tache) ? 'is-critique' : ''}`}
+                          title={estCritique(tache) ? t('Bon critique : priorité P1 Immédiate') : undefined}
                           draggable={peutChanger && savingId !== tache.id}
                           onDragStart={(e) => handleDragStart(e, tache)}
                           onDragEnd={handleDragEnd}
                         >
                           <div className="bmk-card-bon">{nomBon(tache)}{equipementDe(tache) ? ` · ${equipementDe(tache)}` : ''}</div>
                           <div className="bmk-card-title">
-                            {tache.ordre != null ? `${tache.ordre}. ` : ''}{tache.designation}
+                            {tache.designation}
                           </div>
 
                           <div className="bmk-card-dates">
@@ -384,6 +421,11 @@ export default function BonMaintenanceTachesKanban() {
                         </article>
                       );
                     })
+                  )}
+                  {restantes > 0 && (
+                    <button type="button" className="bmk-voir-plus" onClick={() => voirPlus(col.etat)}>
+                      {t('Voir plus ({n})', { n: restantes })}
+                    </button>
                   )}
                 </div>
               </section>

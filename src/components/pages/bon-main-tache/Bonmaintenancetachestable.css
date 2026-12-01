@@ -255,6 +255,22 @@
   overflow-y: auto;
 }
 
+.bmk-voir-plus {
+  flex-shrink: 0;
+  padding: 7px 10px;
+  border: 1px dashed var(--slate-300);
+  border-radius: 10px;
+  background: var(--white, #fff);
+  color: var(--brand-700, #06707c);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.bmk-voir-plus:hover {
+  border-color: var(--brand-500, #0794a4);
+  background: var(--brand-50, #e6f6f8);
+}
+
 .bmk-column-empty {
   text-align: center;
   padding: 28px 8px;
@@ -485,3 +501,31 @@ th[aria-sort="descending"] .bmk-th-fleche { color: var(--teal-600); }
   background: var(--slate-100, #f1f5f9); border-radius: 999px; padding: 1px 8px;
   max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+
+/* Colonnes Kanban de même hauteur, défilement à l'intérieur de chaque colonne */
+.bmk-board { align-items: stretch; }
+.bmk-column {
+  height: calc(100vh - 190px);
+  min-height: 320px;
+}
+.bmk-column-body {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+}
+@media (max-width: 768px) {
+  .bmk-column { height: auto; min-height: 220px; }
+}
+
+/* Tâches d'un bon critique (priorité P1) en rouge */
+.bmk-card.is-critique {
+  background: color-mix(in srgb, #d9434b 6%, white);
+  border-color: color-mix(in srgb, #d9434b 35%, white);
+  border-inline-start: 4px solid #d9434b;
+}
+.bmk-card.is-critique:hover { border-color: #d9434b; }
+.bmk-card.is-critique .bmk-card-bon { color: #b4232b; }
+.bmk-table tbody tr.is-critique td { background: color-mix(in srgb, #d9434b 6%, white); }
+.bmk-table tbody tr.is-critique:hover td { background: color-mix(in srgb, #d9434b 11%, white); }
+.bmk-table tbody tr.is-critique td:first-child { box-shadow: inset 4px 0 0 #d9434b; }
+.bmk-table tbody tr.is-critique .bmk-td-bon { color: #b4232b; }

@@ -421,6 +421,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
       </Modale>
 
       <BmdDataTable
+        onDeleteRow={(ligne) => handleDelete(ligne.id)}
         columns={colonnes}
         rows={decisions}
         loading={loading}

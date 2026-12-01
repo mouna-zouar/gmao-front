@@ -65,6 +65,9 @@ export const previsionsStock = creerRequete({
   nom: 'previsionsStock', executer: ({ delaiJours = 14, tout = false }) => decisionService.previsionsStock(delaiJours, tout),
   validiteMs: 5 * MIN, invalidePar: /^(bon-maintenance|piece|stock)/,
 });
+export const prioritesReclamations = creerRequete({
+  nom: 'prioritesReclamations', executer: ({ limite = 5 }) => decisionService.prioritesReclamations(limite), validiteMs: MIN, invalidePar: METIER,
+});
 export const prioritesDuJour = creerRequete({
   nom: 'prioritesDuJour', executer: ({ limite = 5, personnelId = null }) => decisionService.prioritesDuJour(limite, personnelId), validiteMs: MIN, invalidePar: METIER,
 });

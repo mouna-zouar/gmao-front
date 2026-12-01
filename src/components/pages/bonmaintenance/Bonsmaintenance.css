@@ -822,6 +822,7 @@
 
 .bons-export-btn.excel { background: var(--green-600); }
 .bons-export-btn.print { background: var(--teal-600); }
+.bons-export-btn.colonnes { background: var(--g-navy-700, #2e3f5a); }
 .bons-export-btn.stats { background: var(--cyan-600); }
 
 .bons-error-banner {
@@ -1672,3 +1673,125 @@ td.bons-table-empty > svg { display: block; margin: 0 auto 12px; }
 }
 .bons-type-badge--curatif { background: #fef3c7; color: #92400e; }
 .bons-type-badge--preventif { background: #dcfce7; color: #166534; }
+
+/* Vues, paramètres des colonnes et Outils dans la barre d'actions (en-tête supprimé) */
+.bons-actions-outils {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+.bons-actions-outils .bons-header-vues { flex: 0 1 auto; justify-content: flex-end; }
+.bons-colonnes-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--slate-200);
+  border-radius: 10px;
+  background: var(--g-blanc);
+  color: var(--slate-600);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.bons-colonnes-btn:hover { border-color: var(--teal-300, #7dd3dc); color: var(--teal-700, #0e7490); background: var(--teal-50, #ecfeff); }
+@media (max-width: 1100px) {
+  .bons-actions-outils { flex-basis: 100%; margin-inline-start: 0; justify-content: flex-start; }
+}
+
+/* Vues placées après la recherche dans les filtres */
+.bons-filter-panel .bons-filtre-vues { flex: 0 1 auto; justify-content: flex-start; min-width: 0; }
+
+/* Vues au style des champs de filtre : même hauteur, rayon et bord */
+.bons-filter-panel .bons-filtre-vues .vues-liste__rail { gap: 6px; padding: 0; }
+.bons-filter-panel .bons-filtre-vues .vue-puce,
+.bons-filter-panel .bons-filtre-vues .vue-puce__corps,
+.bons-filter-panel .bons-filtre-vues .vue-puce__suppr { min-height: 38px; }
+.bons-filter-panel .bons-filtre-vues .vue-puce {
+  height: 38px;
+  padding: 0 12px;
+  gap: 7px;
+  border: 1px solid var(--slate-200);
+  border-radius: 8px;
+  background: var(--g-blanc);
+  color: var(--slate-700);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.bons-filter-panel .bons-filtre-vues .vue-puce--perso { padding: 0; }
+.bons-filter-panel .bons-filtre-vues .vue-puce:hover { border-color: var(--slate-400); background: var(--g-blanc); }
+.bons-filter-panel .bons-filtre-vues .vue-puce__compte {
+  background: var(--slate-100);
+  color: var(--slate-600);
+  border-radius: 6px;
+  font-size: 0.75rem;
+}
+.bons-filter-panel .bons-filtre-vues .vue-puce--active,
+.bons-filter-panel .bons-filtre-vues .vue-puce--active:hover {
+  border-color: var(--teal-600);
+  background: var(--teal-600);
+  color: var(--g-blanc);
+  font-weight: 600;
+}
+.bons-filter-panel .bons-filtre-vues .vue-puce--active .vue-puce__compte { background: rgba(255, 255, 255, .22); color: var(--g-blanc); }
+.bons-filter-panel .bons-filtre-vues .vue-puce--active .vue-puce__icone { color: var(--g-blanc); }
+/* Recherche plus large */
+.bons-filter-panel > .bons-filter-group:has(input[type="text"]) { min-width: 250px; flex: 1 1 280px; }
+.bons-filter-panel > .bons-filter-group:has(select) { min-width: 170px; flex: 0 1 210px; }
+
+/* Bandeau « Que faire en premier aujourd'hui ? » compact sur la page des bons */
+.bons-container .dec-top { margin-bottom: 12px; border-radius: 12px; }
+.bons-container .dec-top__tete { padding: 7px 12px; gap: 10px; }
+.bons-container .dec-top__icone { width: 26px; height: 26px; border-radius: 8px; }
+.bons-container .dec-top__icone svg { width: 15px; height: 15px; }
+.bons-container .dec-top__titre { font-size: 0.88rem; }
+.bons-container .dec-top__sous-titre { display: none; }
+.bons-container .dec-top__btn { width: 28px; height: 28px; border-radius: 8px; }
+
+/* Tableau sans défilement horizontal : largeur fixe, textes coupés avec … (texte complet au survol) */
+.app-shell .bons-table-wrap .bons-table { table-layout: fixed; width: 100%; }
+.app-shell .bons-table-wrap .bons-table th,
+.app-shell .bons-table-wrap .bons-table td { padding-left: 10px; padding-right: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .bons-table-wrap .bons-table th.selection-col,
+.app-shell .bons-table-wrap .bons-table td.selection-col { width: 44px; padding-left: 12px; padding-right: 4px; overflow: visible; }
+.bons-table-wrap .bons-table th .cl-th { min-width: 0; }
+.bons-table-wrap .bons-table th .bons-th-inner { min-width: 0; overflow: hidden; }
+.bons-table-wrap .bons-table th .bons-th-inner > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.bons-table-wrap .bons-table td > * { max-width: 100%; }
+.bons-table-wrap .bons-table td > span,
+.bons-table-wrap .bons-table td > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.bons-table-wrap .bons-table th.col-num { width: 126px; }
+.bons-table-wrap .bons-table th.col-date { width: 106px; }
+.bons-table-wrap .bons-table th.col-lecture { width: 92px; }
+.bons-table-wrap .bons-table th.col-equipement { width: 11%; }
+.bons-table-wrap .bons-table th.col-titre { width: 18%; }
+.bons-table-wrap .bons-table td { max-width: none; }
+/* Pastilles plus larges que leur colonne : coupées à droite avec … au lieu d'être rognées des deux côtés */
+.bons-table-wrap .bons-table td > span:not(.bons-date-cell) { justify-content: flex-start; }
+
+/* Portrait / tablette : filtres sur toute la largeur, vues qui passent à la ligne, aucun débordement */
+@media (max-width: 1100px) {
+  .bons-container { min-width: 0; max-width: 100%; overflow-x: hidden; }
+  .bons-filter-panel { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
+  .bons-filter-panel .bons-filtre-vues { flex: 1 1 100%; max-width: 100%; }
+  .bons-filter-panel .bons-filtre-vues .vues-liste { max-width: 100%; }
+  .bons-filter-panel .bons-filtre-vues .vues-liste__rail { flex-wrap: wrap; overflow: visible; }
+  .bons-filter-panel > .bons-filter-group:has(input[type="text"]) { flex: 1 1 300px; min-width: 0; }
+  .bons-filter-panel > .bons-filter-group:has(select) { flex: 0 1 220px; min-width: 0; }
+  .bons-filter-panel > .bons-filter-group { flex-direction: row; align-items: center; }
+  .bons-filter-input-wrap { height: 38px; min-width: 0; }
+}
+@media (max-width: 760px) {
+  .bons-filter-panel > .bons-filter-group:has(input[type="text"]),
+  .bons-filter-panel > .bons-filter-group:has(select) { flex-basis: 100%; }
+}
+@media (max-width: 1100px) {
+  .bons-table-wrap .bons-table th.col-titre { width: 28%; }
+  .bons-table-wrap .bons-table th.col-equipement { width: 20%; }
+  .bons-table-wrap .bons-table th.col-etat { width: 118px; }
+  .bons-table-wrap .bons-table th.col-num { width: 116px; }
+  .bons-table-wrap .bons-table th.col-date { width: 100px; }
+}

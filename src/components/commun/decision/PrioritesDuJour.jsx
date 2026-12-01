@@ -23,12 +23,13 @@ const versElement = (b) => (b.type ? b : {
  * Sans personnelId : les bons ouverts de tout le service. Avec personnelId (« Mon espace ») :
  * les bons, tâches et réclamations de cette personne seulement, classés ensemble. onOuvrir reçoit l'élément.
  */
-export default function PrioritesDuJour({ onOuvrir, limite = 5, personnelId = null, sousTitre }) {
+export default function PrioritesDuJour({ onOuvrir, limite = 5, personnelId = null, sousTitre, source = 'bons' }) {
   const [ouvert, setOuvert] = useState(false);
   const idContenu = useId();
   const personnel = personnelId != null && personnelId !== '';
+  const reclamations = !personnel && source === 'reclamations';
   const { donnees, chargement, recharger } = useRequete(
-    personnel ? 'prioritesPersonnel' : 'prioritesDuJour',
+    personnel ? 'prioritesPersonnel' : (reclamations ? 'prioritesReclamations' : 'prioritesDuJour'),
     personnel ? { limite, personnelId: Number(personnelId) } : { limite },
     { intervalleMs: 5 * 60 * 1000 },
   );
@@ -38,7 +39,9 @@ export default function PrioritesDuJour({ onOuvrir, limite = 5, personnelId = nu
   return (
     <section className="dec-top" aria-label={t('Que faire en premier aujourd’hui ?')}>
       <TeteDecision icone={Target} titre={t('Que faire en premier aujourd’hui ?')}
-        sousTitre={sousTitre || t('Classement selon la priorité, les délais SLA, la criticité et l’état des équipements')}
+        sousTitre={sousTitre || (reclamations
+          ? t('Classement selon la prise en charge, la lecture, la criticité, l’urgence et l’ancienneté')
+          : t('Classement selon la priorité, les délais SLA, la criticité et l’état des équipements'))}
         ouvert={ouvert} onBasculer={() => setOuvert((o) => !o)} idContenu={idContenu}
         compteur={liste.length ? t('{n} à traiter', { n: liste.length }) : null} tonCompteur="marque">
         <button type="button" className="dec-top__btn" onClick={() => recharger(true)} title={t('Actualiser')} aria-label={t('Actualiser')}>

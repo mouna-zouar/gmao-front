@@ -57,11 +57,18 @@ const emptyTacheForm = {
   besoinArticle: 'false', prestataireArticlesId: '', qte: '',
 };
 
+const maintenantLocal = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+
 export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId = null, autoOpenForm = false }) {
   const [taches, setTaches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [essaiEnvoi, setEssaiEnvoi] = useState(false);
   const [articles, setArticles] = useState([]);
   const [prestataires, setPrestataires] = useState([]);
   const [intervenants, setIntervenants] = useState([]);
@@ -131,7 +138,11 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   };
 
   useEffect(() => { load(); }, [bonMaintenanceId]);
-  useEffect(() => { if (autoOpenForm) setShowForm(true); }, []); 
+  const ouvrirNouvelle = () => {
+    setForm((f) => ({ ...f, dateDebut: f.dateDebut || maintenantLocal() }));
+    setShowForm(true);
+  };
+  useEffect(() => { if (autoOpenForm) ouvrirNouvelle(); }, []); 
 
   useEffect(() => {
     obtenirArticles().then(setArticles).catch(console.error);
@@ -159,7 +170,9 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     setForm(emptyTacheForm);
     setEditingId(null);
     setShowForm(false);
+    setEssaiEnvoi(false);
   };
+  const sansResponsable = form.intervenantId === '' && form.sousTraitantId === '';
 
   const sousTraitantsDuBon = prestataires.filter((p) =>
     intervenants.some((i) => i.sousTraitantId != null && String(i.sousTraitantId) === String(p.id))
@@ -188,7 +201,9 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setEssaiEnvoi(true);
     if (!form.designation.trim()) return;
+    if (sansResponsable) return;
     if (finAvantDebut(form.dateDebut, form.dateFin) || finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention)) return;
     const avecArticle = !sansDepot && form.besoinArticle === 'true';
     if (avecArticle) warnIfQuantiteInvalide(articles, form.prestataireArticlesId, form.qte, 'quantité');
@@ -285,7 +300,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
             <Pill tone={TACHE_ETAT_TONE[tache.etat]}>{TACHE_ETAT_LABELS[tache.etat] || t('État {n}', { n: tache.etat })}</Pill>
           )}
           onEdit={() => startEdit(tache)}
-          onDelete={() => handleDelete(tache.id)}
+          onDelete={Number(tache.etat) !== 4 ? () => handleDelete(tache.id) : undefined}
           infos={[
             { label: t("Désignation"), value: tache.designation },
             { label: t("Nom"), value: tache.nom },
@@ -406,7 +421,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
           </span>
         )}
         showForm={showForm}
-        onToggle={() => (showForm ? resetForm() : setShowForm(true))}
+        onToggle={() => (showForm ? resetForm() : ouvrirNouvelle())}
         labelAjout="Ajouter une tâche"
         actions={(
           <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={() => { setMessageGamme(null); setChoixGamme(true); }}>
@@ -499,7 +514,8 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
           </BmfEtape>
 
           <BmfEtape numero={3} titre={sansDepot ? t("Qui ?") : t("Qui, et avec quoi ?")}>
-            <BmfChamp label={t("Intervenant")} aide={t("Seuls les intervenants déjà ajoutés au bon apparaissent")} htmlFor="tache-int">
+            <BmfChamp label={t("Intervenant")} requis aide={t("Seuls les intervenants déjà ajoutés au bon apparaissent")} htmlFor="tache-int"
+              alerte={essaiEnvoi && sansResponsable ? t('Choisissez un intervenant ou un sous-traitant.') : undefined}>
               <SearchableSelect
                 id="tache-int"
                 name="intervenantId"
@@ -515,7 +531,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
               />
             </BmfChamp>
 
-            <BmfChamp label={t("Sous-traitant")} htmlFor="tache-st">
+            <BmfChamp label={t("Sous-traitant")} requis htmlFor="tache-st">
               <SearchableSelect
                 id="tache-st"
                 name="sousTraitantId"
@@ -586,6 +602,8 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
       </Modale>
 
       <BmdDataTable
+        onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        peutSupprimerLigne={(ligne) => Number(ligne.etat) !== 4}
         columns={colonnes}
         rows={tachesTriees}
         loading={loading}

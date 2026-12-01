@@ -21,6 +21,11 @@ const decisionService = {
     return data ?? null;
   },
 
+  async prioritesReclamations(limite = 5) {
+    const { data } = await api.get('/decisions/priorites-du-jour/reclamations', { params: { limite } });
+    return data ?? [];
+  },
+
   async prioritesDuJour(limite = 5, personnelId = null) {
     const { data } = await api.get('/decisions/priorites-du-jour', { params: { limite, personnelId: personnelId ?? undefined } });
     return data ?? [];

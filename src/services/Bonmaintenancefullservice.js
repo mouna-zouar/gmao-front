@@ -19,7 +19,7 @@ const bonMaintenanceFullService = {
 
     const errors = [];
 
-    const createAll = async (items, createFn, label) => {
+    const createAll = async (items, createFn, label, aligne = null) => {
       const results = await Promise.allSettled(
         items.map((item) =>
           createFn({
@@ -30,6 +30,7 @@ const bonMaintenanceFullService = {
       );
 
       results.forEach((r, idx) => {
+        if (aligne) aligne[idx] = r.status === 'fulfilled' ? r.value : null;
         if (r.status === 'rejected') {
           console.error(
             `Erreur création ${label} #${idx}:`,
@@ -49,16 +50,21 @@ const bonMaintenanceFullService = {
         .map((r) => r.value);
     };
 
-    const createdTaches = await createAll(
-      taches,
-      bonMaintenanceTacheService.create,
-      'tâche'
-    );
-
+    const intervenantsParIndex = [];
     const createdIntervenants = await createAll(
       intervenants,
       bonMaintenanceIntervenantService.create,
-      'intervenant'
+      'intervenant',
+      intervenantsParIndex
+    );
+
+    const createdTaches = await createAll(
+      taches.map(({ intervenantIndex, ...tache }) => ({
+        ...tache,
+        intervenantId: intervenantIndex != null ? (intervenantsParIndex[intervenantIndex]?.id ?? null) : (tache.intervenantId ?? null),
+      })),
+      bonMaintenanceTacheService.create,
+      'tâche'
     );
 
     const createdCommentaires = await createAll(

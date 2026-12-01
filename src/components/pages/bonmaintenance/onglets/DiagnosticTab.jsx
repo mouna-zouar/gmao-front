@@ -419,6 +419,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       </Modale>
 
       <BmdDataTable
+        onDeleteRow={(ligne) => handleDelete(ligne.id)}
         columns={colonnes}
         rows={diagnostics}
         loading={loading}

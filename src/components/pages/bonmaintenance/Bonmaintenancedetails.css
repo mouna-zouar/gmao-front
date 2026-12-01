@@ -4661,3 +4661,33 @@ button.bmx-vital:hover { background: var(--paper); }
 .bmd-rubrique-chargement span:nth-child(3) { width: 66%; }
 @keyframes bmdReflet { from { background-position: 100% 0; } to { background-position: -100% 0; } }
 @media (prefers-reduced-motion: reduce) { .bmd-rubrique-chargement span { animation: none; } }
+
+/* Bouton Supprimer au bout des lignes des onglets */
+.bmd-table-action-col { width: 44px; text-align: center; }
+.bmd-table tbody td.bmd-table-action-col { padding-left: 4px; padding-right: 4px; }
+.bmd-ligne-supprimer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--danger);
+  cursor: pointer;
+}
+.bmd-ligne-supprimer:hover,
+.bmd-ligne-supprimer:focus-visible {
+  background: var(--danger-light);
+  border-color: var(--g-red-200);
+}
+/* Corbeille et flèche toujours visibles quand le tableau déborde */
+.bmd-table th.bmd-table-chevron-col,
+.bmd-table td.bmd-table-chevron-col { position: sticky; right: 0; z-index: 1; background: var(--g-blanc, #fff); }
+.bmd-table th.bmd-table-action-col,
+.bmd-table td.bmd-table-action-col { position: sticky; right: 36px; z-index: 1; background: var(--g-blanc, #fff); }
+.bmd-table thead th.bmd-table-chevron-col,
+.bmd-table thead th.bmd-table-action-col { background: var(--gray-50); }
+.bmd-table tbody tr:hover td.bmd-table-chevron-col,
+.bmd-table tbody tr:hover td.bmd-table-action-col { background: linear-gradient(var(--primary-soft), var(--primary-soft)), var(--g-blanc, #fff); }

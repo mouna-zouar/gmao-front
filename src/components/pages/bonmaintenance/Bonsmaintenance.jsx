@@ -35,10 +35,10 @@ import {
   Timer,
   MapPin,
   ClipboardCheck,
+  Settings2,
 } from 'lucide-react';
 import { FenetreValidateurs, BoutonsDecision } from './ValidationBon';
-import FiltreLieu, { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
-import { ICONES_MODULES } from '../../../constants/modules';
+import { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
 import bonMaintenanceFullService from '../../../services/Bonmaintenancefullservice';
 import bonMaintenancePieceService from '../../../services/Bonmaintenancepieceservice';
 import { prioriteLabel, prioriteRang, prioriteColor } from '../../../constants/Priorite';
@@ -66,6 +66,7 @@ import { STATUTS, TONS } from '../../../constants/statuts';
 import { imprimerListe } from '../../../utils/imprimerListe';
 import api from '../../../services/api';
 import VuesListe from '../../ui/Listes/VuesListe';
+import useEcranEtroit from '../../commun/useEcranEtroit';
 import { useVueActive } from '../../ui/Listes/stockageVues';
 import CartesListe from '../../ui/Listes/CartesListe';
 import SelectionMultiple, { CaseSelection } from '../../ui/Listes/SelectionMultiple';
@@ -74,11 +75,10 @@ import '../../ui/modals/Modal.css';
 import '../../ui/modals/BonMaintenanceModal.css';
 import './Bonsmaintenance.css';
 import Pagination from '../../commun/Pagination';
-import EtatLecture, { ResumeLecture } from '../../commun/EtatLecture';
+import EtatLecture from '../../commun/EtatLecture';
 import LignesChargement from '../../commun/LignesChargement';
 import {
   AnnonceCopie,
-  BoutonFiltresColonnes,
   BoutonMenuColonne,
   BoutonTri,
   ChampFiltre,
@@ -291,6 +291,15 @@ const COLONNES_TEXTE = BON_COLUMNS_DEFAULT.map((c) => ({
 
 const COLONNE_TEXTE = Object.fromEntries(COLONNES_TEXTE.map((c) => [c.cle, c]));
 
+/** Sans défilement horizontal, les cellules coupées montrent leur texte complet au survol. */
+/** Colonnes gardées dans le tableau sur écran étroit (portrait, tablette). */
+const COLONNES_ESSENTIELLES = new Set(['num', 'titre', 'equipement', 'date', 'etat']);
+
+const titreSiCoupe = (e) => {
+  const td = e.target.closest?.('td');
+  if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.textContent.trim();
+};
+
 export default function BonsMaintenance() {
   const aDroit = useDroits();
 
@@ -303,7 +312,7 @@ export default function BonsMaintenance() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [etatFilter, setEtatFilter] = useState('all');
-  const [lieuFilter, setLieuFilter] = useState('');
+  const [lieuFilter] = useState('');
   const carteLieux = useCarteLieux();
   const dansLieu = useFiltreLieu(carteLieux, lieuFilter);
 
@@ -355,7 +364,8 @@ export default function BonsMaintenance() {
   const idLien = Number(parametres.get('id')) || null;
 
   const etatLien = parametres.get('etat');
-  const vueLien = parametres.get('vue');
+  // vue=equipements ouvre la fenêtre Équipements : ce n'est pas une vue de la liste.
+  const vueLien = parametres.get('vue') === 'equipements' ? null : parametres.get('vue');
   useEffect(() => {
     if (etatLien == null && vueLien == null) return;
     setSearchTerm('');
@@ -391,7 +401,7 @@ export default function BonsMaintenance() {
   const fermerEquipements = useCallback(() => setParametres({}, { replace: true }), [setParametres]);
 
   const slaOpen = parametres.get('sla') === 'retard';
-  const ouvrirSlaRetards = () => setParametres({ sla: 'retard' }, { replace: true });
+  // const ouvrirSlaRetards = () => setParametres({ sla: 'retard' }, { replace: true });
   const fermerSlaRetards = useCallback(() => setParametres({}, { replace: true }), [setParametres]);
   const ouvrirBonEnRetard = (ligne) => {
     const bon = bons.find((b) => b.id === ligne.bonMaintenanceId) || { id: ligne.bonMaintenanceId };
@@ -453,7 +463,7 @@ export default function BonsMaintenance() {
     })
     .finally(() => setSlaChargement(false)), []);
   const chargerSlaRetards = () => { setSlaChargement(true); recupererSlaRetards(); };
-  const nbSlaRetards = slaRetards?.length ?? 0;
+  // const nbSlaRetards = slaRetards?.length ?? 0;
 
   const [slaParBon, setSlaParBon] = useState({});
   const idsSla = useMemo(
@@ -698,6 +708,9 @@ export default function BonsMaintenance() {
   };
 
   const visibleColumns = columnSettings.filter((c) => c.visible);
+  const ecranEtroit = useEcranEtroit();
+  const colonnesEssentielles = visibleColumns.filter((c) => COLONNES_ESSENTIELLES.has(c.key));
+  const colonnesTableau = ecranEtroit && colonnesEssentielles.length ? colonnesEssentielles : visibleColumns;
 
   const TABLE_COLUMNS_DEF = {
     num: { cell: (b) => <td key="num" className="liste-num">{b.num || '—'}</td> },
@@ -873,7 +886,6 @@ export default function BonsMaintenance() {
       ],
     });
   };
-  const handleResetFilters = () => { setSearchTerm(''); setEtatFilter('all'); setLieuFilter(''); setVueId('tous'); fc.vider(); };
 
   const handleRowClick = (bon) => {
     const deselection = selectedBon?.id === bon.id;
@@ -1133,52 +1145,6 @@ export default function BonsMaintenance() {
 
   return (
     <div className="bons-container">
-      <div className="bons-header-card">
-        <div className="bons-header-title-box">
-          <button
-            type="button"
-            className="bons-header-icon-wrapper bons-header-icon-btn"
-            onClick={openColumnSettings}
-            title={t("Paramètres des colonnes")}
-            aria-label={t("Paramètres des colonnes")}
-          >
-            <ICONES_MODULES.bonsMaintenance size={28} className="bons-header-icon" />
-          </button>
-          <div>
-            <h2>{t("Bons de maintenance")}</h2>
-            <p className="bons-header-subtitle">{t("Gestion des interventions de maintenance")}</p>
-          </div>
-        </div>
-
-        <div className="bons-header-vues">
-          <VuesListe
-            liste="bons"
-            userKey={moi.cle}
-            vues={vuesListe}
-            items={bons}
-            chargement={loading}
-            vueActive={vueCourante.id}
-            reglages={{ recherche: searchTerm, etat: etatFilter, tri: sortColumn, sens: sortDirection }}
-            onChoisir={choisirVue}
-            max={4}
-          />
-        </div>
-
-        <MenuOutilsBons
-          nbAlertesMachines={nbAlertesMachines + nbSlaRetards}
-          elements={[
-            { cle: 'anomalies', icone: AlertTriangle, label: t('Anomalies'), aide: t('Pics de réclamations anormaux'), onClick: () => setAnomaliesOpen(true) },
-            { cle: 'blocages', icone: Ban, label: t('Blocages'), aide: t('Équipements bloqués trop longtemps'), onClick: () => setBlocagesOpen(true) },
-            { cle: 'equipements', icone: Gauge, label: t('Équipements'), aide: t('Fiche, historique, documents et QR code'), onClick: () => ouvrirEquipements('etat') },
-            { cle: 'alertes', icone: RadioTower, label: t('Alertes machines'), aide: t('Alertes SNMP, Syslog et coupures réseau'), badge: nbAlertesMachines, onClick: () => setAlertesMachinesOpen(true) },
-            { cle: 'sla', icone: AlarmClock, label: t('Retards SLA'), aide: t('Bons qui ont dépassé leur délai de réponse ou de résolution'), badge: nbSlaRetards, onClick: ouvrirSlaRetards },
-            { cle: 'chrono', icone: Timer, label: t('Chrono des employés'), aide: t('Qui travaille en ce moment, et depuis quand'), onClick: () => setIntelligenceOpen(true) },
-            { cle: 'validation', icone: ClipboardCheck, label: t('Validation des bons'), aide: t('Qui valide les bons effectués'), onClick: () => setValidateursOpen(true) },
-          ]}
-        />
-
-      </div>
-
       <PrioritesDuJour onOuvrir={(ligne) => {
         setSelectedBon(bons.find((b) => b.id === ligne.id) || { id: ligne.id });
         setViewMode('details');
@@ -1272,10 +1238,39 @@ export default function BonsMaintenance() {
             {t("Sélectionnez un bon pour voir les actions disponibles")}
           </span>
         )}
+
+        <div className="bons-actions-outils">
+          <MenuOutilsBons
+            nbAlertesMachines={nbAlertesMachines /* + nbSlaRetards : « Retards SLA » est en commentaire */}
+            elements={[
+              { cle: 'anomalies', icone: AlertTriangle, label: t('Anomalies'), aide: t('Pics de réclamations anormaux'), onClick: () => setAnomaliesOpen(true) },
+              { cle: 'blocages', icone: Ban, label: t('Blocages'), aide: t('Équipements bloqués trop longtemps'), onClick: () => setBlocagesOpen(true) },
+              // { cle: 'equipements', icone: Gauge, label: t('Équipements'), aide: t('Fiche, historique, documents et QR code'), onClick: () => ouvrirEquipements('etat') },
+              { cle: 'alertes', icone: RadioTower, label: t('Alertes machines'), aide: t('Alertes SNMP, Syslog et coupures réseau'), badge: nbAlertesMachines, onClick: () => setAlertesMachinesOpen(true) },
+              // { cle: 'sla', icone: AlarmClock, label: t('Retards SLA'), aide: t('Bons qui ont dépassé leur délai de réponse ou de résolution'), badge: nbSlaRetards, onClick: ouvrirSlaRetards },
+              { cle: 'chrono', icone: Timer, label: t('Chrono des employés'), aide: t('Qui travaille en ce moment, et depuis quand'), onClick: () => setIntelligenceOpen(true) },
+              { cle: 'validation', icone: ClipboardCheck, label: t('Validation des bons'), aide: t('Qui valide les bons effectués'), onClick: () => setValidateursOpen(true) },
+            ]}
+          />
+        </div>
       </div>
 
 
       <div className="bons-filter-panel">
+        <div className="bons-header-vues bons-filtre-vues">
+          <VuesListe
+            liste="bons"
+            userKey={moi.cle}
+            vues={vuesListe}
+            items={bons}
+            chargement={loading}
+            vueActive={vueCourante.id}
+            reglages={{ recherche: searchTerm, etat: etatFilter, tri: sortColumn, sens: sortDirection }}
+            onChoisir={choisirVue}
+            max={4}
+          />
+        </div>
+
         <div className="bons-filter-group">
           <span className="bons-filter-label">{t("Recherche")}</span>
           <div className="bons-filter-input-wrap">
@@ -1310,22 +1305,7 @@ export default function BonsMaintenance() {
           </div>
         </div>
 
-        {(carteLieux?.lieux?.length > 0 || lieuFilter) && (
-          <div className="bons-filter-group fl-groupe">
-            <span className="bons-filter-label">{t("Lieu")}</span>
-            <div className="bons-filter-input-wrap">
-              <MapPin size={16} className="bons-filter-icon" />
-              <FiltreLieu carte={carteLieux} valeur={lieuFilter} onChange={setLieuFilter} className="fl-liste" />
-            </div>
-          </div>
-        )}
 
-        <BoutonFiltresColonnes voir={fc.voir} onBasculer={() => fc.setVoir((v) => !v)} nb={fc.nb} />
-
-        <button className="bons-filter-reset" onClick={handleResetFilters}>
-          <RefreshCw size={16} />
-          {t("Réinitialiser")}
-        </button>
 
         <div className="bons-filter-info">
           <span className="bons-filter-result">
@@ -1334,14 +1314,13 @@ export default function BonsMaintenance() {
             {etatFilter !== 'all' && ` • ${t(getActiveFilterLabel())}`}
             {searchTerm && ` • "${searchTerm}"`}
           </span>
-          <ResumeLecture
-            elements={filteredBons}
-            reference={(b) => b.num || `#${b.id}`}
-            estActif={(b) => [1, 2, 3].includes(Number(b.etat))}
-          />
         </div>
 
         <div className="bons-export-stack">
+          <button type="button" className="bons-export-btn colonnes" onClick={openColumnSettings}
+            title={t("Paramètres des colonnes")} aria-label={t("Paramètres des colonnes")}>
+            <Settings2 size={18} />
+          </button>
           <button className="bons-export-btn excel" title={t("Exporter en Excel (tous attributs)")} onClick={openExcelColumnsModal}>
             <FileSpreadsheet size={18} />
           </button>
@@ -1381,10 +1360,10 @@ export default function BonsMaintenance() {
                   label={pageCochee ? t('Décocher les bons de cette page') : t('Cocher les bons de cette page')}
                 />
               </th>
-              {visibleColumns.map((c) => (
+              {colonnesTableau.map((c) => (
                 <th
                   key={c.key}
-                  className={`bons-th-sortable ${sortColumn === c.key ? 'is-sorted' : ''}`}
+                  className={`bons-th-sortable col-${c.key} ${sortColumn === c.key ? 'is-sorted' : ''}`}
                   onClick={() => fc.basculer(c.key)}
                   aria-sort={sortColumn === c.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
                   title={t('Cliquer pour rechercher dans cette colonne')}
@@ -1410,11 +1389,11 @@ export default function BonsMaintenance() {
             </tr>
           </thead>
 
-          <tbody>
+          <tbody onMouseOver={titreSiCoupe}>
             {loading ? (
-              <LignesChargement colonnes={visibleColumns.length + 1} premiereCase />
+              <LignesChargement colonnes={colonnesTableau.length + 1} premiereCase />
             ) : sortedBons.length === 0 ? (
-              <tr><td colSpan={visibleColumns.length + 1} className="bons-table-empty">
+              <tr><td colSpan={colonnesTableau.length + 1} className="bons-table-empty">
                 {bons.length === 0 ? (
                   <><AlertCircle size={24} /><span>{t("Aucun bon de maintenance pour l'instant. Ajoute le premier avec le bouton ci-dessus.")}</span></>
                 ) : (
@@ -1437,7 +1416,7 @@ export default function BonsMaintenance() {
                       label={t('Sélectionner le bon {num}', { num: b.num || b.id })}
                     />
                   </td>
-                  {visibleColumns.map((c) => TABLE_COLUMNS_DEF[c.key]?.cell(b))}
+                  {colonnesTableau.map((c) => TABLE_COLUMNS_DEF[c.key]?.cell(b))}
                 </tr>
               ))
             )}

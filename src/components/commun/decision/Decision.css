@@ -168,6 +168,17 @@
 .dec-stock__quand { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 0.8rem; font-weight: 600; color: var(--g-slate-800, #1e293b); }
 .dec-stock__quand b { color: var(--g-brand-700, #0e7490); }
 
+/* Bandeau stock compact (une ligne fine) */
+.dec-stock { margin-bottom: 12px; border-radius: 12px; }
+.dec-stock .dec-top__tete { padding: 7px 12px; gap: 10px; }
+.dec-stock .dec-top__icone { width: 26px; height: 26px; border-radius: 8px; }
+.dec-stock .dec-top__icone svg { width: 15px; height: 15px; }
+.dec-stock .dec-top__titre { font-size: 0.88rem; }
+.dec-stock .dec-top__sous-titre { display: none; }
+.dec-stock .dec-top__btn { width: 28px; height: 28px; border-radius: 8px; }
+.dec-stock .dec-stock__delai input { height: 28px; width: 52px; }
+.dec-stock .dec-prev__modifier { padding: 4px 9px; }
+
 @media (max-width: 640px) {
   .dec-conseil__corps { padding-inline-start: 0; }
   .dec-top__compteur { display: none; }

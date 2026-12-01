@@ -85,7 +85,8 @@ function champs(listes) {
           <ChoixGammeCreation equipementId={valeurs.lotArticleImmobilistationId} gammeId={valeurs.gammeId}
             onAppliquer={(g) => { changer([...(valeur || []).filter((x) => !x._gamme), ...etapesEnTaches(g)]); changerChamp('gammeId', String(g.id)); }}
             onRetirer={() => { changer((valeur || []).filter((x) => !x._gamme)); changerChamp('gammeId', ''); }} />
-          <ListeTaches valeur={valeur} changer={changer} intervenants={valeurs.intervenants} articles={articles} prestataires={prestataires} chargement={chargement} />
+          <ListeTaches valeur={valeur} changer={changer} intervenants={valeurs.intervenants} articles={articles} prestataires={prestataires} chargement={chargement}
+            personnels={personnels} techniciens={techniciens} />
         </>
       ) },
     { nom: 'commentaire', type: 'personnalise', visible: () => false, rendu: () => null,
@@ -94,11 +95,17 @@ function champs(listes) {
 }
 
 function enfants(v) {
-  const sansId = (l) => (l || []).map(({ _id, ...reste }) => reste);
+  const sansId = (l) => (l || []).map((x) => { const reste = { ...x }; delete reste._id; delete reste._intervenant; return reste; });
+  const intervenantsGardes = (v.intervenants || []).filter((i) => nombre(i.personnelId) != null || nombre(i.sousTraitantId) != null);
+  const indexIntervenant = (x) => {
+    const n = x._intervenant ? intervenantsGardes.findIndex((i) => i._id === x._intervenant) : -1;
+    return n >= 0 ? n : null;
+  };
   return {
-    taches: sansId(v.taches).map((x) => ({
+    taches: (v.taches || []).map((brut) => ({ ...sansId([brut])[0], intervenantIndex: indexIntervenant(brut) })).map((x) => ({
       designation: x.designation.trim(), nom: x.nom || null, ordre: nombre(x.ordre), dateDebut: date(x.dateDebut), dateFin: date(x.dateFin),
       prestataireArticlesId: nombre(x.prestataireArticlesId), qte: nombre(x.qte), sousTraitantId: nombre(x.sousTraitantId),
+      intervenantIndex: x.intervenantIndex,
     })),
     intervenants: sansId(v.intervenants).filter((i) => nombre(i.personnelId) != null || nombre(i.sousTraitantId) != null).map((i) => ({
       personnelId: nombre(i.personnelId), sousTraitantId: nombre(i.sousTraitantId),

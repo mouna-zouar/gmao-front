@@ -353,6 +353,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
       </Modale>
 
       <BmdDataTable
+        onDeleteRow={(ligne) => handleDelete(ligne.id)}
         columns={colonnes}
         rows={controles}
         loading={loading}

@@ -44,6 +44,12 @@ import { Modale } from '../../../commun';
 
 const INTERVENANT_ETAT_TONE = { 0: 'blue', 1: 'teal', 2: 'green', 10: 'slate' };
 
+const maintenantLocal = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+};
+
 const emptyIntervenantForm = {
   personnelId: '', sousTraitantId: '', etat: '0',
   dateDebutIntervention: '', dateFinIntervention: '',
@@ -87,7 +93,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   };
 
   useEffect(() => { load(); }, [bonMaintenanceId]);
-  useEffect(() => { if (autoOpenForm) setShowForm(true); }, []); 
+  useEffect(() => { if (autoOpenForm) { setForm((f) => ({ ...f, dateDebutIntervention: f.dateDebutIntervention || maintenantLocal() })); setShowForm(true); } }, []); 
 
   useEffect(() => {
     if (!showForm) return;
@@ -284,7 +290,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
               ))}
             </select>
           )}
-          onDelete={() => handleDelete(i.id)}
+          onDelete={Number(i.etat) !== 2 ? () => handleDelete(i.id) : undefined}
           infos={[
             { label: t("Type"), value: typeIntervenant(i) },
             { label: t("État"), value: i.etat != null ? (INTERVENANT_ETAT_LABELS[i.etat] || i.etat) : null },
@@ -391,7 +397,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
           </>
         )}
         showForm={showForm}
-        onToggle={() => (showForm ? fermerForm() : (setForm(emptyIntervenantForm), setEditingId(null), setShowForm(true)))}
+        onToggle={() => (showForm ? fermerForm() : (setForm({ ...emptyIntervenantForm, dateDebutIntervention: maintenantLocal() }), setEditingId(null), setShowForm(true)))}
         labelAjout="Ajouter un intervenant"
       />
 
@@ -492,6 +498,8 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
       </Modale>
 
       <BmdDataTable
+        onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        peutSupprimerLigne={(ligne) => Number(ligne.etat) !== 2}
         columns={colonnes}
         rows={intervenants}
         loading={loading}

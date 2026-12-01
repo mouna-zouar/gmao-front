@@ -360,6 +360,7 @@
 
 .reclamations-export-btn.excel { background: var(--green-600); }
 .reclamations-export-btn.print { background: var(--teal-600); }
+.reclamations-export-btn.colonnes { background: var(--g-navy-700, #2e3f5a); }
 .reclamations-export-btn.stats { background: var(--cyan-600); }
 
 .reclamations-table-wrap {
@@ -1013,4 +1014,90 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.78rem;
   font-weight: 600;
+}
+
+/* Vues en tête des filtres, au style des champs (comme Bons de maintenance) */
+.reclamations-filter-panel .reclamations-filtre-vues { flex: 0 1 auto; justify-content: flex-start; min-width: 0; }
+.reclamations-filter-panel .reclamations-filtre-vues .vues-liste__rail { gap: 6px; padding: 0; }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce,
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce__corps,
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce__suppr { min-height: 38px; }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce {
+  height: 38px;
+  padding: 0 12px;
+  gap: 7px;
+  border: 1px solid var(--slate-200);
+  border-radius: 8px;
+  background: var(--g-blanc);
+  color: var(--slate-700);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--perso { padding: 0; }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce:hover { border-color: var(--slate-400); background: var(--g-blanc); }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce__compte { background: var(--slate-100); color: var(--slate-600); border-radius: 6px; font-size: 0.75rem; }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active,
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active:hover {
+  border-color: var(--teal-600);
+  background: var(--teal-600);
+  color: var(--g-blanc);
+  font-weight: 600;
+}
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active .vue-puce__compte { background: rgba(255, 255, 255, .22); color: var(--g-blanc); }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active .vue-puce__icone { color: var(--g-blanc); }
+.reclamations-filter-panel > .reclamations-filter-group:has(input[type="text"]) { min-width: 250px; flex: 1 1 280px; }
+.reclamations-filter-panel > .reclamations-filter-group:has(select) { min-width: 170px; flex: 0 1 210px; }
+
+/* Bandeau « Que faire en premier aujourd'hui ? » compact */
+.reclamations-container .dec-top { margin-bottom: 12px; border-radius: 12px; }
+.reclamations-container .dec-top__tete { padding: 7px 12px; gap: 10px; }
+.reclamations-container .dec-top__icone { width: 26px; height: 26px; border-radius: 8px; }
+.reclamations-container .dec-top__icone svg { width: 15px; height: 15px; }
+.reclamations-container .dec-top__titre { font-size: 0.88rem; }
+.reclamations-container .dec-top__sous-titre { display: none; }
+.reclamations-container .dec-top__btn { width: 28px; height: 28px; border-radius: 8px; }
+
+/* Tableau sans défilement horizontal : largeur fixe, textes coupés avec … (texte complet au survol) */
+.app-shell .reclamations-table-wrap .reclamations-table { table-layout: fixed; width: 100%; }
+.app-shell .reclamations-table-wrap .reclamations-table th,
+.app-shell .reclamations-table-wrap .reclamations-table td { padding-left: 10px; padding-right: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-shell .reclamations-table-wrap .reclamations-table th.selection-col,
+.app-shell .reclamations-table-wrap .reclamations-table td.selection-col { width: 44px; padding-left: 12px; padding-right: 4px; overflow: visible; }
+.reclamations-table-wrap .reclamations-table th .cl-th { min-width: 0; }
+.reclamations-table-wrap .reclamations-table th .reclamations-th-inner { min-width: 0; overflow: hidden; }
+.reclamations-table-wrap .reclamations-table th .reclamations-th-inner > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.reclamations-table-wrap .reclamations-table td > * { max-width: 100%; }
+.reclamations-table-wrap .reclamations-table td > span,
+.reclamations-table-wrap .reclamations-table td > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
+.reclamations-table-wrap .reclamations-table th.col-num { width: 126px; }
+.reclamations-table-wrap .reclamations-table th.col-date { width: 106px; }
+.reclamations-table-wrap .reclamations-table th.col-lecture { width: 92px; }
+.reclamations-table-wrap .reclamations-table th.col-equipement { width: 11%; }
+.reclamations-table-wrap .reclamations-table th.col-description { width: 18%; }
+.reclamations-table-wrap .reclamations-desc-cell { max-width: none; }
+/* Pastilles plus larges que leur colonne : coupées à droite avec … au lieu d'être rognées des deux côtés */
+.reclamations-table-wrap .reclamations-table td > span:not(.reclamations-date-cell) { justify-content: flex-start; }
+
+/* Portrait / tablette : filtres sur toute la largeur, vues qui passent à la ligne, aucun débordement */
+@media (max-width: 1100px) {
+  .reclamations-container { min-width: 0; max-width: 100%; overflow-x: hidden; }
+  .reclamations-filter-panel { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
+  .reclamations-filter-panel .reclamations-filtre-vues { flex: 1 1 100%; max-width: 100%; }
+  .reclamations-filter-panel .reclamations-filtre-vues .vues-liste { max-width: 100%; }
+  .reclamations-filter-panel .reclamations-filtre-vues .vues-liste__rail { flex-wrap: wrap; overflow: visible; }
+  .reclamations-filter-panel > .reclamations-filter-group:has(input[type="text"]) { flex: 1 1 300px; min-width: 0; }
+  .reclamations-filter-panel > .reclamations-filter-group:has(select) { flex: 0 1 220px; min-width: 0; }
+  .reclamations-filter-panel > .reclamations-filter-group { flex-direction: row; align-items: center; }
+  .reclamations-filter-input-wrap { height: 38px; min-width: 0; }
+}
+@media (max-width: 760px) {
+  .reclamations-filter-panel > .reclamations-filter-group:has(input[type="text"]),
+  .reclamations-filter-panel > .reclamations-filter-group:has(select) { flex-basis: 100%; }
+}
+@media (max-width: 1100px) {
+  .reclamations-table-wrap .reclamations-table th.col-description { width: 22%; }
+  .reclamations-table-wrap .reclamations-table th.col-equipement { width: 17%; }
+  .reclamations-table-wrap .reclamations-table th.col-etat { width: 118px; }
+  .reclamations-table-wrap .reclamations-table th.col-num { width: 116px; }
+  .reclamations-table-wrap .reclamations-table th.col-date { width: 100px; }
 }

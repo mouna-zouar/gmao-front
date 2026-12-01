@@ -19,7 +19,7 @@ import {
   ArrowUpDown,
   Building2,
   Calendar,
-  RefreshCw,
+  Settings2,
   Info,
   UserCheck,
   ChevronDown,
@@ -31,11 +31,10 @@ import {
   Power,
   MapPin,
 } from 'lucide-react';
-import FiltreLieu, { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
+import { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
 import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import { useActionsReclamation, actionsPossibles, estAffectee, reclamationVerrouillee, nomGroupe, nomTechnicien } from './ReclamationActions';
-import { ICONES_MODULES } from '../../../constants/modules';
 import reclamationService from '../../../services/Reclamationservice';
 import ReclamationModal from '../../ui/modals/Reclamationmodal';
 import lectureService from '../../../services/lectureService';
@@ -55,16 +54,18 @@ import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { STATUTS, optionsStatut } from '../../../constants/statuts';
 import { imprimerListe } from '../../../utils/imprimerListe';
 import VuesListe from '../../ui/Listes/VuesListe';
+import useEcranEtroit from '../../commun/useEcranEtroit';
+import PrioritesDuJour from '../../commun/decision/PrioritesDuJour';
 import CartesListe from '../../ui/Listes/CartesListe';
 import SelectionMultiple, { CaseSelection } from '../../ui/Listes/SelectionMultiple';
 import { useVueActive } from '../../ui/Listes/stockageVues';
 import { contexteUtilisateur, vuesReclamations } from '../../ui/Listes/vuesMetier';
 import './Reclamations.css';
 import Pagination from '../../commun/Pagination';
-import EtatLecture, { ResumeLecture } from '../../commun/EtatLecture';
+import EtatLecture from '../../commun/EtatLecture';
 import LignesChargement from '../../commun/LignesChargement';
 import {
-  AnnonceCopie, BoutonFiltresColonnes, BoutonMenuColonne, BoutonTri, ChampFiltre, choixColonnes, filtrerParColonnes, useFiltresColonnes,
+  AnnonceCopie, BoutonMenuColonne, BoutonTri, ChampFiltre, choixColonnes, filtrerParColonnes, useFiltresColonnes,
 } from '../../commun/TableauColonnes';
 import { useAppSelector, useExecuter } from '../../../store/hooks';
 import { reclamations as moduleReclamations, PARAMS_LISTE_RECLAMATIONS } from '../../../store/modules/reclamations';
@@ -167,6 +168,15 @@ const SORTABLE_COLUMNS = {
   lecture:     (r) => (r.dateLecture ? 1 : 0),
 };
 
+/** Sans défilement horizontal, les cellules coupées montrent leur texte complet au survol. */
+/** Colonnes gardées dans le tableau sur écran étroit (portrait, tablette). */
+const COLONNES_ESSENTIELLES = new Set(['num', 'description', 'equipement', 'personnel', 'date', 'etat']);
+
+const titreSiCoupe = (e) => {
+  const td = e.target.closest?.('td');
+  if (td && !td.title && td.scrollWidth > td.clientWidth) td.title = td.textContent.trim();
+};
+
 export default function Reclamations() {
   const executer = useExecuter();
   const reclamationsBrutes = useAppSelector(moduleReclamations.selecteurs.elements);
@@ -177,7 +187,7 @@ export default function Reclamations() {
   const [searchTerm, setSearchTerm] = useState('');
   const fc = useFiltresColonnes('reclamations');
   const [etatFilter, setEtatFilter] = useState('all');
-  const [lieuFilter, setLieuFilter] = useState('');
+  const [lieuFilter] = useState('');
   const carteLieux = useCarteLieux();
   const dansLieu = useFiltreLieu(carteLieux, lieuFilter);
   const reclamations = useMemo(() => (carteLieux
@@ -342,6 +352,9 @@ export default function Reclamations() {
   };
 
   const visibleColumns = columnSettings.filter((c) => c.visible);
+  const ecranEtroit = useEcranEtroit();
+  const colonnesEssentielles = visibleColumns.filter((c) => COLONNES_ESSENTIELLES.has(c.key));
+  const colonnesTableau = ecranEtroit && colonnesEssentielles.length ? colonnesEssentielles : visibleColumns;
 
   const bonInitialValues = useMemo(() => {
     if (!selectedReclamation) return null;
@@ -420,14 +433,6 @@ export default function Reclamations() {
         </td>
       ),
     },
-  };
-
-  const handleResetFilters = () => {
-    setSearchTerm('');
-    setEtatFilter('all');
-    setLieuFilter('');
-    setVueId('toutes');
-    fc.vider();
   };
 
   const handleRowClick = (reclamation) => {
@@ -746,38 +751,7 @@ export default function Reclamations() {
     ) : (
     <div className="reclamations-container">
 
-      <div className="reclamations-header-card">
-        <div className="reclamations-header-title-box">
-          <button
-            type="button"
-            className="reclamations-header-icon reclamations-header-icon-btn"
-            onClick={openColumnSettings}
-            title={t("Paramètres des colonnes")}
-            aria-label={t("Paramètres des colonnes")}
-          >
-            <ICONES_MODULES.reclamations size={24} />
-          </button>
-          <div>
-            <h2>{t("Réclamations")}</h2>
-            <p className="reclamations-header-subtitle">
-              {t("Gestion des réclamations")}
-            </p>
-          </div>
-        </div>
-        <div className="reclamations-header-vues">
-          <VuesListe
-            liste="reclamations"
-            userKey={moi.cle}
-            vues={vuesListe}
-            items={reclamations}
-            chargement={loading}
-            vueActive={vueCourante.id}
-            reglages={{ recherche: searchTerm, etat: etatFilter, tri: sortColumn, sens: sortDirection }}
-            onChoisir={choisirVue}
-            max={3}
-          />
-        </div>
-      </div>
+      <PrioritesDuJour source="reclamations" onOuvrir={(ligne) => openDetails({ id: ligne.id })} />
 
       <div className="reclamations-actions-bar">
         {peutSaisir && (
@@ -872,6 +846,19 @@ export default function Reclamations() {
 
 
       <div className="reclamations-filter-panel">
+        <div className="reclamations-header-vues reclamations-filtre-vues">
+          <VuesListe
+            liste="reclamations"
+            userKey={moi.cle}
+            vues={vuesListe}
+            items={reclamations}
+            chargement={loading}
+            vueActive={vueCourante.id}
+            reglages={{ recherche: searchTerm, etat: etatFilter, tri: sortColumn, sens: sortDirection }}
+            onChoisir={choisirVue}
+            max={3}
+          />
+        </div>
         <div className="reclamations-filter-group">
           <span className="reclamations-filter-label">{t("Recherche")}</span>
           <div className="reclamations-filter-input-wrap">
@@ -898,36 +885,17 @@ export default function Reclamations() {
           </div>
         </div>
 
-        {(carteLieux?.lieux?.length > 0 || lieuFilter) && (
-          <div className="reclamations-filter-group fl-groupe">
-            <span className="reclamations-filter-label">{t("Lieu")}</span>
-            <div className="reclamations-filter-input-wrap">
-              <MapPin size={16} />
-              <FiltreLieu carte={carteLieux} valeur={lieuFilter} onChange={setLieuFilter} className="fl-liste" />
-            </div>
-          </div>
-        )}
-
-        <BoutonFiltresColonnes voir={fc.voir} onBasculer={() => fc.setVoir((v) => !v)} nb={fc.nb} />
-
-        <button className="reclamations-filter-reset" onClick={handleResetFilters}>
-          <RefreshCw size={16} />
-          {t("Réinitialiser")}
-        </button>
-
         <div className="reclamations-filter-info">
           <span className="reclamations-filter-result">
             {tp('résultat', filteredReclamations.length)}
           </span>
-          <ResumeLecture
-            elements={filteredReclamations}
-            reference={(r) => r.num || `#${r.id}`}
-            responsable={(r) => personnelLabel(r) || r.groupeNom || ''}
-            estActif={(r) => [0, 5, 1].includes(Number(r.etat ?? 0))}
-          />
         </div>
 
         <div className="reclamations-export-stack">
+          <button type="button" className="reclamations-export-btn colonnes" onClick={openColumnSettings}
+            title={t("Paramètres des colonnes")} aria-label={t("Paramètres des colonnes")}>
+            <Settings2 size={18} />
+          </button>
           <button className="reclamations-export-btn excel" title={t("Exporter en Excel")} onClick={handleExportExcel}>
             <FileSpreadsheet size={18} />
           </button>
@@ -962,10 +930,10 @@ export default function Reclamations() {
                   label={pageCochee ? t('Décocher les réclamations de cette page') : t('Cocher les réclamations de cette page')}
                 />
               </th>
-              {visibleColumns.map((c) => (
+              {colonnesTableau.map((c) => (
                 <th
                   key={c.key}
-                  className={`reclamations-th-sortable ${sortColumn === c.key ? 'is-sorted' : ''}`}
+                  className={`reclamations-th-sortable col-${c.key} ${sortColumn === c.key ? 'is-sorted' : ''}`}
                   onClick={() => fc.basculer(c.key)}
                   aria-sort={sortColumn === c.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
                   title={t('Cliquer pour rechercher dans cette colonne')}
@@ -990,12 +958,12 @@ export default function Reclamations() {
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody onMouseOver={titreSiCoupe}>
             {loading ? (
-              <LignesChargement colonnes={visibleColumns.length + 1} premiereCase />
+              <LignesChargement colonnes={colonnesTableau.length + 1} premiereCase />
             ) : filteredReclamations.length === 0 ? (
               <tr>
-                <td colSpan={visibleColumns.length + 1} className="reclamations-table-empty">
+                <td colSpan={colonnesTableau.length + 1} className="reclamations-table-empty">
                   {reclamations.length === 0
                     ? t("Aucune réclamation pour l'instant. Ajoute la première avec le bouton ci-dessus.")
                     : t("Aucune réclamation ne correspond à ces filtres.")}
@@ -1017,7 +985,7 @@ export default function Reclamations() {
                       label={t('Sélectionner la réclamation {num}', { num: r.num || r.id })}
                     />
                   </td>
-                  {visibleColumns.map((c) => TABLE_COLUMNS_DEF[c.key]?.cell(r))}
+                  {colonnesTableau.map((c) => TABLE_COLUMNS_DEF[c.key]?.cell(r))}
                 </tr>
               ))
             )}
