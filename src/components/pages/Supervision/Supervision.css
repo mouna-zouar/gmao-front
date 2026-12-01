@@ -19,7 +19,7 @@
   color: var(--g-texte-secondaire); font-size: 0.76rem; font-variant-numeric: tabular-nums;
 }
 .sv-maj__point { width: 7px; height: 7px; border-radius: 50%; background: var(--g-slate-300); }
-.sv-maj__point.is-live { background: var(--g-emerald-500); box-shadow: 0 0 0 3px var(--g-emerald-100); animation: sv-pouls 2s ease-in-out infinite; }
+.sv-maj__point.is-live { background: var(--g-succes-500, #1f9d74); box-shadow: 0 0 0 3px var(--g-succes-50, #e2f5ee); animation: sv-pouls 2s ease-in-out infinite; }
 @keyframes sv-pouls { 50% { box-shadow: 0 0 0 5px transparent; } }
 
 .sv-chargement { display: flex; align-items: center; gap: 10px; padding: 48px; justify-content: center; color: var(--g-texte-secondaire); }
@@ -95,7 +95,7 @@
   color: var(--g-texte);
   font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
 }
-.sv-stat[data-ton="danger"] .sv-stat__valeur { color: var(--g-red-700); }
+.sv-stat[data-ton="danger"] .sv-stat__valeur { color: var(--g-alerte-700, #b8323a); }
 .sv-stat__valeur small { font-size: 0.95rem; font-weight: 600; color: var(--g-texte-discret); }
 .sv-stat__pied { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 22px; position: relative; z-index: 1; }
 .sv-stat__sous { color: var(--g-texte-secondaire); font-size: 0.74rem; }
@@ -106,8 +106,8 @@
 .sv-grille { stroke: var(--g-slate-100); stroke-width: 1; }
 .sv-axe-ligne { stroke: var(--g-slate-300); stroke-width: 1; }
 .sv-axe { fill: var(--g-texte-discret); font: 500 10.5px var(--g-police); font-variant-numeric: tabular-nums; }
-.sv-seuil { stroke: var(--g-red-500); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.8; }
-.sv-seuil__txt { fill: var(--g-red-700); font: 600 10px var(--g-police); }
+.sv-seuil { stroke: var(--g-alerte-500, #d9434b); stroke-width: 1; stroke-dasharray: 4 4; opacity: 0.8; }
+.sv-seuil__txt { fill: var(--g-alerte-700, #b8323a); font: 600 10px var(--g-police); }
 .sv-viseur { stroke: var(--g-slate-400); stroke-width: 1; stroke-dasharray: 3 3; }
 
 .sv-bulle {
@@ -151,16 +151,16 @@
 .sv-frise__nom span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-frise__nom:hover span { color: var(--g-marque-fonce); text-decoration: underline; }
 .sv-frise__nom:focus-visible { outline: 2px solid var(--g-marque); }
-.sv-frise__barre { position: relative; height: 18px; border-radius: 4px; background: var(--g-emerald-500); flex-shrink: 0; overflow: hidden; }
-.sv-frise__coupure { position: absolute; top: 0; bottom: 0; background: var(--g-red-600); box-shadow: 0 0 0 1px var(--g-surface); }
+.sv-frise__barre { position: relative; height: 18px; border-radius: 4px; background: var(--g-succes-500, #1f9d74); flex-shrink: 0; overflow: hidden; }
+.sv-frise__coupure { position: absolute; top: 0; bottom: 0; background: var(--g-alerte-500, #d9434b); box-shadow: 0 0 0 1px var(--g-surface); }
 .sv-frise__taux {
   width: 58px; flex-shrink: 0; text-align: end;
   font: 700 0.78rem var(--g-police); font-variant-numeric: tabular-nums; color: var(--ton-texte);
 }
 .sv-frise__axe { position: relative; height: 16px; margin-top: 2px; }
 .sv-frise__axe span { position: absolute; transform: translateX(-50%); color: var(--g-texte-discret); font-size: 10.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.sv-ok { color: var(--g-emerald-600); flex-shrink: 0; }
-.sv-ko { color: var(--g-red-600); flex-shrink: 0; }
+.sv-ok { color: var(--g-succes-500, #1f9d74); flex-shrink: 0; }
+.sv-ko { color: var(--g-alerte-500, #d9434b); flex-shrink: 0; }
 
 .sv-classement { display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .sv-classement button {
@@ -173,7 +173,7 @@
 .sv-classement button:focus-visible { outline: 2px solid var(--g-marque); }
 .sv-classement__nom { font-size: 0.8rem; font-weight: 600; color: var(--g-texte); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sv-classement__n { font-size: 0.8rem; font-weight: 700; color: var(--g-texte); font-variant-numeric: tabular-nums; }
-.sv-classement__n small { font-weight: 600; color: var(--g-red-700); }
+.sv-classement__n small { font-weight: 600; color: var(--g-alerte-700, #b8323a); }
 .sv-classement__piste { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--g-slate-100); overflow: hidden; }
 .sv-classement__piste span { display: block; height: 100%; border-radius: 4px; background: var(--g-marque); }
 
@@ -348,3 +348,9 @@ button.rv2-kpi:hover { background: var(--g-slate-50, #f8fafc); }
   background: var(--g-danger, #dc2626); color: var(--g-blanc, #fff);
   font-size: 0.68rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1;
 }
+
+/* Cartes chiffrees au style du tableau de bord GMAO */
+.sv-stats { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.sv-stats button.tb-stat { font: inherit; text-align: start; cursor: pointer; }
+.sv-stats .tb-stat-label, .sv-stats .tb-stat-sous { white-space: normal; overflow: visible; }
+.sv-stats .tb-stat-valeur small { font-size: 0.95rem; }

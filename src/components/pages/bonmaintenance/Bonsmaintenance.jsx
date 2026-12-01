@@ -876,7 +876,13 @@ export default function BonsMaintenance() {
   const handleResetFilters = () => { setSearchTerm(''); setEtatFilter('all'); setLieuFilter(''); setVueId('tous'); fc.vider(); };
 
   const handleRowClick = (bon) => {
-    setSelectedBon((prev) => (prev?.id === bon.id ? null : bon));
+    const deselection = selectedBon?.id === bon.id;
+    setSelectedBon(deselection ? null : bon);
+    setCoches((prev) => {
+      const suite = new Set(prev);
+      if (deselection) suite.delete(bon.id); else suite.add(bon.id);
+      return suite;
+    });
   };
 
   const openCreate = () => { setSelectedBon(null); setModalOpen(true); };

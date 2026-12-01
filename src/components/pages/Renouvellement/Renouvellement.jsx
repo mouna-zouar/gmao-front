@@ -7,11 +7,12 @@ import {
 import renouvellementService from '../../../services/renouvellementService';
 import { t, locale } from '../../../i18n';
 import {
-  VeilleSegments, VeilleMessage, VeillePagination, Pastille,
+  VeilleSegments, VeilleMessage, VeillePagination,
 } from '../../ui/Veille/Veille';
 import { Info as InfoIcone } from 'lucide-react';
 import { Vide } from '../Supervision/Supervision';
 import Pagination from '../../commun/Pagination';
+import { Badge, PLEIN } from '../../commun/TableauBord';
 import '../../commun/TableauBord.css';
 import '../Supervision/Supervision.css';
 import '../TableauDeBord/TableauDeBord.css';
@@ -39,20 +40,20 @@ function Panneau({ titre, aide, meta, className = '', corpsClass = '', children 
 }
 
 const PARTS = [
-  { cle: 'age', label: 'Âge', couleur: '#0794a4' },
-  { cle: 'cout', label: 'Coût', couleur: '#eb6834' },
-  { cle: 'fiabilite', label: 'Pannes', couleur: '#6a5acd' },
-  { cle: 'criticite', label: 'Criticité', couleur: '#eda100' },
-  { cle: 'ia', label: 'Avis IA', couleur: '#e87ba4' },
+  { cle: 'age', label: 'Âge', couleur: PLEIN.teal },
+  { cle: 'cout', label: 'Coût', couleur: PLEIN.ambre },
+  { cle: 'fiabilite', label: 'Pannes', couleur: PLEIN.bleu },
+  { cle: 'criticite', label: 'Criticité', couleur: PLEIN.violet },
+  { cle: 'ia', label: 'Avis IA', couleur: '#5ba8c9' },
 ];
-const COULEURS_SCENARIOS = ['#0794a4', '#eb6834', '#6a5acd', '#eda100'];
+const COULEURS_SCENARIOS = [PLEIN.teal, PLEIN.ambre, PLEIN.bleu, PLEIN.violet];
 
 export const RECOS = {
-  REMPLACER: { label: 'À remplacer', ton: 'danger' },
+  REMPLACER: { label: 'À remplacer', ton: 'rouge' },
   PLANIFIER: { label: 'À planifier', ton: 'orange' },
-  SURVEILLER: { label: 'À surveiller', ton: 'attention' },
-  CONSERVER: { label: 'À conserver', ton: 'succes' },
-  EXCLU: { label: 'Exclu du plan', ton: 'neutre' },
+  SURVEILLER: { label: 'À surveiller', ton: 'ambre' },
+  CONSERVER: { label: 'À conserver', ton: 'vert' },
+  EXCLU: { label: 'Exclu du plan', ton: 'gris' },
 };
 const CRITICITES = { C1: 'Critique', C2: 'Important', C3: 'Normal', C4: 'Faible' };
 const CLE_SCENARIOS = 'gmao.renouvellement.scenarios';
@@ -228,12 +229,12 @@ function GraphiqueRisque({ resultats }) {
 }
 
 const STATUTS = [
-  { cle: 'REMPLACER', couleur: '#dc2626' },
-  { cle: 'PLANIFIER', couleur: '#f97316' },
-  { cle: 'SURVEILLER', couleur: '#ca8a04' },
-  { cle: 'CONSERVER', couleur: '#10b981' },
+  { cle: 'REMPLACER', couleur: PLEIN.rouge },
+  { cle: 'PLANIFIER', couleur: PLEIN.orange },
+  { cle: 'SURVEILLER', couleur: PLEIN.ambre },
+  { cle: 'CONSERVER', couleur: PLEIN.vert },
 ];
-const couleurStatut = (r) => STATUTS.find((s) => s.cle === r)?.couleur || '#94a3b8';
+const couleurStatut = (r) => STATUTS.find((s) => s.cle === r)?.couleur || PLEIN.gris;
 
 const TRANCHES_AGE = [
   { cle: 'jeune', label: '< 50 %', min: 0, max: 50 },
@@ -386,8 +387,8 @@ function Familles({ lignes }) {
               <span className="sv-classement__nom">{f.nom}</span>
               <span className="sv-classement__n">{nb(f.remplacer + f.planifier)}<small> / {nb(f.total)}</small></span>
               <span className="rv-familles__piste" aria-hidden="true">
-                <span style={{ width: `${(f.remplacer / max) * 100}%`, background: '#dc2626' }} />
-                <span style={{ width: `${(f.planifier / max) * 100}%`, background: '#f97316' }} />
+                <span style={{ width: `${(f.remplacer / max) * 100}%`, background: PLEIN.rouge }} />
+                <span style={{ width: `${(f.planifier / max) * 100}%`, background: PLEIN.orange }} />
               </span>
               <small className="rv-familles__cout">{dt(f.cout, true)}</small>
             </div>
@@ -395,8 +396,8 @@ function Familles({ lignes }) {
         ))}
       </ol>
       <ul className="sv-legende">
-        <li><span className="rv-point" style={{ background: '#dc2626' }} />{t('À remplacer')}</li>
-        <li><span className="rv-point" style={{ background: '#f97316' }} />{t('À planifier')}</li>
+        <li><span className="rv-point" style={{ background: PLEIN.rouge }} />{t('À remplacer')}</li>
+        <li><span className="rv-point" style={{ background: PLEIN.orange }} />{t('À planifier')}</li>
       </ul>
     </>
   );
@@ -471,38 +472,56 @@ export default function Renouvellement() {
 
       {donnees && vue === 'tableau' && (
         <div className="sv-grille-panneaux">
-          <div className="rv2-kpis sv-l12">
-            <button type="button" className={`rv2-kpi ${ind.remplacer ? 'is-alerte' : ''}`} onClick={() => filtrerClassement('REMPLACER')}
+          <div className="tb-stats tb-stats--compact rv-stats sv-l12">
+            <button type="button" className="tb-stat tb-ton--rouge" onClick={() => filtrerClassement('REMPLACER')}
               title={t('Score ≥ 70 · voir dans le classement')}>
-              <span className="rv2-kpi__label"><TriangleAlert size={14} aria-hidden="true" /> {t('À remplacer')}</span>
-              <b>{nb(ind.remplacer)}</b>
-              <small>{dt(ind.cout_remplacer, true)}</small>
+              <div className="tb-stat-haut"><div className="tb-stat-icone"><TriangleAlert size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+              <div>
+                <div className="tb-stat-valeur">{nb(ind.remplacer)}</div>
+                <div className="tb-stat-label">{t('À remplacer')}</div>
+                <div className="tb-stat-sous">{dt(ind.cout_remplacer, true)}</div>
+              </div>
             </button>
-            <button type="button" className={`rv2-kpi ${ind.planifier ? 'is-attention' : ''}`} onClick={() => filtrerClassement('PLANIFIER')}
+            <button type="button" className="tb-stat tb-ton--orange" onClick={() => filtrerClassement('PLANIFIER')}
               title={t('Score ≥ 50 · voir dans le classement')}>
-              <span className="rv2-kpi__label"><CalendarClock size={14} aria-hidden="true" /> {t('À planifier')}</span>
-              <b>{nb(ind.planifier)}</b>
-              <small>{dt(ind.cout_planifier, true)}</small>
+              <div className="tb-stat-haut"><div className="tb-stat-icone"><CalendarClock size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+              <div>
+                <div className="tb-stat-valeur">{nb(ind.planifier)}</div>
+                <div className="tb-stat-label">{t('À planifier')}</div>
+                <div className="tb-stat-sous">{dt(ind.cout_planifier, true)}</div>
+              </div>
             </button>
-            <div className="rv2-kpi">
-              <span className="rv2-kpi__label"><Wallet size={14} aria-hidden="true" /> {t('Budget nécessaire')}</span>
-              <b>{dt((ind.cout_remplacer || 0) + (ind.cout_planifier || 0), true)}</b>
-              <small>{t('pour remplacer et planifier')}</small>
+            <div className="tb-stat tb-ton--teal tb-stat--featured">
+              <div className="tb-stat-haut"><div className="tb-stat-icone"><Wallet size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+              <div>
+                <div className="tb-stat-valeur">{dt((ind.cout_remplacer || 0) + (ind.cout_planifier || 0), true)}</div>
+                <div className="tb-stat-label">{t('Budget nécessaire')}</div>
+                <div className="tb-stat-sous">{t('pour remplacer et planifier')}</div>
+              </div>
             </div>
-            <div className="rv2-kpi">
-              <span className="rv2-kpi__label"><Wrench size={14} aria-hidden="true" /> {t('Maintenance sur 12 mois')}</span>
-              <b>{dt(ind.maintenance12Mois_remplacer, true)}</b>
-              <small>{t('sur les équipements à remplacer')}</small>
+            <div className="tb-stat tb-ton--bleu">
+              <div className="tb-stat-haut"><div className="tb-stat-icone"><Wrench size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+              <div>
+                <div className="tb-stat-valeur">{dt(ind.maintenance12Mois_remplacer, true)}</div>
+                <div className="tb-stat-label">{t('Maintenance sur 12 mois')}</div>
+                <div className="tb-stat-sous">{t('sur les équipements à remplacer')}</div>
+              </div>
             </div>
-            <div className={`rv2-kpi ${ind.avisIa ? 'is-info' : ''}`}>
-              <span className="rv2-kpi__label"><Bot size={14} aria-hidden="true" /> {t('Avis de l’IA')}</span>
-              <b>{nb(ind.avisIa)}</b>
-              <small>{t('rapports qui conseillent un remplacement')}</small>
+            <div className="tb-stat tb-ton--violet">
+              <div className="tb-stat-haut"><div className="tb-stat-icone"><Bot size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+              <div>
+                <div className="tb-stat-valeur">{nb(ind.avisIa)}</div>
+                <div className="tb-stat-label">{t('Avis de l’IA')}</div>
+                <div className="tb-stat-sous">{t('rapports qui conseillent un remplacement')}</div>
+              </div>
             </div>
-            <div className={`rv2-kpi ${ind.sansPrix ? 'is-attention' : ''}`}>
-              <span className="rv2-kpi__label"><FileWarning size={14} aria-hidden="true" /> {t('Données manquantes')}</span>
-              <b>{nb(ind.sansPrix)}</b>
-              <small>{t('sans prix · {n} sans date', { n: nb(ind.sansDate) })}</small>
+            <div className="tb-stat tb-ton--ambre">
+              <div className="tb-stat-haut"><div className="tb-stat-icone"><FileWarning size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+              <div>
+                <div className="tb-stat-valeur">{nb(ind.sansPrix)}</div>
+                <div className="tb-stat-label">{t('Données manquantes')}</div>
+                <div className="tb-stat-sous">{t('sans prix · {n} sans date', { n: nb(ind.sansDate) })}</div>
+              </div>
             </div>
           </div>
 
@@ -659,7 +678,7 @@ function LigneEquipement({ l, ouvert, onBasculer, onMaj, onOuvrir, anneeCourante
             {l.ia && <span className="rv-ia" title={l.ia.phrase}><Bot size={13} aria-hidden="true" /> {t('IA')}</span>}
           </div>
         </td>
-        <td><Pastille ton={reco.ton}>{t(reco.label)}</Pastille></td>
+        <td><Badge ton={reco.ton}>{t(reco.label)}</Badge></td>
         <td className="rv-num">{l.anneeConseillee ?? '—'}{l.anneeForcee ? ' *' : ''}</td>
         <td className="rv-num">{l.coutRemplacement != null ? dt(l.coutRemplacement, true) : <span className="rv-manque">{t('à saisir')}</span>}{l.coutSaisi ? ' *' : ''}</td>
         <td>
@@ -866,7 +885,7 @@ function Scenarios({ donnees, onOuvrir }) {
                     <td className="rv-num">{nb(r.remplaces)}</td>
                     <td className="rv-num">{dt(r.depenseTotale, true)}</td>
                     <td className="rv-num">{dt(r.maintenanceEvitee, true)}</td>
-                    <td className="rv-num"><Pastille ton={r.aRemplacerFinHorizon ? 'danger' : 'succes'}>{nb(r.aRemplacerFinHorizon)}</Pastille></td>
+                    <td className="rv-num"><Badge ton={r.aRemplacerFinHorizon ? 'rouge' : 'vert'}>{nb(r.aRemplacerFinHorizon)}</Badge></td>
                     <td className="rv-num">{r.sansCout ? <span className="rv-manque">{nb(r.sansCout)}</span> : '0'}</td>
                   </tr>
                 ))}

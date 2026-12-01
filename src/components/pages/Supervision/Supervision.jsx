@@ -7,16 +7,17 @@ import PageModal from '../../ui/modals/PageModal';
 import AlertesMachines from '../AlertesMachines/AlertesMachines';
 import { libelleType } from '../Equipements/EquipementLiaisonAgent';
 import { t, locale } from '../../../i18n';
-import { Pastille, ilYa } from '../../ui/Veille/Veille';
+import { ilYa } from '../../ui/Veille/Veille';
+import { Badge, PLEIN } from '../../commun/TableauBord';
 import './Supervision.css';
 import '../TableauDeBord/TableauDeBord.css';
 import { lireRequete } from '../../../store/referentiels';
 
-const PALETTE = ['#0794a4', '#eb6834', '#6a5acd', '#eda100', '#e87ba4', '#2a78d6'];
+const PALETTE = [PLEIN.teal, PLEIN.ambre, PLEIN.bleu, PLEIN.violet, PLEIN.vert, '#5ba8c9'];
 const NIVEAUX = [
-  { cle: 'critique', label: 'Critique', couleur: '#dc2626', ton: 'danger' },
-  { cle: 'alerte', label: 'Alerte', couleur: '#f97316', ton: 'orange' },
-  { cle: 'info', label: 'Information', couleur: '#2563eb', ton: 'info' },
+  { cle: 'critique', label: 'Critique', couleur: PLEIN.rouge, ton: 'danger' },
+  { cle: 'alerte', label: 'Alerte', couleur: PLEIN.ambre, ton: 'orange' },
+  { cle: 'info', label: 'Information', couleur: PLEIN.bleu, ton: 'info' },
 ];
 const NIVEAU_TON = { CRITIQUE: 'danger', ALERTE: 'orange', INFO: 'info' };
 const NIVEAU_LABEL = { CRITIQUE: 'Critique', ALERTE: 'Alerte', INFO: 'Information' };
@@ -436,7 +437,7 @@ function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
             onMouseMove={(e) => {
               if (e.target.dataset.coupure) return;
               montrer(e, l.nom, [
-                { couleur: '#10b981', label: t('En ligne'), valeur: `${nombre(l.tauxPct, 1)} %` },
+                { couleur: PLEIN.vert, label: t('En ligne'), valeur: `${nombre(l.tauxPct, 1)} %` },
                 { label: t('Hors ligne'), valeur: l.minutesHorsLigne ? duree(l.minutesHorsLigne) : t('aucune coupure') },
                 ...(l.adresseIp ? [{ label: t('Adresse IP'), valeur: l.adresseIp }] : []),
               ]);
@@ -448,7 +449,7 @@ function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
                 <span key={i} className="sv-frise__coupure" data-coupure="1"
                   style={{ left: x(a), width: Math.max(2, x(b) - x(a)) }}
                   onMouseMove={(e) => montrer(e, `${l.nom} — ${t('Hors ligne')}`, [
-                    { couleur: '#dc2626', label: t('Début'), valeur: dateHeureCourte(a) },
+                    { couleur: PLEIN.rouge, label: t('Début'), valeur: dateHeureCourte(a) },
                     { label: t('Fin'), valeur: b >= fin - MIN ? t('en cours') : dateHeureCourte(b) },
                     { label: t('Durée'), valeur: duree((b - a) / MIN) },
                   ])} />
@@ -464,8 +465,8 @@ function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
         {ticks.map((v) => <span key={v} style={{ left: x(v) }}>{format(v)}</span>)}
       </div>
       <ul className="sv-legende">
-        <li><span className="sv-legende__marque" style={{ background: '#10b981' }} /><Wifi size={12} aria-hidden="true" />{t('En ligne')}</li>
-        <li><span className="sv-legende__marque" style={{ background: '#dc2626' }} /><WifiOff size={12} aria-hidden="true" />{t('Hors ligne')}</li>
+        <li><span className="sv-legende__marque" style={{ background: PLEIN.vert }} /><Wifi size={12} aria-hidden="true" />{t('En ligne')}</li>
+        <li><span className="sv-legende__marque" style={{ background: PLEIN.rouge }} /><WifiOff size={12} aria-hidden="true" />{t('Hors ligne')}</li>
       </ul>
       <Bulle bulle={bulle} />
     </div>
@@ -589,14 +590,18 @@ export default function Supervision() {
   const pret = donnees && Number.isFinite(debut) && Number.isFinite(fin);
   const agentsArretes = (ind.agents || 0) - (ind.agentsEnLigne || 0);
 
-  const kpi = ({ icone: Ic, label, valeur, total, ton, sous, extra, onClick, titre }) => {
+  const TON_KPI = { ok: 'vert', attention: 'ambre', alerte: 'rouge', info: 'bleu' };
+  const kpi = ({ icone: Ic, label, valeur, total, ton, tonDefaut = 'teal', sous, extra, onClick, titre }) => {
     const Balise = onClick ? 'button' : 'div';
     return (
-    <Balise {...(onClick ? { type: 'button', onClick, title: titre } : {})} className={`rv2-kpi ${ton ? `is-${ton}` : ''}`}>
-      <span className="rv2-kpi__label"><Ic size={14} aria-hidden="true" /> {label}</span>
-      <b>{valeur}{total != null && <span className="rv2-kpi__total"> / {nombre(total)}</span>}</b>
-      {sous && <small>{sous}</small>}
-      {extra}
+    <Balise {...(onClick ? { type: 'button', onClick, title: titre } : {})} className={`tb-stat tb-ton--${TON_KPI[ton] || tonDefaut}`}>
+      <div className="tb-stat-haut"><div className="tb-stat-icone"><Ic size={22} strokeWidth={2} aria-hidden="true" /></div></div>
+      <div>
+        <div className="tb-stat-valeur">{valeur}{total != null && <small> / {nombre(total)}</small>}</div>
+        <div className="tb-stat-label">{label}</div>
+        {sous && <div className="tb-stat-sous">{sous}</div>}
+        {extra}
+      </div>
     </Balise>
     );
   };
@@ -643,23 +648,23 @@ export default function Supervision() {
 
       {pret && (
         <div className="sv-grille-panneaux">
-          <div className="rv2-kpis sv-l12">
-            {kpi({ icone: MonitorDot, label: t('Équipements connectés'), valeur: nombre(ind.equipementsConnectes),
+          <div className="tb-stats tb-stats--compact sv-stats sv-l12">
+            {kpi({ icone: MonitorDot, label: t('Équipements connectés'), valeur: nombre(ind.equipementsConnectes), tonDefaut: 'teal',
               sous: t('{ip} en IP · {l} liaison(s) agent', { ip: ind.avecIp, l: ind.liaisons }) })}
-            {kpi({ icone: Wifi, label: t('En ligne'), valeur: nombre(ind.enLigne), total: ind.avecIp,
+            {kpi({ icone: Wifi, label: t('En ligne'), valeur: nombre(ind.enLigne), total: ind.avecIp, tonDefaut: 'vert',
               ton: ind.avecIp && ind.enLigne === ind.avecIp ? 'ok' : ind.avecIp ? 'attention' : null,
               sous: ind.avecIp && ind.enLigne === ind.avecIp ? t('Tout répond') : t('Partiel') })}
-            {kpi({ icone: WifiOff, label: t('Hors ligne'), valeur: nombre(ind.horsLigne),
+            {kpi({ icone: WifiOff, label: t('Hors ligne'), valeur: nombre(ind.horsLigne), tonDefaut: 'gris',
               ton: ind.horsLigne ? 'alerte' : null, sous: ind.horsLigne ? t('À vérifier') : t('Aucune coupure') })}
-            {kpi({ icone: BellRing, label: t('Alertes ouvertes'), valeur: nombre(ind.alertesOuvertes),
+            {kpi({ icone: BellRing, label: t('Alertes ouvertes'), valeur: nombre(ind.alertesOuvertes), tonDefaut: 'bleu',
               ton: ind.critiquesOuvertes ? 'alerte' : ind.alertesOuvertes ? 'attention' : null,
               sous: ind.critiquesOuvertes ? t('{n} critique(s)', { n: ind.critiquesOuvertes }) : ind.alertesOuvertes ? t('À traiter') : t('Rien à traiter'),
               onClick: () => setAlertesOuvert(true), titre: t('Voir les alertes machines'),
-              extra: <Etincelle valeurs={tranches.map((x) => x.critique + x.alerte + x.info)} couleur={ind.critiquesOuvertes ? '#dc2626' : '#0794a4'} /> })}
-            {kpi({ icone: ServerCog, label: t('Agents en ligne'), valeur: nombre(ind.agentsEnLigne), total: ind.agents,
+              extra: <Etincelle valeurs={tranches.map((x) => x.critique + x.alerte + x.info)} couleur={ind.critiquesOuvertes ? PLEIN.rouge : PLEIN.teal} /> })}
+            {kpi({ icone: ServerCog, label: t('Agents en ligne'), valeur: nombre(ind.agentsEnLigne), total: ind.agents, tonDefaut: 'violet',
               ton: !ind.agents ? null : agentsArretes ? 'alerte' : 'ok',
               sous: !ind.agents ? t('Aucun agent') : agentsArretes ? t('{n} arrêté(s)', { n: agentsArretes }) : t('Tous actifs') })}
-            {kpi({ icone: Cable, label: t('Liaisons en défaut'), valeur: nombre(ind.liaisonsProbleme), total: ind.liaisons,
+            {kpi({ icone: Cable, label: t('Liaisons en défaut'), valeur: nombre(ind.liaisonsProbleme), total: ind.liaisons, tonDefaut: 'gris',
               ton: !ind.liaisons ? null : ind.liaisonsProbleme ? 'attention' : null,
               sous: !ind.liaisons ? t('Aucune liaison') : ind.liaisonsProbleme ? t('À vérifier') : t('Toutes lisent') })}
           </div>
@@ -684,7 +689,7 @@ export default function Supervision() {
                         <span>{[a.hote, a.adresse].filter(Boolean).join(' · ')}</span>
                         <span>{t('{n} équipement(s) testé(s)', { n: a.equipementsSurveilles ?? 0 })} · {t('signal {d}', { d: ilYa(a.derniereActivite) || '—' })}</span>
                       </div>
-                      <Pastille ton={enLigne ? 'succes' : 'danger'}>{enLigne ? t('En ligne') : t('Arrêté')}</Pastille>
+                      <Badge ton={TON_BADGE[enLigne ? 'succes' : 'danger'] || 'gris'}>{enLigne ? t('En ligne') : t('Arrêté')}</Badge>
                     </li>
                   );
                 })}
@@ -734,7 +739,7 @@ export default function Supervision() {
                       <tr key={e.cle} onClick={() => ouvrir(e.equipementId)} tabIndex={0} onKeyDown={(ev) => ev.key === 'Enter' && ouvrir(e.equipementId)}>
                         <td className="sv-table__nom">{e.nom}</td>
                         <td><span className="sv-table__type"><Ic size={13} aria-hidden="true" />{e.type}</span><small>{e.adresse}</small></td>
-                        <td><Pastille ton={e.etat.ton}>{e.etat.label}</Pastille></td>
+                        <td><Badge ton={TON_BADGE[e.etat.ton] || 'gris'}>{e.etat.label}</Badge></td>
                         <td className="sv-num">{e.valeur}</td>
                         <td className="sv-discret">{e.date ? ilYa(e.date) : '—'}</td>
                       </tr>
@@ -751,7 +756,7 @@ export default function Supervision() {
                   <li key={a.id}>
                     <button type="button" onClick={() => ouvrir(a.lotArticleImmobilistationId)} disabled={!a.lotArticleImmobilistationId}>
                       <span className="sv-alertes__tete">
-                        <Pastille ton={NIVEAU_TON[a.niveau] || 'neutre'}>{t(NIVEAU_LABEL[a.niveau] || a.niveau)}</Pastille>
+                        <Badge ton={TON_BADGE[NIVEAU_TON[a.niveau] || 'neutre'] || 'gris'}>{t(NIVEAU_LABEL[a.niveau] || a.niveau)}</Badge>
                         <span className="sv-discret">{ilYa(a.derniereReception || a.dateReception)}</span>
                       </span>
                       <span className="sv-alertes__eq">

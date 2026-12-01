@@ -7,7 +7,6 @@ import ConfirmModal from '../../ui/modals/ConfirmModal';
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { t, locale } from '../../../i18n';
 import {  Search, SquareKanban, Table2, TriangleAlert } from 'lucide-react';
-import { ICONES_MODULES } from '../../../constants/modules';
 import './Bonmaintenancetachestable.css';
 
 const COLONNES = [
@@ -248,21 +247,6 @@ export default function BonMaintenanceTachesKanban() {
 
   return (
     <div className="bmk-container">
-      <div className="bmk-header-card">
-        <div className="bmk-header-title-box">
-          <ICONES_MODULES.tachesBons strokeWidth={2} className="bmk-header-icon" aria-hidden="true" />
-          <div>
-            <h2>{t("Tâches — tous bons de maintenance")}</h2>
-            <p className="bmk-header-subtitle">
-              {vue === 'kanban'
-                ? t("Glissez une carte d'une colonne à l'autre pour changer son état")
-                : t("Cliquez sur un titre de colonne pour trier ; changez l'état depuis la dernière colonne")}
-            </p>
-          </div>
-        </div>
-        <span className="bmk-badge-total">{t('Total : {n}', { n: vue === 'tableau' ? lignesTableau.length : filteredTaches.length })}</span>
-      </div>
-
       <div className="bmk-toolbar">
         <div className="bmk-search">
           <Search strokeWidth={2} aria-hidden="true" />
@@ -287,6 +271,7 @@ export default function BonMaintenanceTachesKanban() {
           {sansIntervenant && <option value="aucun">{t('Sans intervenant')}</option>}
         </select>
         <button className="bmk-reset" onClick={() => { setSearchTerm(''); setFiltreEtat('tous'); setFiltreIntervenant('tous'); }}>{t("Réinitialiser")}</button>
+        <span className="bmk-badge-total">{t('Total : {n}', { n: vue === 'tableau' ? lignesTableau.length : filteredTaches.length })}</span>
 
         <div className="bmk-vues" role="group" aria-label={t("Affichage")}>
           <button type="button" className={`bmk-vue ${vue === 'tableau' ? 'is-active' : ''}`} aria-pressed={vue === 'tableau'} onClick={() => changerVue('tableau')}>

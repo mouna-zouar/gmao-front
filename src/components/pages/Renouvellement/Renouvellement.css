@@ -6,9 +6,9 @@
 .rv-titre small { font-weight: 500; font-size: 0.74rem; color: var(--g-texte-discret); }
 .rv-aide { margin: -4px 0 12px; font-size: 0.8rem; color: var(--g-texte-secondaire); max-width: 80ch; }
 .rv-vide { display: flex; align-items: center; gap: 8px; margin: 10px 0; font-size: 0.82rem; color: var(--g-texte-secondaire); }
-.rv-ok { margin: 6px 0; font-size: 0.8rem; color: var(--g-emerald-700); font-weight: 600; }
-.rv-erreur { margin: 6px 0; font-size: 0.8rem; color: var(--g-red-700); font-weight: 600; }
-.rv-manque { color: var(--g-amber-700); font-size: 0.76rem; font-weight: 600; }
+.rv-ok { margin: 6px 0; font-size: 0.8rem; color: var(--g-succes-500, #1f9d74); font-weight: 600; }
+.rv-erreur { margin: 6px 0; font-size: 0.8rem; color: var(--g-alerte-700, #b8323a); font-weight: 600; }
+.rv-manque { color: var(--g-attention-700, #b8701a); font-size: 0.76rem; font-weight: 600; }
 .rv-lien { border: 0; background: none; padding: 0; color: var(--g-marque-fonce); font: 600 0.82rem var(--g-police); cursor: pointer; text-align: start; display: inline-flex; align-items: center; gap: 5px; }
 .rv-lien:hover { text-decoration: underline; }
 .rv-ico { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 8px; background: transparent; color: var(--g-texte-secondaire); cursor: pointer; }
@@ -42,13 +42,13 @@ th.rv-num { text-align: end; }
 .rv-vie { display: flex; flex-direction: column; gap: 4px; min-width: 90px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rv-vie__piste { height: 5px; border-radius: 3px; background: var(--g-slate-100); overflow: hidden; }
 .rv-vie__piste > span { display: block; height: 100%; border-radius: 3px; background: var(--g-slate-400); }
-.rv-vie__piste > span[data-depasse] { background: var(--g-red-600); }
+.rv-vie__piste > span[data-depasse] { background: var(--g-alerte-500, #d9434b); }
 .rv-score-cellule { display: flex; align-items: center; gap: 8px; }
 .rv-score { display: flex; align-items: center; gap: 8px; min-width: 130px; }
 .rv-score__piste { flex: 1; display: flex; gap: 1px; height: 10px; border-radius: 4px; background: var(--g-slate-100); overflow: hidden; }
 .rv-score__piste > span { height: 100%; }
 .rv-score strong { width: 26px; text-align: end; font-variant-numeric: tabular-nums; color: var(--g-texte); }
-.rv-ia { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; background: #fdeef4; color: #a2365f; font-size: 0.7rem; font-weight: 700; white-space: nowrap; cursor: help; }
+.rv-ia { display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border-radius: 999px; background: #e8f2f8; color: var(--g-parc-600, #1b648f); font-size: 0.7rem; font-weight: 700; white-space: nowrap; cursor: help; }
 
 .rv-detail-ligne > td { padding: 0 !important; background: var(--g-slate-50) !important; }
 .rv-detail { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, 1fr); gap: 20px; padding: 14px 16px 16px; }
@@ -116,7 +116,7 @@ th.rv-num { text-align: end; }
 .rv-annee-col ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .rv-annee-col li { display: flex; flex-direction: column; gap: 1px; padding: 6px 8px; border-radius: 8px; background: var(--g-slate-50); }
 .rv-annee-col li > span { font-size: 0.72rem; color: var(--g-texte-secondaire); }
-.rv-reporte { margin: 6px 0 0; font-size: 0.74rem; color: var(--g-amber-700); font-weight: 600; }
+.rv-reporte { margin: 6px 0 0; font-size: 0.74rem; color: var(--g-attention-700, #b8701a); font-weight: 600; }
 .rv-table--familles { max-width: 640px; }
 
 @media (max-width: 1100px) {
@@ -138,9 +138,9 @@ th.rv-num { text-align: end; }
 .rv-classement .rv-defile { margin: 0; }
 .rv-classement .rv-vide { padding: 0 14px 12px; }
 .rv-pagination { padding: 0 14px 10px; }
-.rv-zone { fill: #fef2f2; }
-.rv-repere { stroke: var(--g-red-400, #f87171); stroke-width: 1; stroke-dasharray: 4 4; }
-.rv-zone__txt { fill: var(--g-red-700); font: 600 10.5px var(--g-police); }
+.rv-zone { fill: var(--g-alerte-50, #fde8e9); }
+.rv-repere { stroke: var(--g-alerte-500, #d9434b); stroke-width: 1; stroke-dasharray: 4 4; }
+.rv-zone__txt { fill: var(--g-alerte-700, #b8323a); font: 600 10.5px var(--g-police); }
 .rv-point { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
 .rv-legende__note { color: var(--g-texte-discret); }
 .rv-barre__n { fill: var(--g-texte); font: 700 11px var(--g-police); font-variant-numeric: tabular-nums; }
@@ -268,11 +268,11 @@ th.rv-num { text-align: end; }
 .rvd-famille span { font-size: 0.72rem; color: var(--g-texte-discret); }
 .rvd-age { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .rvd-age__piste { height: 6px; border-radius: 999px; background: var(--g-slate-100); overflow: hidden; }
-.rvd-age__piste > span { display: block; height: 100%; border-radius: inherit; background: #10b981; }
-.rvd-age.is-proche .rvd-age__piste > span { background: #f59e0b; }
-.rvd-age.is-depasse .rvd-age__piste > span { background: #dc2626; }
+.rvd-age__piste > span { display: block; height: 100%; border-radius: inherit; background: var(--g-succes-500, #1f9d74); }
+.rvd-age.is-proche .rvd-age__piste > span { background: var(--g-attention-500, #e8962e); }
+.rvd-age.is-depasse .rvd-age__piste > span { background: var(--g-alerte-500, #d9434b); }
 .rvd-age__txt { display: flex; gap: 8px; flex-wrap: wrap; font-size: 0.72rem; color: var(--g-texte-secondaire); }
-.rvd-age__txt b { color: #b91c1c; font-weight: 600; }
+.rvd-age__txt b { color: var(--g-alerte-700, #b8323a); font-weight: 600; }
 .rvd-age__vide { font-size: 0.8rem; color: var(--g-texte-discret); }
 .rvd-duree { display: flex; align-items: center; gap: 6px; }
 .rvd-pas, .rvd-reset { width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
@@ -289,3 +289,8 @@ th.rv-num { text-align: end; }
 @media (max-width: 760px) {
   .rvd-ligne { grid-template-columns: 1fr; gap: 8px; }
 }
+
+/* Cartes chiffrées au style du tableau de bord GMAO */
+.rv-stats { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.rv-stats button.tb-stat { font: inherit; text-align: start; cursor: pointer; }
+.rv-stats .tb-stat-label, .rv-stats .tb-stat-sous { white-space: normal; overflow: visible; }

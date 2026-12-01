@@ -283,7 +283,16 @@ export default function PageListe({
               const id = l[cleLigne];
               return (
                 <tr key={id} className={`${idSel === id ? 'est-selectionnee' : ''} ${multi && coches.has(id) ? 'is-coche' : ''}`.trim()} tabIndex={0}
-                  onClick={() => choisir(idSel === id ? null : l)}
+                  onClick={() => {
+                    const deselection = idSel === id;
+                    choisir(deselection ? null : l);
+                    if (multi) {
+                      const suite = new Set(coches);
+                      if (deselection) suite.delete(id); else suite.add(id);
+                      onCoches(suite);
+                      setDerniereCoche(index);
+                    }
+                  }}
                   onDoubleClick={ouvrir ? () => { window.getSelection?.()?.removeAllRanges(); choisir(l); ouvrir(l); } : undefined}
                   onKeyDown={(e) => { if (e.key === 'Enter' && ouvrir) { choisir(l); ouvrir(l); } }}
                   title={ouvrir ? t('Double-clic pour ouvrir la fiche') : undefined}

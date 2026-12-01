@@ -9,7 +9,33 @@ import {
 } from '../../store/notificationsSlice';
 import { useAuth } from '../../constants/Authcontext';
 import { t, locale, SelecteurLangue } from '../../i18n';
-import { History, X, Bell, ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, Sparkles } from 'lucide-react';
+import { History, X, Bell, ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, Sparkles,
+  Wrench, ClipboardCheck, CircleCheck, CircleX, ListChecks, MessageSquare, Clock, Activity, ShieldAlert, Gauge,
+  Package, CalendarX, Mail, AlertTriangle, Stethoscope, BellOff, OctagonX } from 'lucide-react';
+
+const NOTIF_ICONES = [
+  [/^BON_(CREE|AFFECTE)/, Wrench, 'teal'],
+  [/^(BON_A_VALIDER|ACHAT_VALIDATION)/, ClipboardCheck, 'ambre'],
+  [/^BON_REFUSE/, CircleX, 'rouge'],
+  [/^(BON_CLOTURE|REMISE_EN_SERVICE)/, CircleCheck, 'vert'],
+  [/^TACHE/, ListChecks, 'bleu'],
+  [/^COMMENTAIRE/, MessageSquare, 'bleu'],
+  [/^SLA/, Clock, 'rouge'],
+  [/^(ALERTE_MACHINE|AGENT_TERRAIN)/, Activity, 'rouge'],
+  [/^MATERIOVIGILANCE/, ShieldAlert, 'rouge'],
+  [/^METROLOGIE/, Gauge, 'orange'],
+  [/^(STOCK|COMMANDE)/, Package, 'orange'],
+  [/^CONFLIT/, CalendarX, 'ambre'],
+  [/^LECTURE_ALERTE/, AlertTriangle, 'ambre'],
+  [/^LECTURE/, Mail, 'violet'],
+  [/^ETAT_EQUIPEMENT/, Stethoscope, 'rouge'],
+  [/^BLOCAGE/, OctagonX, 'rouge'],
+];
+const sansEmoji = (texte) => (texte || '').replace(/^(?:[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F\u200D]|\s)+/u, '');
+const iconeNotif = (type) => {
+  const trouve = NOTIF_ICONES.find(([motif]) => motif.test(type || ''));
+  return trouve ? { Icone: trouve[1], ton: trouve[2] } : { Icone: Bell, ton: 'gris' };
+};
 import './Layout.css';
 import './BarreIa.css';
 import logoSoftSys from '../../assets/logo_SoftSys.png';
@@ -86,8 +112,10 @@ export default function Layout({ children }) {
   }, [recents]);
   const pagesRecentes = listeRecents
     .map((p) => pagesPermises.find((page) => page.path === p))
-    .filter((page) => page && page !== pageActive)
+    .filter((page) => page && page.path !== pageActive?.path)
     .slice(0, 4);
+  const retirerRecent = (path) => setRecents({ cle, liste: listeRecents.filter((p) => p !== path) });
+  const effacerRecents = () => setRecents({ cle, liste: pageActive && pageActive.path !== '/' ? [pageActive.path] : [] });
 
   const popupRef = useRef(null);
   useLayoutEffect(() => {
@@ -210,7 +238,7 @@ export default function Layout({ children }) {
           {sidebarOpen ? (
             <>
               <Link to="/" onClick={() => { setActivePopup(null); setOpenSubmenu(null); }} className="sidebar__logo-link">
-                <span className="sidebar__logo-text">GMAO<span>.</span></span>
+                <img src={logoSoftSys} className="sidebar__logo-img" alt="SoftSys" />
               </Link>
               <button className="sidebar__close-btn" onClick={() => setSidebarOpen(false)} title={t('Réduire le menu')} aria-label={t('Réduire le menu')}>
                 <ChevronLeft strokeWidth={2} aria-hidden="true" />
@@ -266,15 +294,29 @@ export default function Layout({ children }) {
           ) : (<>
           {sidebarOpen && pagesRecentes.length > 0 && (
             <div className="menu-recents">
-              <span className="menu-groupe__titre"><History size={13} aria-hidden="true" /> {t('Pages récentes')}</span>
+              <span className="menu-groupe__titre">
+                <History size={13} aria-hidden="true" /> {t('Pages récentes')}
+                <button type="button" className="menu-recents__effacer" onClick={effacerRecents}>{t('Tout effacer')}</button>
+              </span>
               {pagesRecentes.map((page) => (
-                <Link key={page.path} to={page.path} className={`menu-lien menu-lien--compact nav-theme--${page.parent.id}`}>
-                  <span className="menu-lien__icone">{page.icon}</span>
-                  <span className="menu-lien__textes">
-                    <span className="menu-lien__titre">{t(page.label)}</span>
-                    {!page.racine && <span className="menu-lien__groupe">{t(page.parent.label)}</span>}
-                  </span>
-                </Link>
+                <div key={page.path} className="menu-recent">
+                  <Link to={page.path} className={`menu-lien menu-lien--compact nav-theme--${page.parent.id}`}>
+                    <span className="menu-lien__icone">{page.icon}</span>
+                    <span className="menu-lien__textes">
+                      <span className="menu-lien__titre">{t(page.label)}</span>
+                      {!page.racine && <span className="menu-lien__groupe">{t(page.parent.label)}</span>}
+                    </span>
+                  </Link>
+                  <button
+                    type="button"
+                    className="menu-recent__retirer"
+                    onClick={() => retirerRecent(page.path)}
+                    aria-label={t('Retirer « {page} » des pages récentes', { page: t(page.label) })}
+                    title={t('Retirer')}
+                  >
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </div>
               ))}
             </div>
           )}
@@ -311,7 +353,7 @@ export default function Layout({ children }) {
                   <span className="nav-popup__title">{t(item.label)}</span>
                   {item.children ? (
                     <div
-                      className={`nav-popup__grid ${item.children.length > 3 ? 'nav-popup__grid--many' : 'nav-popup__grid--few'}`}
+                      className={`nav-popup__grid ${item.children.length > 3 ? 'nav-popup__grid--many' : 'nav-popup__grid--few'} nav-popup__grid--n${Math.min(item.children.length, 3)}`}
                       style={{
                         maxHeight: item.children.length > 6 ? '320px' : 'none',
                         overflowY: item.children.length > 6 ? 'auto' : 'visible'
@@ -453,22 +495,25 @@ export default function Layout({ children }) {
                   {notifLoading ? (
                     <div style={{ padding: '16px', textAlign: 'center', color: '#666' }}>{t('Chargement...')}</div>
                   ) : notifications.length === 0 ? (
-                    <div style={{ padding: '16px', textAlign: 'center', color: '#666' }}>{t('Aucune notification')}</div>
+                    <div className="notif-dropdown__vide"><BellOff size={22} strokeWidth={1.75} /><span>{t('Aucune notification')}</span></div>
                   ) : (
-                    notifications.map((notif) => (
+                    notifications.map((notif) => {
+                      const { Icone, ton } = iconeNotif(notif.type);
+                      return (
                       <button
                         key={notif.id}
                         className={`notif-dropdown__item ${!notif.lue ? 'notif-dropdown__item--non-lue' : ''}`}
                         onClick={() => handleNotifClick(notif)}
                       >
-                        <span className="notif-dropdown__icon">{notif.icone || '🔔'}</span>
+                        <span className={`notif-dropdown__icon notif-ton--${ton}`}><Icone size={16} strokeWidth={2} /></span>
                         <span className="notif-dropdown__body">
-                          <span className="notif-dropdown__message">{notif.message}</span>
+                          <span className="notif-dropdown__message">{sansEmoji(notif.message)}</span>
                           <span className="notif-dropdown__date">{formatNotifDate(notif.dateCreation)}</span>
                         </span>
                         {!notif.lue && <span className="notif-dropdown__dot" />}
                       </button>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               </div>

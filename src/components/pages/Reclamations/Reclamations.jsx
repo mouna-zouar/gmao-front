@@ -431,7 +431,13 @@ export default function Reclamations() {
   };
 
   const handleRowClick = (reclamation) => {
-    setSelectedReclamation((prev) => (prev?.id === reclamation.id ? null : reclamation));
+    const deselection = selectedReclamation?.id === reclamation.id;
+    setSelectedReclamation(deselection ? null : reclamation);
+    setCoches((prev) => {
+      const suite = new Set(prev);
+      if (deselection) suite.delete(reclamation.id); else suite.add(reclamation.id);
+      return suite;
+    });
   };
 
   const openCreate = () => {
