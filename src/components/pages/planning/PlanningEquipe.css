@@ -110,3 +110,16 @@
   .peq-attente { position: static; max-height: none; }
   .peq-legende { margin-inline-start: 0; }
 }
+
+/* Répartition automatique : propositions en pointillés, à valider */
+.peq-btn--primaire { border-color: var(--g-blue-600, #2563eb); background: var(--g-blue-600, #2563eb); color: #fff; }
+.peq-btn--primaire:hover:not(:disabled) { border-color: var(--g-blue-700, #1d4ed8); background: var(--g-blue-700, #1d4ed8); }
+.peq-propositions { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 14px; border-radius: 10px;
+  border: 1px dashed var(--g-blue-300, #93c5fd); background: var(--g-blue-50, #eff6ff); color: var(--g-blue-900, #1e3a8a); font-size: 0.85rem; }
+.peq-propositions__non { color: var(--g-amber-700, #b45309); cursor: help; }
+.peq-propositions__actions { display: inline-flex; gap: 8px; margin-inline-start: auto; }
+.peq-carte--proposee { border: 1.5px dashed var(--g-blue-400, #60a5fa) !important; background: var(--g-blue-50, #eff6ff) !important; }
+.peq-carte--proposee.is-non-habilite { border-color: var(--g-amber-500, #f59e0b) !important; background: var(--g-amber-50, #fffbeb) !important; }
+.peq-carte__retirer { flex: none; align-self: flex-start; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px;
+  margin: 4px 4px 0 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--g-slate-500, #64748b); cursor: pointer; }
+.peq-carte__retirer:hover { background: var(--g-red-50, #fef2f2); color: var(--g-red-600, #dc2626); }

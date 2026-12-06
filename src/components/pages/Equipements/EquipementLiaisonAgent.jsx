@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Cable, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import liaisonAgentService from '../../../services/liaisonAgentService';
 import { t, locale } from '../../../i18n';
+import { ilYa } from '../../ui/Veille/Veille';
 import { lireRequete } from '../../../store/referentiels';
 
 export const TYPES_LIAISON = [
@@ -32,6 +33,7 @@ export const ETATS_LIAISON = {
   ERREUR: { ton: 'alerte', label: 'Erreur' },
   ABSENT: { ton: 'alerte', label: 'Introuvable' },
   ATTENTE: { ton: 'info', label: 'En attente' },
+  NON_SUIVIE: { ton: 'neutre', label: 'Non suivie' },
 };
 
 const VITESSES = [1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200];
@@ -65,6 +67,15 @@ function dateHeure(v) {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 }
 
+/** « il y a 12 s » sous la minute, sinon « il y a 5 minutes ». */
+function ilYaPrecis(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || Number.isNaN(d.getTime())) return null;
+  const s = Math.round((Date.now() - d.getTime()) / 1000);
+  if (s >= 0 && s < 60) return new Intl.RelativeTimeFormat(locale(), { numeric: 'always', style: 'short' }).format(-s, 'second');
+  return ilYa(iso);
+}
+
 export function resumeLiaison(l) {
   const parts = [];
   const p = l.parametres || {};
@@ -80,11 +91,15 @@ export function resumeLiaison(l) {
   return parts.filter(Boolean).join(' · ');
 }
 
-export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille }) {
+export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, preRemplir = null, onPreRempli }) {
   const [liaisons, setLiaisons] = useState([]);
   const [agents, setAgents] = useState([]);
   const [chargement, setChargement] = useState(true);
-  const [form, setForm] = useState(null);
+  // « Créer la liaison » depuis un appareil USB détecté (Supervision) : formulaire ouvert avec l'agent et le port
+  const [form, setForm] = useState(() => (preRemplir?.port
+    ? { ...vide, type: 'USB', agentNom: preRemplir.agent || '', port: preRemplir.port }
+    : null));
+  useEffect(() => { if (preRemplir) onPreRempli?.(); }, [preRemplir, onPreRempli]);
   const [envoi, setEnvoi] = useState(false);
   const [plus, setPlus] = useState(false);
   const [erreur, setErreur] = useState('');
@@ -493,7 +508,14 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille })
                 <span className="eq-lia-detail">{[l.libelle ? t(libelleType(l.type)) : null, resumeLiaison(l), t('agent {nom}', { nom: l.agentNom })].filter(Boolean).join(' · ')}</span>
                 {(l.dernierMessage || l.derniereLecture) && (
                   <span className="eq-lia-etat">
-                    {l.dernierMessage}{l.derniereLecture ? ` · ${dateHeure(l.derniereLecture)}` : ''}
+                    {l.nonSuivie
+                      ? t('L’agent ne la lit plus · dernière lecture {d}', { d: ilYaPrecis(l.derniereLecture) })
+                      : [l.dernierMessage, l.derniereLecture ? t('lu {d}', { d: ilYaPrecis(l.derniereLecture) }) : null].filter(Boolean).join(' · ')}
+                  </span>
+                )}
+                {l.dernierEchecLe && (
+                  <span className="eq-lia-etat eq-lia-echec" title={dateHeure(l.dernierEchecLe)}>
+                    {t('Dernier échec : {m} · {d}', { m: l.dernierEchec || t('Erreur'), d: ilYaPrecis(l.dernierEchecLe) })}
                   </span>
                 )}
                 <div className="eq-lia-actions">

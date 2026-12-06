@@ -97,6 +97,18 @@ async findConfig() {
     return data;
   },
 
+  async propositions(dateDebut, dateFin) {
+    const { data } = await api.get('/planning/equipe/propositions', {
+      params: { dateDebut: toIsoLocalDateTime(dateDebut), dateFin: toIsoLocalDateTime(dateFin) },
+    });
+    return data;
+  },
+
+  async reglagesEquipe() {
+    const { data } = await api.get('/planning/equipe/reglages');
+    return data;
+  },
+
   async findPlanningTousTechniciens(dateDebut, dateFin) {
     const params = {};
     if (dateDebut) params.dateDebut = toIsoLocalDateTime(dateDebut);

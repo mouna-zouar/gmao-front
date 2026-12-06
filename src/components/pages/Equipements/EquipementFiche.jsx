@@ -17,6 +17,8 @@ import BonMaintenanceDetails from '../bonmaintenance/BonMaintenanceDetailsDiffer
 import { imprimerEtiquettes, qrSvg } from './qrEtiquettes';
 import EquipementConnexion from './EquipementConnexion';
 import EquipementLiaisonAgent from './EquipementLiaisonAgent';
+import EquipementIdentite from './EquipementIdentite';
+import EquipementModele from './EquipementModele';
 import EquipementMaintenanceConditionnelle from './EquipementMaintenanceConditionnelle';
 import { PositionEquipement } from './Arborescence';
 import {
@@ -287,6 +289,7 @@ export default function EquipementFiche() {
   const aDroit = useDroits();
   const peutModifier = connecte && aDroit(DROITS.EQUIPEMENT_MODIFIER);
   const onglet = params.get('onglet') || 'infos';
+  const [versionSupervision, setVersionSupervision] = useState(0);
   const changerOnglet = (cle) => setParams((p) => { const n = new URLSearchParams(p); n.set('onglet', cle); return n; }, { replace: true });
 
   const charger = useCallback(() => {
@@ -634,8 +637,13 @@ export default function EquipementFiche() {
         {ongletActif === 'supervision' && (
           <div className="eqf-groupe">
             <EquipementConnexion equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
-            <EquipementLiaisonAgent equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
-            <EquipementMaintenanceConditionnelle equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
+            <EquipementLiaisonAgent key={`lia-${versionSupervision}`} equipementId={identite.id} Bloc={Bloc} Pastille={Pastille}
+              preRemplir={params.get('liaisonPort') ? { port: params.get('liaisonPort'), agent: params.get('liaisonAgent') } : null}
+              onPreRempli={() => setParams((p) => { const s = new URLSearchParams(p); s.delete('liaisonPort'); s.delete('liaisonAgent'); return s; }, { replace: true })} />
+            <EquipementIdentite equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
+            <EquipementMaintenanceConditionnelle key={`regles-${versionSupervision}`} equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
+            <EquipementModele equipementId={identite.id} marque={identite.marque} modele={identite.modele} Bloc={Bloc}
+              onApplique={() => setVersionSupervision((v) => v + 1)} />
           </div>
         )}
 

@@ -40,8 +40,10 @@ import './Layout.css';
 import './BarreIa.css';
 import logoSoftSys from '../../assets/logo_SoftSys.png';
 import '../ui/BadgeStatut/statuts-harmonises.css';
+import { appliquerOrdre, estCouleur, usePersonnalisationMenu } from './personnalisationMenu';
 
 const AccesRefuse = lazy(() => import('../pages/Introuvable/AccesRefuse'));
+const PersonnaliserMenu = lazy(() => import('./PersonnaliserMenu'));
 const AssistantQuestions = lazy(() => import('../ui/AssistantQuestions/AssistantQuestions'));
 
 const NB_RECENTS = 5;
@@ -85,7 +87,9 @@ export default function Layout({ children }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const aDroit = useDroits();
-  const sections = useMemo(() => sectionsPermises(aDroit), [aDroit]);
+  const [prefsMenu, enregistrerPrefsMenu] = usePersonnalisationMenu(user);
+  const [menuPersoOuvert, setMenuPersoOuvert] = useState(false);
+  const sections = useMemo(() => appliquerOrdre(sectionsPermises(aDroit), prefsMenu), [aDroit, prefsMenu]);
   const pagesPermises = useMemo(() => pagesDe(sections), [sections]);
 
   const handleLogout = () => {
@@ -233,7 +237,8 @@ export default function Layout({ children }) {
   return (
     <div className="app-shell">
 
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar--open' : 'sidebar--closed'}`}>
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar--open' : 'sidebar--closed'}`}
+        style={estCouleur(prefsMenu.couleurBarre) ? { '--sb-bleu': prefsMenu.couleurBarre } : undefined}>
         <div className="sidebar__header">
           {sidebarOpen ? (
             <>
@@ -395,7 +400,8 @@ export default function Layout({ children }) {
                   {item.children.map(child => (
                     <Link key={child.path} to={child.path || '#'}
                       aria-current={activeChild === child ? 'page' : undefined}
-                      className={`submenu__link--${item.id} ${activeChild === child ? 'submenu__link--active' : ''}`}>
+                      style={{ '--sm-c': `var(--color-${item.id})`, '--sm-bg': `var(--color-${item.id}-bg)` }}
+                      className={`submenu__link submenu__link--${item.id} ${activeChild === child ? 'submenu__link--active' : ''}`}>
                       <span className={`submenu__link-icon submenu__link-icon--${item.id}`}>
                         {child.icon}
                       </span>
@@ -544,6 +550,7 @@ export default function Layout({ children }) {
                 <div className="user-dropdown__menu">
                   <Link to="/" className="user-dropdown__link" onClick={() => setUserDropOpen(false)}>{t('Dashboard')}</Link>
                   <Link to="/parametres-systeme" className="user-dropdown__link" onClick={() => setUserDropOpen(false)}>{t('Paramètres')}</Link>
+                  <a href="#" className="user-dropdown__link" onClick={(e) => { e.preventDefault(); setUserDropOpen(false); setMenuPersoOuvert(true); }}>{t('Personnaliser le menu')}</a>
                   <div className="user-dropdown__separator" />
                   <a href="#" className="user-dropdown__link user-dropdown__link--danger" onClick={(e) => { e.preventDefault(); handleLogout(); }}>{t('Déconnexion')}</a>
                 </div>
@@ -558,6 +565,18 @@ export default function Layout({ children }) {
       </main>
 
       {sidebarOpen && <div className="sidebar-overlay" onClick={() => setSidebarOpen(false)} />}
+
+      {menuPersoOuvert && (
+        <Suspense fallback={null}>
+          <PersonnaliserMenu
+            ouvert
+            onFermer={() => setMenuPersoOuvert(false)}
+            sections={sections}
+            prefs={prefsMenu}
+            onEnregistrer={enregistrerPrefsMenu}
+          />
+        </Suspense>
+      )}
 
       {assistantCharge && (
         <Suspense fallback={null}>

@@ -7,7 +7,7 @@ import { Modale } from '../../commun';
 import maintenanceConditionnelleService from '../../../services/maintenanceConditionnelleService';
 import liaisonAgentService from '../../../services/liaisonAgentService';
 import { t, locale } from '../../../i18n';
-import { lireRequete } from '../../../store/referentiels';
+import { lireRequete, obtenirGammes } from '../../../store/referentiels';
 
 export const MODES = [
   { value: 'SEUIL', icone: Gauge, label: 'Seuil', aide: 'La moyenne sur quelques heures dépasse une valeur (une pointe isolée ne compte pas).' },
@@ -48,7 +48,16 @@ const FENETRES = [1, 2, 6, 12, 24, 48];
 const vide = {
   libelle: '', liaisonId: '', mode: 'SEUIL', operateur: 'SUP', seuil: '', fenetreHeures: 6,
   joursAnalyse: 3, variationMin: '', valeurReference: '', urgenceBon: '', typeBon: 3, actif: true,
+  sourceCompteur: 'APPAREIL', seuilMarche: '', gammeId: '',
 };
+
+const SOURCES_COMPTEUR = [
+  { value: 'APPAREIL', label: 'Compteur de l’appareil' },
+  { value: 'HEURES', label: 'Heures de marche' },
+  { value: 'CYCLES', label: 'Cycles (arrêt → marche)' },
+];
+const uniteCompteur = (f, uniteSonde) => (f.mode !== 'COMPTEUR' || f.sourceCompteur === 'APPAREIL' || !f.sourceCompteur
+  ? uniteSonde : f.sourceCompteur === 'CYCLES' ? t('cycle(s)') : 'h');
 
 const nombre = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 export const fmt = (v, max = 2) => (v == null ? '—' : Number(v).toLocaleString(locale(), { maximumFractionDigits: max }));
@@ -74,6 +83,9 @@ function phrase(f, unite) {
     return nombre(f.variationMin) > 0 ? `${base} ${t('d’au moins {v} au total.', { v: `${fmt(f.variationMin)}${u}` })}` : `${base}.`;
   }
   if (f.seuil === '') return '';
+  if (f.sourceCompteur === 'HEURES') {
+    return t('Un bon sera créé toutes les {v} de marche depuis la dernière intervention.', { v: `${fmt(f.seuil)}${u}` });
+  }
   return t('Un bon sera créé toutes les {v} depuis la dernière intervention.', { v: `${fmt(f.seuil)}${u}` });
 }
 
@@ -89,6 +101,10 @@ export default function EquipementMaintenanceConditionnelle({ equipementId, Bloc
   const [aSupprimer, setASupprimer] = useState(null);
   const [tests, setTests] = useState({});
   const [voirHistorique, setVoirHistorique] = useState(false);
+  const [gammes, setGammes] = useState([]);
+  useEffect(() => {
+    obtenirGammes().then((l) => setGammes((l || []).filter((g) => g.statut === 'VALIDEE'))).catch(() => setGammes([]));
+  }, []);
 
   const charger = () => {
     setChargement(true);
@@ -105,7 +121,9 @@ export default function EquipementMaintenanceConditionnelle({ equipementId, Bloc
   useEffect(charger, [equipementId]);
 
   const sondeChoisie = useMemo(() => sondes.find((s) => String(s.id) === String(form?.liaisonId)), [sondes, form?.liaisonId]);
-  const unite = uniteSonde(sondeChoisie);
+  const uniteDeLaSonde = uniteSonde(sondeChoisie);
+  const unite = form ? uniteCompteur(form, uniteDeLaSonde) : uniteDeLaSonde;
+  const compteurCalcule = form?.mode === 'COMPTEUR' && form.sourceCompteur && form.sourceCompteur !== 'APPAREIL';
 
   const ouvrir = (r) => {
     setErreur('');
@@ -119,6 +137,7 @@ export default function EquipementMaintenanceConditionnelle({ equipementId, Bloc
       seuil: r.seuil ?? '', variationMin: r.variationMin ?? '', valeurReference: r.valeurReference ?? '',
       urgenceBon: r.urgenceBon ?? '', typeBon: r.typeBon ?? 3,
       fenetreHeures: r.fenetreHeures ?? 6, joursAnalyse: r.joursAnalyse ?? 3,
+      sourceCompteur: r.sourceCompteur || 'APPAREIL', seuilMarche: r.seuilMarche ?? '', gammeId: r.gammeId ?? '',
     });
   };
   const maj = (champ, valeur) => setForm((f) => ({ ...f, [champ]: valeur }));
@@ -134,6 +153,9 @@ export default function EquipementMaintenanceConditionnelle({ equipementId, Bloc
         seuil: nombre(f.seuil), fenetreHeures: nombre(f.fenetreHeures), joursAnalyse: nombre(f.joursAnalyse),
         variationMin: nombre(f.variationMin), valeurReference: nombre(f.valeurReference),
         urgenceBon: nombre(f.urgenceBon), typeBon: nombre(f.typeBon), actif: f.actif,
+        sourceCompteur: f.mode === 'COMPTEUR' ? f.sourceCompteur : null,
+        seuilMarche: f.mode === 'COMPTEUR' && f.sourceCompteur !== 'APPAREIL' ? nombre(f.seuilMarche) : null,
+        gammeId: f.mode === 'COMPTEUR' ? nombre(f.gammeId) : null,
       });
       setForm(null);
       charger();
@@ -247,15 +269,32 @@ export default function EquipementMaintenanceConditionnelle({ equipementId, Bloc
         </div>
       )}
 
-      {form.mode === 'COMPTEUR' && (
+      {form.mode === 'COMPTEUR' && (<>
+        <div className="eq-lia-grille eq-mc-grille-2">
+          {champ(t('Source du compteur'), (
+            <select value={form.sourceCompteur} onChange={(e) => maj('sourceCompteur', e.target.value)}>
+              {SOURCES_COMPTEUR.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}
+            </select>
+          ))}
+          {compteurCalcule
+            ? champ(`${t('En marche au-dessus de')} *`, (uniteDeLaSonde
+              ? <span className="eq-mc-unite"><input type="number" step="any" value={form.seuilMarche} onChange={(e) => maj('seuilMarche', e.target.value)} /><span>{uniteDeLaSonde}</span></span>
+              : <input type="number" step="any" value={form.seuilMarche} onChange={(e) => maj('seuilMarche', e.target.value)} />))
+            : champ(t('Valeur au dernier entretien'), avecUnite(
+              <input type="number" step="any" value={form.valeurReference} onChange={(e) => maj('valeurReference', e.target.value)}
+                placeholder={sondeChoisie?.derniereValeur != null ? fmt(sondeChoisie.derniereValeur) : ''} />,
+            ))}
+        </div>
         <div className="eq-lia-grille eq-mc-grille-2">
           {champ(`${t('Intervalle')} *`, avecUnite(<input type="number" step="any" min="0" value={form.seuil} onChange={(e) => maj('seuil', e.target.value)} placeholder="500" />))}
-          {champ(t('Valeur au dernier entretien'), avecUnite(
-            <input type="number" step="any" value={form.valeurReference} onChange={(e) => maj('valeurReference', e.target.value)}
-              placeholder={sondeChoisie?.derniereValeur != null ? fmt(sondeChoisie.derniereValeur) : ''} />,
+          {champ(t('Gamme du bon'), (
+            <select value={form.gammeId} onChange={(e) => maj('gammeId', e.target.value)}>
+              <option value="">{t('— Aucune —')}</option>
+              {gammes.map((g) => <option key={g.id} value={g.id}>{`${g.code} · ${g.libelle}`}</option>)}
+            </select>
           ))}
         </div>
-      )}
+      </>)}
 
       {phrase(form, unite) && <p className="eq-mc-phrase"><Zap size={15} aria-hidden="true" /> {phrase(form, unite)}</p>}
 

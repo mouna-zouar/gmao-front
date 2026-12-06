@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Activity, BellRing, Cable, Clock, Info, LoaderCircle, MonitorDot, Network, RadioTower, RefreshCw, ServerCog, TriangleAlert, Wifi, WifiOff,
+  BellRing, Cable, ChevronDown, Clock, Info, LoaderCircle, MonitorDot, Network, Plus, RadioTower, RefreshCw, ServerCog, TriangleAlert, Wifi, WifiOff,
 } from 'lucide-react';
 import PageModal from '../../ui/modals/PageModal';
 import AlertesMachines from '../AlertesMachines/AlertesMachines';
+import AppareilsDetectes from './AppareilsDetectes';
+import MiseEnRoute from './MiseEnRoute';
+import InviterAgent from './InviterAgent';
+import modeleAppareilService from '../../../services/modeleAppareilService';
 import { libelleType } from '../Equipements/EquipementLiaisonAgent';
 import { t, locale } from '../../../i18n';
 import { ilYa } from '../../ui/Veille/Veille';
@@ -27,6 +31,7 @@ const ETAT_LIAISON = {
   ERREUR: { ton: 'danger', label: 'Erreur' },
   ABSENT: { ton: 'danger', label: 'Introuvable' },
   ATTENTE: { ton: 'info', label: 'En attente' },
+  NON_SUIVIE: { ton: 'neutre', label: 'Non suivie' },
 };
 
 const PERIODES = [
@@ -45,6 +50,7 @@ const RAFRAICHISSEMENTS = [
 
 const CLE_PERIODE = 'gmao.supervision.periode';
 const CLE_AUTO = 'gmao.supervision.auto';
+const CLE_AGENTS = 'gmao.supervision.agents-ouvert';
 const lire = (cle, defaut, valides) => {
   try {
     const v = Number(localStorage.getItem(cle));
@@ -133,9 +139,11 @@ export function useLargeur() {
   return [ref, largeur];
 }
 
-export function Panneau({ titre, aide, meta, children, className = '', corpsClass = '' }) {
+export function Panneau({ titre, aide, meta, action, children, className = '', corpsClass = '', ouvert, onBasculer }) {
+  const pliable = typeof onBasculer === 'function';
+  const plie = pliable && !ouvert;
   return (
-    <section className={`tb-carte sv-carte ${className}`}>
+    <section className={`tb-carte sv-carte ${plie ? 'sv-carte--plie' : ''} ${className}`}>
       <div className="tb-carte-tete">
         <h3>
           {titre}
@@ -147,8 +155,15 @@ export function Panneau({ titre, aide, meta, children, className = '', corpsClas
           )}
         </h3>
         {meta && <span className="tb-pastille">{meta}</span>}
+        {!plie && action}
+        {pliable && (
+          <button type="button" className="sv-plier" onClick={onBasculer} aria-expanded={!plie}
+            aria-label={plie ? t('Ouvrir') : t('Fermer')} title={plie ? t('Ouvrir') : t('Fermer')}>
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
-      <div className={`sv-carte__corps ${corpsClass}`}>{children}</div>
+      {!plie && <div className={`sv-carte__corps ${corpsClass}`}>{children}</div>}
     </section>
   );
 }
@@ -430,13 +445,15 @@ function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
           <button type="button" className="sv-frise__nom" style={{ width: nomL }} onClick={() => onOuvrir(l.equipementId)} title={l.nom}>
             {l.horsLigneMaintenant
               ? <WifiOff size={13} className="sv-ko" aria-label={t('Hors ligne')} />
-              : <Wifi size={13} className="sv-ok" aria-label={t('En ligne')} />}
+              : l.testee === false
+                ? <Wifi size={13} className="sv-neutre" aria-label={t('Pas encore testé')} />
+                : <Wifi size={13} className="sv-ok" aria-label={t('En ligne')} />}
             <span>{l.nom}</span>
           </button>
-          <div className="sv-frise__barre" style={{ width: iw }} dir="ltr"
+          <div className={`sv-frise__barre${l.testee === false ? ' sv-frise__barre--non-teste' : ''}`} style={{ width: iw }} dir="ltr"
             onMouseMove={(e) => {
               if (e.target.dataset.coupure) return;
-              montrer(e, l.nom, [
+              montrer(e, l.nom, l.testee === false ? [{ label: t('Disponibilité'), valeur: t('Pas encore testé') }] : [
                 { couleur: PLEIN.vert, label: t('En ligne'), valeur: `${nombre(l.tauxPct, 1)} %` },
                 { label: t('Hors ligne'), valeur: l.minutesHorsLigne ? duree(l.minutesHorsLigne) : t('aucune coupure') },
                 ...(l.adresseIp ? [{ label: t('Adresse IP'), valeur: l.adresseIp }] : []),
@@ -456,9 +473,13 @@ function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
               );
             })}
           </div>
-          <span className="sv-frise__taux" data-ton={l.tauxPct >= 99.5 ? 'succes' : l.tauxPct >= 95 ? 'attention' : 'danger'}>
-            {nombre(l.tauxPct, 1)} %
-          </span>
+          {l.testee === false ? (
+            <span className="sv-frise__taux" data-ton="neutre" title={t('Pas encore testé')}>—</span>
+          ) : (
+            <span className="sv-frise__taux" data-ton={l.tauxPct >= 99.5 ? 'succes' : l.tauxPct >= 95 ? 'attention' : 'danger'}>
+              {nombre(l.tauxPct, 1)} %
+            </span>
+          )}
         </div>
       ))}
       <div className="sv-frise__axe" style={{ marginInlineStart: nomL, width: iw }} dir="ltr">
@@ -505,6 +526,9 @@ export default function Supervision() {
   const [majLe, setMajLe] = useState(null);
   const enCours = useRef(false);
   const [alertesOuvert, setAlertesOuvert] = useState(false);
+  const [invitation, setInvitation] = useState(false);
+  const [agentsOuvert, setAgentsOuvert] = useState(() => { try { return localStorage.getItem(CLE_AGENTS) !== '0'; } catch { return true; } });
+  const basculerAgents = () => setAgentsOuvert((o) => { ecrire(CLE_AGENTS, o ? '0' : '1'); return !o; });
   const [nbAlertes, setNbAlertes] = useState(0);
   useEffect(() => {
     const compter = () => lireRequete('compteAlertesMachines').then(setNbAlertes).catch(() => {});
@@ -580,18 +604,35 @@ export default function Supervision() {
         type: libelleType(x.type), icone: Cable, adresse: t('agent {a}', { a: x.agentNom }),
         etat: { ton: e.ton, label: t(e.label) },
         valeur: x.derniereValeur != null ? `${nombre(x.derniereValeur, 2)} ${x.unite || ''}`.trim() : (x.dernierMessage || '—'),
-        date: x.derniereLecture, rang: e.ton === 'danger' ? 0 : e.ton === 'orange' ? 1 : 2,
+        echec: x.dernierEchecLe ? t('Dernier échec : {m} · {d}', { m: x.dernierEchec || t('Erreur'), d: ilYa(x.dernierEchecLe) }) : null,
+        date: x.derniereLecture, rang: e.ton === 'danger' ? 0 : e.ton === 'orange' || x.dernierEtat === 'NON_SUIVIE' ? 1 : 2,
       });
     });
     return l.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom));
   }, [donnees?.connexions, donnees?.liaisons]);
 
+  const rechargerAgents = useCallback(async () => {
+    try {
+      setDonnees(await lireRequete('supervision', { heures }, { forcer: true }));
+      setMajLe(Date.now());
+    } catch { /* la prochaine actualisation réessaiera */ }
+  }, [heures]);
+  const annulerInvitation = useCallback(async (a) => {
+    try { await modeleAppareilService.annulerInvitation(a.id); } catch { /* déjà annulée */ }
+    rechargerAgents();
+  }, [rechargerAgents]);
+
   const tranches = donnees?.alertesParTranche || [];
+  const avecAlertes = tranches.some((x) => x.critique + x.alerte + x.info);
+  const avecDispo = (donnees?.disponibilite?.length || 0) > 0;
+  const avecClassement = (donnees?.classement?.length || 0) > 0;
   const pret = donnees && Number.isFinite(debut) && Number.isFinite(fin);
   const agentsArretes = (ind.agents || 0) - (ind.agentsEnLigne || 0);
 
   const TON_KPI = { ok: 'vert', attention: 'ambre', alerte: 'rouge', info: 'bleu' };
-  const kpi = ({ icone: Ic, label, valeur, total, ton, tonDefaut = 'teal', sous, extra, onClick, titre }) => {
+  // carte du haut cachée quand il n'y a rien à compter
+  const kpi = ({ icone: Ic, label, valeur, total, ton, tonDefaut = 'teal', sous, extra, onClick, titre, masquer }) => {
+    if (masquer) return null;
     const Balise = onClick ? 'button' : 'div';
     return (
     <Balise {...(onClick ? { type: 'button', onClick, title: titre } : {})} className={`tb-stat tb-ton--${TON_KPI[ton] || tonDefaut}`}>
@@ -650,81 +691,97 @@ export default function Supervision() {
         <div className="sv-grille-panneaux">
           <div className="tb-stats tb-stats--compact sv-stats sv-l12">
             {kpi({ icone: MonitorDot, label: t('Équipements connectés'), valeur: nombre(ind.equipementsConnectes), tonDefaut: 'teal',
+              masquer: !ind.equipementsConnectes,
               sous: t('{ip} en IP · {l} liaison(s) agent', { ip: ind.avecIp, l: ind.liaisons }) })}
             {kpi({ icone: Wifi, label: t('En ligne'), valeur: nombre(ind.enLigne), total: ind.avecIp, tonDefaut: 'vert',
+              masquer: !ind.avecIp, // « 0 / 6 » reste visible : rien ne répond
               ton: ind.avecIp && ind.enLigne === ind.avecIp ? 'ok' : ind.avecIp ? 'attention' : null,
               sous: ind.avecIp && ind.enLigne === ind.avecIp ? t('Tout répond') : t('Partiel') })}
-            {kpi({ icone: WifiOff, label: t('Hors ligne'), valeur: nombre(ind.horsLigne), tonDefaut: 'gris',
+            {kpi({ icone: WifiOff, label: t('Hors ligne'), valeur: nombre(ind.horsLigne), tonDefaut: 'gris', masquer: !ind.horsLigne,
               ton: ind.horsLigne ? 'alerte' : null, sous: ind.horsLigne ? t('À vérifier') : t('Aucune coupure') })}
-            {kpi({ icone: BellRing, label: t('Alertes ouvertes'), valeur: nombre(ind.alertesOuvertes), tonDefaut: 'bleu',
+            {kpi({ icone: BellRing, label: t('Alertes ouvertes'), valeur: nombre(ind.alertesOuvertes), tonDefaut: 'bleu', masquer: !ind.alertesOuvertes,
               ton: ind.critiquesOuvertes ? 'alerte' : ind.alertesOuvertes ? 'attention' : null,
               sous: ind.critiquesOuvertes ? t('{n} critique(s)', { n: ind.critiquesOuvertes }) : ind.alertesOuvertes ? t('À traiter') : t('Rien à traiter'),
               onClick: () => setAlertesOuvert(true), titre: t('Voir les alertes machines'),
               extra: <Etincelle valeurs={tranches.map((x) => x.critique + x.alerte + x.info)} couleur={ind.critiquesOuvertes ? PLEIN.rouge : PLEIN.teal} /> })}
             {kpi({ icone: ServerCog, label: t('Agents en ligne'), valeur: nombre(ind.agentsEnLigne), total: ind.agents, tonDefaut: 'violet',
+              masquer: !ind.agents, // « 0 / 4 » reste visible : tous les agents sont arrêtés
               ton: !ind.agents ? null : agentsArretes ? 'alerte' : 'ok',
               sous: !ind.agents ? t('Aucun agent') : agentsArretes ? t('{n} arrêté(s)', { n: agentsArretes }) : t('Tous actifs') })}
             {kpi({ icone: Cable, label: t('Liaisons en défaut'), valeur: nombre(ind.liaisonsProbleme), total: ind.liaisons, tonDefaut: 'gris',
+              masquer: !ind.liaisonsProbleme,
               ton: !ind.liaisons ? null : ind.liaisonsProbleme ? 'attention' : null,
               sous: !ind.liaisons ? t('Aucune liaison') : ind.liaisonsProbleme ? t('À vérifier') : t('Toutes lisent') })}
           </div>
 
-          <Panneau className="sv-l8" titre={t('Alertes reçues')}
-            aide={t('Alertes des machines (SNMP, Syslog, agents, surveillance réseau) reçues sur la période, par niveau.')}
-            meta={t('par tranche de {d}', { d: duree(donnees.periode.pasAlertesMinutes) })}>
-            {tranches.some((x) => x.critique + x.alerte + x.info)
-              ? <GraphiqueAlertes tranches={tranches} debut={debut} fin={fin} pasMinutes={donnees.periode.pasAlertesMinutes} />
-              : <Vide>{t('Aucune alerte reçue sur la période.')}</Vide>}
-          </Panneau>
-          <Panneau className="sv-l4" titre={t('Agents de terrain')} aide={t('Programmes installés sur les PC d’atelier : ils testent les équipements et envoient un signal chaque minute.')}>
+          {/* graphiques sans donnée sur la période : cachés, le panneau voisin prend la largeur */}
+          {avecAlertes && (
+            <Panneau className="sv-l8" titre={t('Alertes reçues')}
+              aide={t('Alertes des machines (SNMP, Syslog, agents, surveillance réseau) reçues sur la période, par niveau.')}
+              meta={t('par tranche de {d}', { d: duree(donnees.periode.pasAlertesMinutes) })}>
+              <GraphiqueAlertes tranches={tranches} debut={debut} fin={fin} pasMinutes={donnees.periode.pasAlertesMinutes} />
+            </Panneau>
+          )}
+          <Panneau className={avecAlertes ? 'sv-l4' : 'sv-l12'} titre={t('Agents de terrain')}
+            ouvert={agentsOuvert} onBasculer={basculerAgents}
+            meta={agentsOuvert ? null : t('{n} agent(s) · {e} en ligne', { n: donnees.agents.length, e: donnees.agents.filter((a) => a.etat === 'EN_LIGNE').length })} aide={t('Programmes installés sur les PC d’atelier : ils testent les équipements et envoient un signal chaque minute.')}
+            action={<button type="button" className="rv2-btn sv-agents__ajout" onClick={() => setInvitation(true)} title={t('Ajouter un agent')} aria-label={t('Ajouter un agent')}><Plus size={14} aria-hidden="true" /> {t('Ajouter')}</button>}>
             {donnees.agents.length ? (
               <ul className="sv-agents">
                 {donnees.agents.map((a) => {
                   const enLigne = a.etat === 'EN_LIGNE';
+                  const attendu = a.etat === 'ATTENDU';
                   return (
                     <li key={a.id}>
-                      <ServerCog size={16} className={enLigne ? 'sv-ok' : 'sv-ko'} aria-hidden="true" />
+                      <ServerCog size={16} className={enLigne ? 'sv-ok' : attendu ? 'sv-neutre' : 'sv-ko'} aria-hidden="true" />
                       <div>
                         <strong>{a.nom}</strong>
-                        <span>{[a.hote, a.adresse].filter(Boolean).join(' · ')}</span>
-                        <span>{t('{n} équipement(s) testé(s)', { n: a.equipementsSurveilles ?? 0 })} · {t('signal {d}', { d: ilYa(a.derniereActivite) || '—' })}</span>
+                        {attendu ? (
+                          <span>
+                            {a.invitationExpireLe
+                              ? t('Code valable jusqu’au {d}', { d: new Date(a.invitationExpireLe).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) })
+                              : t('Code utilisé ou expiré · en attente du premier signal')}
+                            {' · '}
+                            <button type="button" className="sv-agents__lien" onClick={() => annulerInvitation(a)}>{t('Annuler')}</button>
+                          </span>
+                        ) : (<>
+                          <span>{[a.hote, a.adresse].filter(Boolean).join(' · ')}</span>
+                          <span>{t('{n} équipement(s) testé(s)', { n: a.equipementsSurveilles ?? 0 })} · {t('signal {d}', { d: ilYa(a.derniereActivite) || '—' })}</span>
+                        </>)}
                       </div>
-                      <Badge ton={TON_BADGE[enLigne ? 'succes' : 'danger'] || 'gris'}>{enLigne ? t('En ligne') : t('Arrêté')}</Badge>
+                      <Badge ton={attendu ? 'gris' : TON_BADGE[enLigne ? 'succes' : 'danger'] || 'gris'}>{attendu ? t('À installer') : enLigne ? t('En ligne') : t('Arrêté')}</Badge>
                     </li>
                   );
                 })}
               </ul>
-            ) : <Vide>{t('Aucun agent n’a encore envoyé de signal.')}</Vide>}
+            ) : <Vide>{t('Aucun agent pour l’instant : « Ajouter un agent » donne le code à saisir dans l’installateur.')}</Vide>}
           </Panneau>
 
-          {groupes.length ? groupes.map((g) => (
+          <AppareilsDetectes rafraichir={majLe} />
+
+          <MiseEnRoute rafraichir={majLe} />
+
+          {groupes.map((g) => (
             <Panneau key={g.cle} className={groupes.length === 1 ? 'sv-l12' : 'sv-l6'}
               titre={g.unite ? t('Sondes — {u}', { u: g.unite }) : t('Sondes')}
               aide={t('Valeurs lues par les agents (RS485, Zigbee), moyenne par tranche de {d}. Les lignes pointillées sont les limites de la sonde.', { d: duree(donnees.periode.pasMesuresMinutes) })}
               meta={t('{n} sonde(s)', { n: g.series.length })}>
               <GraphiqueCourbes series={g.series} debut={debut} fin={fin} couleurs={couleurs} />
             </Panneau>
-          )) : (
-            <Panneau className="sv-l12" titre={t('Sondes')} aide={t('Valeurs lues par les agents (RS485, Zigbee).')}>
-              <Vide>
-                <Activity size={18} aria-hidden="true" />
-                {t('Aucune mesure sur la période. Ajoutez une liaison « RS485 » ou « Zigbee » depuis la fiche d’un équipement pour suivre une valeur.')}
-              </Vide>
+          ))}
+
+          {avecDispo && (
+            <Panneau className={avecClassement ? 'sv-l8' : 'sv-l12'} titre={t('Disponibilité réseau')}
+              aide={t('Coupures constatées par la surveillance réseau et les agents, pour les équipements avec une adresse IP. Les moins disponibles en premier.')}
+              meta={t('{n} équipement(s)', { n: donnees.disponibilite.length })} corpsClass="sv-defile">
+              <FriseDisponibilite lignes={donnees.disponibilite} debut={debut} fin={fin} onOuvrir={ouvrir} />
             </Panneau>
           )}
-
-          <Panneau className="sv-l8" titre={t('Disponibilité réseau')}
-            aide={t('Coupures constatées par la surveillance réseau et les agents, pour les équipements avec une adresse IP. Les moins disponibles en premier.')}
-            meta={t('{n} équipement(s)', { n: donnees.disponibilite.length })} corpsClass="sv-defile">
-            {donnees.disponibilite.length
-              ? <FriseDisponibilite lignes={donnees.disponibilite} debut={debut} fin={fin} onOuvrir={ouvrir} />
-              : <Vide>{t('Aucun équipement avec une adresse IP. Renseignez-la dans la fiche de l’équipement (onglet Connexion).')}</Vide>}
-          </Panneau>
-          <Panneau className="sv-l4" titre={t('Équipements les plus en alerte')} aide={t('Nombre d’alertes reçues sur la période, répétitions comprises.')}>
-            {donnees.classement.length
-              ? <Classement lignes={donnees.classement} onOuvrir={ouvrir} />
-              : <Vide>{t('Aucune alerte liée à un équipement.')}</Vide>}
-          </Panneau>
+          {avecClassement && (
+            <Panneau className={avecDispo ? 'sv-l4' : 'sv-l12'} titre={t('Équipements les plus en alerte')} aide={t('Nombre d’alertes reçues sur la période, répétitions comprises.')}>
+              <Classement lignes={donnees.classement} onOuvrir={ouvrir} />
+            </Panneau>
+          )}
 
           <Panneau className="sv-l8" titre={t('État des connexions')} meta={t('{n} connexion(s)', { n: etats.length })} corpsClass="sv-defile sv-sans-marge">
             {etats.length ? (
@@ -740,7 +797,7 @@ export default function Supervision() {
                         <td className="sv-table__nom">{e.nom}</td>
                         <td><span className="sv-table__type"><Ic size={13} aria-hidden="true" />{e.type}</span><small>{e.adresse}</small></td>
                         <td><Badge ton={TON_BADGE[e.etat.ton] || 'gris'}>{e.etat.label}</Badge></td>
-                        <td className="sv-num">{e.valeur}</td>
+                        <td className="sv-num">{e.valeur}{e.echec && <small className="sv-echec" title={e.echec}>{e.echec}</small>}</td>
                         <td className="sv-discret">{e.date ? ilYa(e.date) : '—'}</td>
                       </tr>
                     );
@@ -773,6 +830,8 @@ export default function Supervision() {
           </Panneau>
         </div>
       )}
+
+      {invitation && <InviterAgent ouvert onFermer={() => setInvitation(false)} onInvite={rechargerAgents} />}
 
       <PageModal
         isOpen={alertesOuvert}

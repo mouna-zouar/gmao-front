@@ -14,6 +14,7 @@ const ALL_ITEMS = [
         children: [
             { label: 'Accueil', path: '/', icon: petit(M.accueil), motsCles: 'modules page d’accueil' },
             { label: 'Tableau de bord', path: '/tableau-de-bord', icon: petit(M.tableauDeBord), motsCles: 'indicateurs kpi synthèse vue d’ensemble statistiques mttr mtbf disponibilité coûts sla' },
+            { label: 'Rapports', path: '/rapports', icon: petit(M.rapports), motsCles: 'générateur rapport libre export excel tableau croisé regroupement statistiques mttr mtbf' },
         ],
     },
     {
@@ -95,6 +96,7 @@ const ALL_ITEMS = [
         icon: grand(M.parametres),
         children: [
             { label: 'Paramètres système', path: '/parametres-systeme', icon: petit(M.parametresSysteme) },
+            { label: 'Import Excel', path: '/import-excel', icon: petit(M.importExcel), motsCles: 'importer excel fichier plans préventifs codes panne chargement initial mise en place' },
           //  { label: 'Tables de paramétrage', path: '/tables-parametrage', icon: petit(M.tablesParametrage), motsCles: 'listes valeurs' },
           //  { label: 'Référentiel des tâches', path: '/taches', icon: petit(M.referentielTaches), motsCles: 'tâches types' },
           //  { label: 'Gammes d’intervention', path: '/gammes', icon: petit(M.gammes), motsCles: 'gammes procédures modèles job plans' },  → dans Paramètres système

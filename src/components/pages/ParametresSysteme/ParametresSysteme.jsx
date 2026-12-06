@@ -25,6 +25,7 @@ import {
   Eye,
   ArrowLeft,
   ChevronRight,
+  UsersRound,
 } from 'lucide-react';
 import { ICONES_MODULES } from '../../../constants/modules';
 import parametreService from '../../../services/parametreService';
@@ -38,6 +39,7 @@ import { ReglesConditionnellesVue } from './ReglesConditionnellesVue';
 import { CodesPanneVue } from './CodesPanneVue';
 import { ChecklistsReclamationVue } from './ChecklistsReclamationVue';
 import Gammes from '../gammes/Gammes';
+import ModelesAppareils from '../ModelesAppareils/ModelesAppareils';
 import { obtenirReferentiel } from '../../../store/referentiels';
 
 function codeTache(cle) {
@@ -50,9 +52,11 @@ const RUBRIQUES = [
   { id: 'planif', section: 'Automatisation', groupe: 'Planification des traitements', titre: 'Traitements automatiques', aide: 'Quand les analyses et les alertes tournent toutes seules.', Icone: CalendarClock },
   { id: 'preventif', section: 'Automatisation', titre: 'Maintenance préventive', aide: 'Déclenchement des bons préventifs et types de maintenance réglementaire.', Icone: Wrench },
   { id: 'gammes', section: 'Automatisation', titre: 'Gammes d’intervention', aide: 'Procédures types (étapes, durée) reprises dans les bons de maintenance.', Icone: ICONES_MODULES.gammes },
+  { id: 'modeles', section: 'Automatisation', titre: 'Modèles d’appareils', aide: 'Liaisons, seuils et préventifs d’une marque et d’un modèle, appliqués en un clic à tous ses équipements.', Icone: ICONES_MODULES.modelesAppareils },
   { id: 'codes_panne', section: 'Réclamations', titre: 'Codes panne', aide: 'Codes proposés par l’IA pendant la saisie des réclamations.', Icone: Tags },
   { id: 'checklists', section: 'Réclamations', titre: 'Check-lists des réclamations', aide: 'Vérifications que le demandeur fait avant d’envoyer une réclamation, selon la famille de l’équipement.', Icone: ClipboardCheck },
   { id: 'lecture', section: 'Réclamations', groupe: 'Lu / non lu (notifications)', titre: 'Lu / non lu', aide: 'Notifications de lecture et délais avant rappel ou alerte pour les réclamations et bons non lus.', Icone: Eye },
+  { id: 'repartition', section: 'Automatisation', groupe: 'Répartition automatique du planning', titre: 'Planification', aide: 'Capacité des techniciens, poids des critères, seuils de charge et règles de la répartition automatique du planning équipe.', Icone: UsersRound },
   { id: 'sla', section: 'Automatisation', groupe: 'SLA (délais en heures)', titre: 'Délais SLA', aide: 'Délais de réponse et de résolution selon la priorité du bon.', Icone: Timer },
   { id: 'anomalies', section: 'Automatisation', groupe: "Détection d'anomalies", titre: 'Détection d’anomalies', aide: 'Quand un pic de réclamations est signalé.', Icone: Activity },
   { id: 'blocages', section: 'Automatisation', groupe: 'Détection de blocages', titre: 'Détection de blocages', aide: 'Quand un équipement à l’arrêt est signalé.', Icone: CirclePause },
@@ -141,7 +145,7 @@ export default function ParametresSysteme() {
 
   const rubriques = useMemo(() => [
     ...RUBRIQUES.map((r) => ({ ...r, items: parRubrique.m.get(r.id) || [] }))
-      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes' || r.items.length > 0),
+      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes' || r.id === 'modeles' || r.items.length > 0),
     ...parRubrique.autres,
   ], [parRubrique]);
 
@@ -366,6 +370,7 @@ export default function ParametresSysteme() {
       );
     }
     if (r.id === 'gammes') return <div className="ps-carte ps-carte--libre"><Gammes /></div>;
+    if (r.id === 'modeles') return <div className="ps-carte ps-carte--libre"><ModelesAppareils /></div>;
     if (r.id === 'codes_panne') return <div className="ps-carte"><CodesPanneVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'checklists') return <div className="ps-carte"><ChecklistsReclamationVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'sla') return <div className="ps-carte">{tableauSla(r.items)}</div>;
@@ -384,7 +389,7 @@ export default function ParametresSysteme() {
 
   const resumeTuile = (r) => {
     if (r.id === 'general') return t('Langue de l’application');
-    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes') return t('Liste à gérer');
+    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes' || r.id === 'modeles') return t('Liste à gérer');
     if (r.id === 'preventif') return t('Types, règles et déclenchement');
     if (r.id === 'planif') {
       const actifs = r.items.filter((p) => /\.actif$/.test(p.cle));

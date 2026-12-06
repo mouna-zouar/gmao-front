@@ -19,6 +19,8 @@ const IMPORTS = {
     StockAlertes: () => import('../components/pages/stock/StockAlertes'),
     DocumentsAchat: () => import('../components/pages/DocumentsAchat/DocumentsAchat'),
     IndicateursPerformance: () => import('../components/pages/Indicateurs/IndicateursPerformance'),
+    Rapports: () => import('../components/pages/Rapports/Rapports'),
+    ImportExcel: () => import('../components/pages/ImportExcel/ImportExcel'),
     Metrologie: () => import('../components/pages/Metrologie/Metrologie'),
     Materiovigilance: () => import('../components/pages/Metrologie/Materiovigilance'),
     Maintenancetaches: () => import('../components/pages/taches/Maintenancetaches'),
@@ -73,6 +75,8 @@ const PlanningEquipe = lazy(IMPORTS.PlanningEquipe);
 const StockAlertes = lazy(IMPORTS.StockAlertes);
 const DocumentsAchat = lazy(IMPORTS.DocumentsAchat);
 const IndicateursPerformance = lazy(IMPORTS.IndicateursPerformance);
+const Rapports = lazy(IMPORTS.Rapports);
+const ImportExcel = lazy(IMPORTS.ImportExcel);
 const Metrologie = lazy(IMPORTS.Metrologie);
 const Materiovigilance = lazy(IMPORTS.Materiovigilance);
 const Maintenancetaches = lazy(IMPORTS.Maintenancetaches);
@@ -137,6 +141,8 @@ const IMPORT_PAR_CHEMIN = {
     '/stock-alertes': IMPORTS.StockAlertes,
     '/documents-achat': IMPORTS.DocumentsAchat,
     '/indicateurs': IMPORTS.IndicateursPerformance,
+    '/rapports': IMPORTS.Rapports,
+    '/import-excel': IMPORTS.ImportExcel,
     '/metrologie': IMPORTS.Metrologie,
     '/materiovigilance': IMPORTS.Materiovigilance,
     '/anomalies': IMPORTS.Anomalies,
@@ -236,6 +242,8 @@ const AppRoutes = () => {
             <Route path="/stock-alertes" element={<StockAlertes />} />
             <Route path="/documents-achat" element={<DocumentsAchat />} />
             <Route path="/indicateurs" element={<IndicateursPerformance />} />
+            <Route path="/rapports" element={<Rapports />} />
+            <Route path="/import-excel" element={<ImportExcel />} />
             <Route path="/metrologie" element={<Metrologie />} />
             <Route path="/materiovigilance" element={<Materiovigilance />} />
             <Route path="/anomalies" element={<Anomalies />} />
