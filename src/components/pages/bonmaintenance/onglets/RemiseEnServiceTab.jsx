@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RotateCw, Building2, FileText, Activity, XCircle, Power, ShieldAlert } from 'lucide-react';
+import { RotateCw, Building2, FileText, Activity, XCircle, Power, ShieldAlert, Lock } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
@@ -23,6 +23,7 @@ import {
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
 import bonMaintenanceRemiseEnServiceService from '../../../../services/bonMaintenanceRemiseEnServiceService';
 import authService from '../../../../services/Authservice';
+import bonMaintenanceService from '../../../../services/Bonmaintenanceservice';
 // Styles des listes / décisions : nécessaires aussi quand l'onglet est ouvert
 // hors de la fiche du bon (ex. « Remise en service » depuis les réclamations).
 import '../Bonmaintenancedetails.css';
@@ -30,6 +31,7 @@ import '../BmdEpure.css';
 import '../BmdRemise.css';
 import { obtenirEquipements } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
+import { equipementsAvec } from '../equipementsComplets';
 import { t } from '../../../../i18n';
 import { Modale } from '../../../commun';
 
@@ -49,7 +51,7 @@ function utilisateurConnecte() {
   };
 }
 
-export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobilistationId, onBonMaybeChanged, onCelebrer, autoOpenForm = false }) {
+export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobilistationId, onBonMaybeChanged, onCelebrer, autoOpenForm = false, bonEtat = null }) {
   const [decisions, setDecisions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -78,6 +80,28 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
 
   const demande = decisions.find((d) => d.conforme == null) || null;
   const dejaAutorisee = decisions.some((d) => d.conforme === true);
+  // Équipement à changer (3) ou hors service (4) : le bon peut être clôturé sans remise en service,
+  // même si le contrôle n'est pas conforme. bonEtat absent (ex. depuis une réclamation) : pas de bouton.
+  const derniereDecision = [...decisions].filter((d) => d.conforme != null)
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || null;
+  const bonFerme = [4, 10].includes(bonEtat);
+  const clotureSansRemise = !dejaAutorisee && derniereDecision?.conforme === false && [3, 4].includes(derniereDecision?.etatApres)
+    && bonEtat != null && !bonFerme;
+  const [clotureEnCours, setClotureEnCours] = useState(false);
+  const [confirmerCloture, setConfirmerCloture] = useState(false);
+  const cloturer = async () => {
+    setConfirmerCloture(false);
+    setClotureEnCours(true);
+    try {
+      await bonMaintenanceService.marquerEffectue(bonMaintenanceId);
+      onBonMaybeChanged?.();
+    } catch (err) {
+      console.error('[GMAO remise en service] Clôture :', err);
+      alert(messageServeur(err) || t("Le bon n'a pas pu être clôturé."));
+    } finally {
+      setClotureEnCours(false);
+    }
+  };
 
   const demander = async () => {
     const moi = utilisateurConnecte();
@@ -142,8 +166,10 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
   useEffect(() => { if (autoOpenForm) openForm(); }, []); 
 
   useEffect(() => {
-    obtenirEquipements().then(setImmobilisations).catch(console.error);
-  }, []);
+    obtenirEquipements()
+      .then((l) => equipementsAvec(l, [defaultLotArticleImmobilistationId]))
+      .then(setImmobilisations).catch(console.error);
+  }, [defaultLotArticleImmobilistationId]);
 
   const handleAdd = async (e) => {
     e.preventDefault();
@@ -317,7 +343,19 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         labelAjout="Ajouter une décision"
       />
 
-      {!showForm && !loading && controles !== null && !dejaAutorisee && remiseBloquee && (
+      {!showForm && !loading && clotureSansRemise && (
+        <div className="bmd-rs-demande bmd-rs-cloture" role="note">
+          <span>
+            <Pill tone={derniereDecision.etatApres === 4 ? 'red' : 'amber'}>{t(libelleEtatImmo(derniereDecision.etatApres))}</Pill>
+            {t("L'équipement ne retourne pas au service : vous pouvez clôturer le bon sans remise en service.")}
+          </span>
+          <button type="button" className="bmd-add-btn" onClick={() => setConfirmerCloture(true)} disabled={clotureEnCours}>
+            <Lock size={16} /> {clotureEnCours ? t("Clôture…") : t("Clôturer le bon")}
+          </button>
+        </div>
+      )}
+
+      {!showForm && !loading && controles !== null && !dejaAutorisee && remiseBloquee && !clotureSansRemise && !bonFerme && (
         <div className="bmd-rs-bloque" role="note">
           <ShieldAlert size={18} aria-hidden="true" />
           <span>
@@ -338,7 +376,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
             <Power size={16} /> {t("Faire la remise en service")}
           </button>
         </div>
-      ) : !dejaAutorisee && (
+      ) : !dejaAutorisee && !clotureSansRemise && !bonFerme && (
         <div className="bmd-rs-demande">
           <button type="button" className="bmd-add-btn" onClick={demander} disabled={demandeEnCours || !controleFait}
             title={!controleFait ? t("Faites d'abord le contrôle de l'équipement") : undefined}>
@@ -435,6 +473,15 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         {detailJsx}
       </Modale>
       {modal}
+      <ConfirmModal
+        show={confirmerCloture}
+        onClose={() => setConfirmerCloture(false)}
+        onConfirm={cloturer}
+        type="warning"
+        title={t("Clôturer le bon")}
+        message={t("Clôturer ce bon sans remise en service ? L'équipement est noté « {etat} » et cet état est envoyé à Cubix.", { etat: t(libelleEtatImmo(derniereDecision?.etatApres) || '') })}
+        confirmText={t("Clôturer")}
+      />
     </div>
   );
 }

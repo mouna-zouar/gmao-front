@@ -1018,33 +1018,45 @@
 
 /* Vues en tête des filtres, au style des champs (comme Bons de maintenance) */
 .reclamations-filter-panel .reclamations-filtre-vues { flex: 0 1 auto; justify-content: flex-start; min-width: 0; }
-.reclamations-filter-panel .reclamations-filtre-vues .vues-liste__rail { gap: 6px; padding: 0; }
+.reclamations-filter-panel .reclamations-filtre-vues .vues-liste {
+  display: inline-flex; align-items: stretch; gap: 0; max-width: 100%;
+  padding: 0; border: 0; border-bottom: 1px solid var(--slate-200); background: transparent;
+}
+.reclamations-filter-panel .reclamations-filtre-vues .vues-liste__rail { gap: 0; padding: 0; align-items: stretch; }
+.reclamations-filter-panel .reclamations-filtre-vues .vues-liste__separateur { align-self: center; height: 18px; margin: 0 6px; background: var(--slate-200); }
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce,
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce__corps,
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce__suppr { min-height: 38px; }
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce {
   height: 38px;
-  padding: 0 12px;
+  padding: 0 14px;
   gap: 7px;
-  border: 1px solid var(--slate-200);
-  border-radius: 8px;
-  background: var(--g-blanc);
-  color: var(--slate-700);
-  font-size: 0.85rem;
-  font-weight: 500;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--slate-500, #64748b);
+  font-size: 0.86rem;
+  font-weight: 600;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color .15s ease, box-shadow .15s ease;
 }
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce--perso { padding: 0; }
-.reclamations-filter-panel .reclamations-filtre-vues .vue-puce:hover { border-color: var(--slate-400); background: var(--g-blanc); }
-.reclamations-filter-panel .reclamations-filtre-vues .vue-puce__compte { background: var(--slate-100); color: var(--slate-600); border-radius: 6px; font-size: 0.75rem; }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce:hover { background: transparent; color: var(--slate-900, #0f172a); box-shadow: inset 0 -2px 0 var(--slate-300, #cbd5e1); }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce__icone { color: currentColor; opacity: .8; }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce__compte {
+  min-width: 22px; padding: 1px 7px; border-radius: 6px;
+  background: var(--slate-100); color: var(--slate-600); font-size: 0.72rem; font-weight: 700;
+}
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active,
 .reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active:hover {
-  border-color: var(--teal-600);
-  background: var(--teal-600);
-  color: var(--g-blanc);
-  font-weight: 600;
+  background: transparent;
+  color: var(--teal-700, #0e7490);
+  box-shadow: inset 0 -2px 0 var(--teal-600, #0891b2);
 }
-.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active .vue-puce__compte { background: rgba(255, 255, 255, .22); color: var(--g-blanc); }
-.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active .vue-puce__icone { color: var(--g-blanc); }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active .vue-puce__compte { background: var(--teal-50, #ecfeff); color: var(--teal-700, #0e7490); }
+.reclamations-filter-panel .reclamations-filtre-vues .vue-puce--active .vue-puce__icone { color: currentColor; opacity: 1; }
+.reclamations-filter-panel .reclamations-filtre-vues .vues-plus { display: inline-flex; align-items: stretch; margin-left: 4px; }
+.reclamations-filter-panel .reclamations-filtre-vues .vues-plus__bouton.is-ouvert { color: var(--slate-900, #0f172a); box-shadow: inset 0 -2px 0 var(--slate-300, #cbd5e1); }
 .reclamations-filter-panel > .reclamations-filter-group:has(input[type="text"]) { min-width: 250px; flex: 1 1 280px; }
 .reclamations-filter-panel > .reclamations-filter-group:has(select) { min-width: 170px; flex: 0 1 210px; }
 
@@ -1101,3 +1113,11 @@
   .reclamations-table-wrap .reclamations-table th.col-num { width: 116px; }
   .reclamations-table-wrap .reclamations-table th.col-date { width: 100px; }
 }
+
+/* Liste : description et équipement sur deux lignes, menu ⋯ par ligne, menu Affichage et export */
+.reclamations-desc-cell__texte, .reclamations-desc-cell__eq { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+.reclamations-desc-cell__eq { margin-top: 2px; font-size: 12px; color: #64748b; font-weight: 500; }
+.reclamations-non-lu { margin-inline-start: 6px; vertical-align: -1px; color: #b45309; }
+.reclamations-ligne-actions { width: 44px; padding-inline: 4px !important; text-align: center; }
+.reclamations-row { cursor: pointer; }
+.reclamations-exporter { margin-inline-start: auto; }

@@ -79,12 +79,6 @@
 .arb-chemin button::after { content: '›'; margin-inline-start: 6px; color: var(--eq-line-2); }
 .arb-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
-.arb-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 0; }
-.arb-stats div { padding: 10px 12px; border: 1px solid var(--eq-line); border-radius: var(--eq-r-sm); background: #f8fbfc; }
-.arb-stats dt { font-size: 12px; color: var(--eq-ink-soft); }
-.arb-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 700; font-family: var(--eq-titre); font-variant-numeric: tabular-nums; }
-.arb-stats .is-alerte { border-color: #f3c5c8; background: var(--eq-alert-wash); }
-.arb-stats .is-alerte dd { color: #a3262d; }
 
 .arb-eq-entete { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .arb-eq-n { color: var(--eq-ink-soft); font-size: 14px; margin-inline-end: auto; }
@@ -140,3 +134,6 @@
 .leq-vues .co-onglets { justify-content: flex-end; }
 .leq-vues + .cl-page { padding-top: 16px; }
 .arb-page { background: transparent; }
+
+/* Pagination de la liste des équipements du lieu */
+.arb-pagination { margin-top: 12px; }

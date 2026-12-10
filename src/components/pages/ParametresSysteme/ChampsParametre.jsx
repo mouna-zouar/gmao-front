@@ -241,6 +241,17 @@ export function ChampValeur({ param, valeur, onChange, draft }) {
       );
     case 'HEURE':
       return <input {...common} type="time" onChange={(e) => onChange(e.target.value)} />;
+    case 'CHOIX':
+      // choix « VALEUR=Libellé » envoyés par le serveur
+      return (
+        <select {...common} onChange={(e) => onChange(e.target.value)}>
+          {(param.choix || []).map((c) => {
+            const i = c.indexOf('=');
+            const v = i < 0 ? c : c.slice(0, i);
+            return <option key={v} value={v}>{t(i < 0 ? c : c.slice(i + 1))}</option>;
+          })}
+        </select>
+      );
     case 'ENTIER':
       return (
         <input

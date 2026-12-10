@@ -7,6 +7,7 @@
 
 .pe-alerte { display: flex; align-items: center; gap: 8px; margin: 0; padding: 9px 12px; border-radius: 8px; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; font-size: 0.84rem; font-weight: 600; }
 .pe-alerte--attention { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+.pe-alerte--ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
 .pe-requis { border-color: #f59e0b !important; }
 
 .pe--deux { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; height: 100%; }

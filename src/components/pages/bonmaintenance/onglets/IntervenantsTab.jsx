@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Users, Loader2, Euro, Clock, MessageSquare } from 'lucide-react';
+import { Users, Loader2, Euro, Clock, MessageSquare, Play, CheckCircle2 } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
@@ -33,6 +33,7 @@ import {
   PanelHeader,
   EquipementDuBon,
 } from '../BmdCommun';
+import bonMaintenanceTacheService from '../../../../services/Bonmaintenancetacheservice';
 import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
 import bonMaintenanceIntervenantHistoriqueService from '../../../../services/Bonmaintenanceintervenanthistoriqueservice';
 import AlerteFormation from '../../Formations/AlerteFormation';
@@ -64,6 +65,7 @@ const typeIntervenant = (i) => {
 
 export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilistationId = null, onBonMaybeChanged, onCelebrer, autoOpenForm = false }) {
   const [intervenants, setIntervenants] = useState([]);
+  const [taches, setTaches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -83,8 +85,12 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   const load = async () => {
     setLoading(true);
     try {
-      const data = await bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId);
+      const [data, listeTaches] = await Promise.all([
+        bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId),
+        bonMaintenanceTacheService.getByBonMaintenance(bonMaintenanceId).catch(() => []),
+      ]);
       setIntervenants(data ?? []);
+      setTaches(listeTaches ?? []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -198,7 +204,19 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
     }
   };
 
+  const tachesDe = (i) => taches.filter((tache) => String(tache.intervenantId) === String(i.id)
+    || (i.sousTraitantId != null && String(tache.sousTraitantId) === String(i.sousTraitantId))).length;
+
   const handleDelete = (id) => {
+    const intervenant = intervenants.find((i) => i.id === id);
+    const n = intervenant ? tachesDe(intervenant) : 0;
+    if (n > 0) {
+      alert(n > 1
+        ? t('Impossible de supprimer cet intervenant : il est affecté à {n} tâches. Réaffectez-les ou supprimez-les d’abord dans l’onglet Tâches.', { n })
+        : t('Impossible de supprimer cet intervenant : il est affecté à une tâche. Réaffectez-la ou supprimez-la d’abord dans l’onglet Tâches.'),
+      { titre: t('Suppression impossible') });
+      return;
+    }
     setConfirmModal({
       show: true,
       title: t("Supprimer l'intervenant"),
@@ -212,7 +230,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
           onBonMaybeChanged?.();
         } catch (err) {
           console.error(err);
-          alert(t("Échec de la suppression."));
+          alert(err?.response?.data?.message || t("Échec de la suppression."));
         }
       },
     });
@@ -372,12 +390,26 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
       label: t("Temps passé"),
       render: (i) => <TempsPasse objet={i} etatEnCours={INTERVENANT_EN_COURS} maintenant={maintenantI} vide={null} />,
     },
-    { key: 'heures', label: t("Heures saisies"), align: 'right', render: (i) => (i.nbrHeure != null ? `${i.nbrHeure} h` : null) },
+    // Heures saisies et coût total : retirés de la table (toujours dans le détail et le total en haut).
+    // { key: 'heures', label: t("Heures saisies"), align: 'right', render: (i) => (i.nbrHeure != null ? `${i.nbrHeure} h` : null) },
+    // { key: 'cout', label: t("Coût total"), align: 'right',
+    //   render: (i) => (coutIntervenant(i) != null ? <span className="bmd-cell-main bmd-cell-nowrap">{formatMontant(coutIntervenant(i))}</span> : null) },
     {
-      key: 'cout',
-      label: t("Coût total"),
-      align: 'right',
-      render: (i) => (coutIntervenant(i) != null ? <span className="bmd-cell-main bmd-cell-nowrap">{formatMontant(coutIntervenant(i))}</span> : null),
+      key: 'action',
+      label: t("Action"),
+      render: (i) => {
+        const etat = Number(i.etat ?? 0);
+        const suivant = etat === 0 ? { etat: 1, label: t('Démarrer'), icone: Play } : etat === 1 ? { etat: 2, label: t('Terminer'), icone: CheckCircle2 } : null;
+        if (!suivant) return null;
+        const Icone = suivant.icone;
+        return (
+          <button type="button" className={`bmd-int-etat-btn bmd-int-etat-btn--${suivant.etat === 1 ? 'demarrer' : 'terminer'}`}
+            disabled={savingEtatId === i.id}
+            onClick={(e) => { e.stopPropagation(); handleChangeEtat(i, suivant.etat); }}>
+            {savingEtatId === i.id ? <Loader2 size={14} className="spinner" /> : <Icone size={14} />} {suivant.label}
+          </button>
+        );
+      },
     },
   ];
 

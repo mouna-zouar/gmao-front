@@ -1,0 +1,26 @@
+/* Réclamations créées automatiquement par le GMAO (badge, bloc de la fiche, actions en lot) */
+.rec-badge-auto {
+  display: inline-flex; align-items: center; gap: 3px; margin-inline-start: 6px; padding: 1px 7px;
+  border-radius: 999px; background: #eef2ff; color: #3f3fa8; border: 1px solid #d9ddfb;
+  font-size: 0.72rem; font-weight: 600; white-space: nowrap; vertical-align: middle;
+}
+.rec-badge-auto__n { margin-inline-start: 2px; font-weight: 700; }
+
+.rec-detection {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: 10px;
+  background: #f7f8ff; border: 1px solid #e1e4fa; font-size: 13px; color: var(--z-encre, #1f2937);
+}
+.rec-detection h4 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 13px; color: #3f3fa8; }
+.rec-detection dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 14px; margin: 0; }
+.rec-detection dt { font-size: 11px; color: var(--g-slate-500, #64748b); }
+.rec-detection dd { margin: 0; font-weight: 600; }
+.rec-detection__large { grid-column: 1 / -1; }
+.rec-detection dd a { color: var(--g-brand-750, #05606b); }
+.rec-detection details { margin-top: 8px; }
+.rec-detection summary { cursor: pointer; font-weight: 600; color: var(--g-brand-750, #05606b); }
+.rec-detection ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.rec-detection li span:first-child { color: var(--g-slate-500, #64748b); margin-inline-end: 6px; }
+.rec-detection__aide { margin: 8px 0 0; font-size: 12px; color: var(--g-slate-600, #475569); }
+
+.selection-barre__lien.rec-lot-valider { color: #1f7a4d; }
+.selection-barre__lien.rec-lot-rejeter { color: #b42318; }

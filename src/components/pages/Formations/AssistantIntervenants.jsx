@@ -25,7 +25,7 @@ export default function AssistantIntervenants({ bonMaintenanceId, lotArticleImmo
   return (
     <section className="fo-assistant" aria-label={t('Intervenants suggérés')}>
       <h4><Sparkles size={15} aria-hidden="true" /> {t('Intervenants suggérés')}</h4>
-      <p className="fo-assistant__aide">{t('Classés selon la compétence (formations, interventions passées) et la disponibilité actuelle.')}</p>
+      <p className="fo-assistant__aide">{t('Classés comme l’affectation automatique : formations, interventions passées et charge du jour.')}</p>
       {suggestions == null ? (
         <p className="fo-assistant__vide"><Loader2 size={14} className="cf-tourne" /> {t('Recherche dans l’historique…')}</p>
       ) : suggestions.length === 0 ? (

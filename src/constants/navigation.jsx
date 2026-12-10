@@ -14,6 +14,7 @@ const ALL_ITEMS = [
         children: [
             { label: 'Accueil', path: '/', icon: petit(M.accueil), motsCles: 'modules page d’accueil' },
             { label: 'Tableau de bord', path: '/tableau-de-bord', icon: petit(M.tableauDeBord), motsCles: 'indicateurs kpi synthèse vue d’ensemble statistiques mttr mtbf disponibilité coûts sla' },
+            { label: 'Analyses', path: '/analyses', icon: petit(M.analyse), vuesDe: ['/cout', '/sla', '/disponibilite', '/risque', '/anomalies', '/blocages-immobilisation'], motsCles: 'coût sla disponibilité risque score prédictif maintenance prédictive anomalies blocages' },
             { label: 'Rapports', path: '/rapports', icon: petit(M.rapports), motsCles: 'générateur rapport libre export excel tableau croisé regroupement statistiques mttr mtbf' },
         ],
     },
@@ -46,9 +47,11 @@ const ALL_ITEMS = [
             { label: 'Tableau de bord des bons', path: '/bon-maintenance-dashboard', icon: petit(M.tableauDeBord) },
             { label: 'Bons de maintenance', path: '/bons-maintenance', icon: petit(M.bonsMaintenance), motsCles: 'bon intervention équipements' },
             { label: 'Tâches des bons', path: '/bon-maintenance-taches', icon: petit(M.tachesBons), motsCles: 'kanban' },
+            { label: 'Installations', path: '/installations', icon: petit(M.installations), motsCles: 'nouvel équipement réception mise en service essais formation livraison' },
+            { label: 'Appareils de prêt', path: '/prets', icon: petit(M.prets), motsCles: 'prêt remplacement appareil emprunt retour dépannage' },
             { label: 'Documents d’achat', path: '/documents-achat', icon: petit(M.documentsAchat), motsCles: 'commande fournisseur demande fourniture réception cubix achat' },
             { label: 'Alertes de stock', path: '/stock-alertes', icon: petit(M.stock), motsCles: 'seuil rupture réapprovisionnement commande pièces magasin cubix' },
-            { label: 'Maintenance prédictive', path: '/maintenance-predictive', icon: petit(M.maintenancePredictive) },
+            // { label: 'Maintenance prédictive', path: '/maintenance-predictive', icon: petit(M.maintenancePredictive) },  → Analyses › Score de risque
             
         ],
     },
@@ -56,12 +59,12 @@ const ALL_ITEMS = [
     {
         id: 'planning',
         label: 'Planning',
-        path: '/planning-bon-maintenance',
+        path: '/planning',
         icon: grand(M.planningBons),
         children: [
-            { label: 'Planning des bons', path: '/planning-bon-maintenance', icon: petit(M.planningBons), motsCles: 'calendrier' },
-            { label: 'Planning technicien', path: '/planning-technicien', icon: petit(M.planningTechnicien) },
-            { label: 'Planning de l’équipe', path: '/planning-equipe', icon: petit(M.planningBons), motsCles: 'glisser déposer semaine affectation techniciens' },
+            { label: 'Planning', path: '/planning', icon: petit(M.planningBons), vuesDe: ['/planning-bon-maintenance', '/planning-equipe', '/planning-technicien'], motsCles: 'calendrier planning des bons planning technicien planning de l’équipe glisser déposer semaine affectation répartition automatique' },
+            // { label: 'Planning des bons', path: '/planning-bon-maintenance' }, { label: 'Planning technicien', path: '/planning-technicien' },
+            // { label: 'Planning de l’équipe', path: '/planning-equipe' },  → vues de la page Planning
             { label: 'Formations des techniciens', path: '/formations', icon: petit(M.formations), motsCles: 'formation habilitation compétence stage certificat' },
         ],
     },
@@ -75,7 +78,7 @@ const ALL_ITEMS = [
         children: [
             { label: 'Équipements', path: '/equipements', icon: petit(M.equipements), motsCles: 'parc immobilisations état en service en panne hors service famille matériel cubix' },
             { label: 'Plan de renouvellement', path: '/renouvellement', icon: petit(M.renouvellement), motsCles: 'remplacement investissement budget fin de vie vétusté amortissement maximo' },
-            { label: 'Supervision', path: '/supervision', icon: petit(M.supervision), motsCles: 'temps réel capteurs sondes réseau en ligne hors ligne agents alertes machines' },
+            { label: 'Supervision', path: '/supervision', icon: petit(M.supervision), motsCles: 'temps réel capteurs sondes réseau en ligne hors ligne agents alertes machines connexion des équipements agents de terrain installation code appareils détectés usb modbus snmp mise en route mise en service' },
            // { label: 'Métrologie', path: '/metrologie', icon: petit(M.metrologie), motsCles: 'étalonnage vérification contrôle qualité sécurité électrique certificat échéance' },
           //  { label: 'Matériovigilance', path: '/materiovigilance', icon: petit(M.materiovigilance), motsCles: 'incident dispositif médical déclaration autorité vigilance' },
         ],
@@ -96,6 +99,7 @@ const ALL_ITEMS = [
         icon: grand(M.parametres),
         children: [
             { label: 'Paramètres système', path: '/parametres-systeme', icon: petit(M.parametresSysteme) },
+            // { label: 'Connexion des équipements', path: '/connexion-equipements' },  → Équipements › Supervision › Agents et appareils
             { label: 'Import Excel', path: '/import-excel', icon: petit(M.importExcel), motsCles: 'importer excel fichier plans préventifs codes panne chargement initial mise en place' },
           //  { label: 'Tables de paramétrage', path: '/tables-parametrage', icon: petit(M.tablesParametrage), motsCles: 'listes valeurs' },
           //  { label: 'Référentiel des tâches', path: '/taches', icon: petit(M.referentielTaches), motsCles: 'tâches types' },
@@ -166,9 +170,12 @@ export const NAV_SECTIONS = [
 
 export const NAV_ITEMS = NAV_SECTIONS.flatMap((section) => section.items);
 
+// une page à vues est visible dès qu'une de ses vues est permise
+const permise = (c, aDroit) => (c.vuesDe ? c.vuesDe.some((p) => aDroit(droitPage(p))) : aDroit(droitPage(c.path)));
+
 export function filtrerItems(items, aDroit) {
     return items
-        .map((item) => (item.children ? { ...item, children: item.children.filter((c) => aDroit(droitPage(c.path))) } : item))
+        .map((item) => (item.children ? { ...item, children: item.children.filter((c) => permise(c, aDroit)) } : item))
         .filter((item) => (item.children ? item.children.length > 0 : aDroit(droitPage(item.path))))
         .map((item) => (item.children && !aDroit(droitPage(item.path)) ? { ...item, path: item.children[0].path } : item));
 }

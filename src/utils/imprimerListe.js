@@ -29,7 +29,7 @@ function tableauHtml(colonnes, lignes, texteVide) {
   return `<table class="${cols.length > 6 ? 'serre' : ''}"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table>`;
 }
 
-function documentHtml({ titre, sousTitre, entreteDroite, corps, qr }) {
+function documentHtml({ titre, sousTitre, entreteDroite, corps, qr, societe }) {
   const code = langueActuelle();
   const langue = LANGUES[code] || LANGUES.fr;
   const ar = code === 'ar';
@@ -68,6 +68,9 @@ function documentHtml({ titre, sousTitre, entreteDroite, corps, qr }) {
     border-bottom: 2.5px solid #0f766e;
   }
   .entete img { height: 34px; width: auto; }
+  /* coordonnées de l'établissement (Paramètres système › En-tête des impressions) */
+  .societe { margin-bottom: 8px; font-size: 8.5pt; color: #334155; line-height: 1.35; }
+  .societe-nom { font-size: 10.5pt; font-weight: 800; color: #0f172a; }
   .entete-texte { flex: 1; min-width: 0; }
   .marque { font-size: 8pt; font-weight: 700; color: #0f766e; text-transform: ${ar ? 'none' : 'uppercase'}; letter-spacing: ${ar ? '0' : '.08em'}; }
   h1 { margin: 2px 0 0; font-size: 17pt; font-weight: 800; letter-spacing: ${ar ? '0' : '-.01em'}; }
@@ -121,6 +124,7 @@ function documentHtml({ titre, sousTitre, entreteDroite, corps, qr }) {
 </style>
 </head>
 <body>
+  ${societeHtml(societe)}
   <header class="entete">
     <img src="${echapper(LOGO_URL)}" alt="" onerror="this.remove()">
     <div class="entete-texte">
@@ -137,6 +141,17 @@ function documentHtml({ titre, sousTitre, entreteDroite, corps, qr }) {
   ${corps}
 </body>
 </html>`;
+}
+
+function societeHtml(s) {
+  if (!s || ![s.nom, s.adresse, s.ville, s.codePostal, s.matriculeFiscal, s.telephone].some((v) => !vide(v))) return '';
+  const ville = [s.codePostal, s.ville].filter((v) => !vide(v)).join(' ');
+  const ligne = [s.adresse, ville].filter((v) => !vide(v)).join(' · ');
+  const autres = [
+    !vide(s.matriculeFiscal) ? `${t('M.F.')} : ${s.matriculeFiscal}` : '',
+    !vide(s.telephone) ? `${t('Tél.')} : ${s.telephone}` : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="societe">${!vide(s.nom) ? `<div class="societe-nom">${echapper(s.nom)}</div>` : ''}${ligne ? `<div>${echapper(ligne)}</div>` : ''}${autres ? `<div>${echapper(autres)}</div>` : ''}</div>`;
 }
 
 function listeHtml({ titre, sousTitre, colonnes, lignes, filtres }) {
@@ -176,7 +191,7 @@ function sectionHtml(s) {
   return '';
 }
 
-function ficheHtml({ titre, sousTitre, reference, statut, sections, signatures, qr }) {
+function ficheHtml({ titre, sousTitre, reference, statut, sections, signatures, qr, societe }) {
   const droite = `${reference ? `<b><bdi>${echapper(reference)}</bdi></b>` : ''}${statut ? `<span class="statut">${echapper(statut)}</span><br>` : ''}`;
   const blocSignatures = signatures && signatures.length > 0
     ? `<div class="signatures">${signatures.map((s) => `<div class="signature">${echapper(s)}</div>`).join('')}</div>`
@@ -187,6 +202,7 @@ function ficheHtml({ titre, sousTitre, reference, statut, sections, signatures, 
     entreteDroite: droite,
     corps: (sections || []).map(sectionHtml).join('') + blocSignatures,
     qr,
+    societe,
   });
 }
 
@@ -228,8 +244,9 @@ export function imprimerListe({ titre, sousTitre, colonnes, lignes, filtres }) {
   imprimerHtml(listeHtml({ titre, sousTitre, colonnes, lignes: lignes || [], filtres }));
 }
 
-export function imprimerFiche({ titre, sousTitre, reference, statut, sections, signatures, qr }) {
-  imprimerHtml(ficheHtml({ titre, sousTitre, reference, statut, sections, signatures, qr }));
+// societe : en-tête de l'établissement, facultatif (bon de maintenance, rapport d'intervention)
+export function imprimerFiche({ titre, sousTitre, reference, statut, sections, signatures, qr, societe }) {
+  imprimerHtml(ficheHtml({ titre, sousTitre, reference, statut, sections, signatures, qr, societe }));
 }
 
 export { listeHtml as _listeHtml, ficheHtml as _ficheHtml };

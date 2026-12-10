@@ -36,6 +36,7 @@ import {
   MapPin,
   ClipboardCheck,
   Settings2,
+  EyeOff,
 } from 'lucide-react';
 import { FenetreValidateurs, BoutonsDecision } from './ValidationBon';
 import { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
@@ -49,6 +50,7 @@ import BonMaintenanceDetails from './BonMaintenanceDetailsDiffere';
 import FicheBonMaintenance from '../Fichebonmaintenance/Fichebonmaintenance';
 import ListeDocumentsAchat from './ListeDocumentsAchat';
 import PieceEditor from '../../ui/PieceEditor/PieceEditor';
+import MenuPlus from '../../commun/MenuPlus';
 import PageModal from '../../ui/modals/PageModal';
 import Button from '../../ui/Button';
 import Anomalies from '../Anomalies/Anomalies';
@@ -60,6 +62,7 @@ import slaService from '../../../services/slaService';
 import { delaiSla } from '../../../utils/delaiSla';
 import ConfirmModal from '../../ui/modals/ConfirmModal';
 import ColumnSettingsModal from '../../ui/modals/ColumnSettingsModal';
+import { decaler, deplacerDans, ecrireOrdre, lireOrdre, ordonnerSelon, useGlisserColonnes } from '../../commun/glisserColonnes';
 import { t, tp } from '../../../i18n';
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { STATUTS, TONS } from '../../../constants/statuts';
@@ -214,7 +217,7 @@ async function computeBonMaintenanceNeeds(bonId) {
       return `${typeLabel} — ${articlesTexte || t('aucun article')}`;
     });
     if (lignesTexte.length > 0) tooltip = lignesTexte.join('\n');
-    return { tooltip, commanderNecessaire: Boolean(besoins?.commanderNecessaire), demanderNecessaire: Boolean(besoins?.demanderNecessaire) };
+    return { tooltip, commanderNecessaire: Boolean(besoins?.commanderNecessaire), demanderNecessaire: Boolean(besoins?.demanderNecessaire), dejaAchat: (besoins?.documents ?? []).length > 0 };
   } catch (err) {
     console.error(`Erreur calcul des besoins en pièces du bon ${bonId} :`, err);
     return { tooltip, commanderNecessaire: false, demanderNecessaire: false };
@@ -244,20 +247,22 @@ const SORTABLE_COLUMNS = {
 
 const PAGE_SIZE = 10;
 
+// ordre des colonnes choisi par l'utilisateur (glisser-déposer), gardé dans le navigateur
+const CLE_ORDRE_COLONNES = 'gmao.colonnes.bons.ordre';
 const BON_COLUMNS_DEFAULT = [
   { key: 'num',         label: 'Numéro',      visible: true, searchable: true  },
   { key: 'titre',       label: 'Titre',       visible: true, searchable: true  },
-  { key: 'equipement',  label: 'Équipement',  visible: true, searchable: true  },
-  { key: 'type',        label: 'Type',        visible: true, searchable: false },
+  { key: 'equipement',  label: 'Équipement',  visible: false, searchable: true  },
+  { key: 'type',        label: 'Type',        visible: false, searchable: false },
   { key: 'lieu',        label: 'Lieu',        visible: false, searchable: true },
   { key: 'prestataire', label: 'Prestataire', visible: false, searchable: false },
   { key: 'service',     label: 'Service',     visible: true, searchable: false },
-  { key: 'urgence',     label: 'Urgence',     visible: true, searchable: false },
+  { key: 'urgence',     label: 'Urgence',     visible: false, searchable: false },
   { key: 'priorite',    label: 'Priorité',    visible: true, searchable: false },
   { key: 'delai',       label: 'Délai',       visible: true, searchable: false },
   { key: 'date',        label: 'Date',        visible: true, searchable: false },
   { key: 'etat',        label: 'État',        visible: true, searchable: false },
-  { key: 'lecture',     label: 'Lu',          visible: true, searchable: false },
+  { key: 'lecture',     label: 'Lu',          visible: false, searchable: false },
 ];
 
 function getColumnSearchValue(b, key) {
@@ -325,6 +330,7 @@ export default function BonsMaintenance() {
   const [modalOpen, setModalOpen] = useState(false);
   const [commanderOpen, setCommanderOpen] = useState(false);
   const [demanderOpen, setDemanderOpen] = useState(false);
+  const [dejaAchat, setDejaAchat] = useState(false);
 
   const [demandesOpen, setDemandesOpen] = useState(false);
   const [listeAchat, setListeAchat] = useState(null);
@@ -429,7 +435,7 @@ export default function BonsMaintenance() {
   const [etatModal, setEtatModal] = useState({ show: false, etat: '', error: null, confirming: false });
   const [rowInfo, setRowInfo] = useState({});
 
-  const [columnSettings, setColumnSettings] = useState(BON_COLUMNS_DEFAULT);
+  const [columnSettings, setColumnSettings] = useState(() => ordonnerSelon(BON_COLUMNS_DEFAULT, lireOrdre(CLE_ORDRE_COLONNES), (c) => c.key));
   const [showColumnSettings, setShowColumnSettings] = useState(false);
   const [columnSettingsInstanceKey, setColumnSettingsInstanceKey] = useState(0);
 
@@ -578,6 +584,7 @@ export default function BonsMaintenance() {
     const calculer = async () => {
       if (!selectedBon) {
         setDemanderAllume(false);
+        setDejaAchat(false);
         setCommanderAllume(false);
         return;
       }
@@ -586,6 +593,7 @@ export default function BonsMaintenance() {
         if (cancelled) return;
         setDemanderAllume(needs.demanderNecessaire);
         setCommanderAllume(needs.commanderNecessaire);
+        setDejaAchat(needs.dejaAchat);
       } catch (err) {
         console.error('Erreur calcul allumage Demander/Commander :', err);
         if (!cancelled) { setDemanderAllume(false); setCommanderAllume(false); }
@@ -707,14 +715,62 @@ export default function BonsMaintenance() {
     setColumnSettings((prev) => prev.map((c) => (c.key === key ? { ...c, searchable: !c.searchable } : c)));
   };
 
+  // déplacement des colonnes : en-têtes glissés dans le tableau ou fenêtre « Paramètres des colonnes »
+  const deplacerColonne = (de, vers) => setColumnSettings((prev) => {
+    const n = deplacerDans(prev, de, vers, (c) => c.key);
+    ecrireOrdre(CLE_ORDRE_COLONNES, n.map((c) => c.key));
+    return n;
+  });
+  const decalerColonne = (cle, sens) => setColumnSettings((prev) => {
+    const n = decaler(prev, cle, sens, (c) => c.key);
+    ecrireOrdre(CLE_ORDRE_COLONNES, n.map((c) => c.key));
+    return n;
+  });
+  const ordreOrigine = () => {
+    ecrireOrdre(CLE_ORDRE_COLONNES, null);
+    setColumnSettings((prev) => ordonnerSelon(prev, BON_COLUMNS_DEFAULT.map((c) => c.key), (c) => c.key));
+  };
+  const glisserEntete = useGlisserColonnes(deplacerColonne);
+
   const visibleColumns = columnSettings.filter((c) => c.visible);
   const ecranEtroit = useEcranEtroit();
   const colonnesEssentielles = visibleColumns.filter((c) => COLONNES_ESSENTIELLES.has(c.key));
   const colonnesTableau = ecranEtroit && colonnesEssentielles.length ? colonnesEssentielles : visibleColumns;
 
+  const colonneVisible = (cle) => colonnesTableau.some((c) => c.key === cle);
+  const ouvrirBon = (b) => { window.getSelection?.()?.removeAllRanges(); setSelectedBon(b); setViewMode('details'); };
+  const figeBon = (b) => Number(b.etat) === 4 || Number(b.etat) === 10;
+  const actionsLigne = (b) => [
+    { cle: 'ouvrir', label: t('Ouvrir'), icone: Eye, onClick: () => ouvrirBon(b) },
+    aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'modifier', label: t('Modifier'), icone: Edit, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setViewMode('edit'); } },
+    aDroit(DROITS.BON_ARTICLES) && { cle: 'demander', label: t('Demande de fourniture'), icone: PackageSearch, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setDemanderOpen(true); } },
+    aDroit(DROITS.BON_ARTICLES) && { cle: 'commander', label: t('Commande fournisseur'), icone: ShoppingCart, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setCommanderOpen(true); } },
+    aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'supprimer', label: t('Supprimer'), icone: Trash2, danger: true, desactive: figeBon(b) || isDeleting, onClick: () => { setSelectedBon(b); handleDelete(b); } },
+  ];
+
   const TABLE_COLUMNS_DEF = {
-    num: { cell: (b) => <td key="num" className="liste-num">{b.num || '—'}</td> },
-    titre: { cell: (b) => <td key="titre">{t(b.titre)}</td> },
+    num: {
+      cell: (b) => (
+        <td key="num" className="liste-num">
+          {b.num || '—'}
+          {!colonneVisible('lecture') && !b.dateLecture && [1, 2, 3].includes(Number(b.etat)) && (
+            <EyeOff size={12} className="bons-non-lu" aria-label={t('Non lu')}><title>{t('Pas encore lu par le technicien')}</title></EyeOff>
+          )}
+        </td>
+      ),
+    },
+    titre: {
+      cell: (b) => {
+        // équipement sous le titre quand sa colonne est masquée
+        const sousTitre = colonneVisible('equipement') ? null : (equipementLabel(b) || b.lieuChemin);
+        return (
+          <td key="titre" className="bons-titre-cell">
+            <span className="bons-titre-cell__titre">{t(b.titre)}</span>
+            {sousTitre && <span className="bons-titre-cell__eq">{sousTitre}</span>}
+          </td>
+        );
+      },
+    },
     equipement: {
       cell: (b) => {
         const nom = equipementLabel(b);
@@ -926,13 +982,14 @@ export default function BonsMaintenance() {
 
   const closeConfirmModal = () => setConfirmModal((prev) => ({ ...prev, show: false, error: null, confirming: false }));
 
-  const handleDelete = () => {
-    if (!selectedBon || isDeleting) return;
+  const handleDelete = (arg) => {
+    const cible = arg?.id != null ? arg : selectedBon; // depuis le menu d'une ligne, ou le bon sélectionné
+    if (!cible || isDeleting) return;
     setConfirmModal({
       show: true,
       type: 'danger',
       title: t("Supprimer le bon de maintenance"),
-      message: t('Supprimer le bon « {titre} » et tout ce qui lui est lié (tâches, intervenants, pièces, diagnostics, rapport, discussion, historique) ? La réclamation d’origine est gardée. Cette action est irréversible.', { titre: selectedBon.titre }),
+      message: t('Supprimer le bon « {titre} » et tout ce qui lui est lié (tâches, intervenants, pièces, diagnostics, rapport, discussion, historique) ? La réclamation d’origine est gardée. Cette action est irréversible.', { titre: cible.titre }),
       confirmText: t("Supprimer"),
       error: null,
       confirming: false,
@@ -940,7 +997,7 @@ export default function BonsMaintenance() {
         setConfirmModal((prev) => ({ ...prev, confirming: true, error: null }));
         setIsDeleting(true);
         try {
-          await executer(moduleBons.actions.supprimer(selectedBon.id));
+          await executer(moduleBons.actions.supprimer(cible.id));
           setSelectedBon(null);
           closeConfirmModal();
         } catch (err) {
@@ -1176,9 +1233,9 @@ export default function BonsMaintenance() {
           actif={!!selectedBon}
           allume={!bonFige && (demanderAllume || commanderAllume)}
           elements={[
-            { cle: 'demander', icone: PackageSearch, label: t('Demander'), actif: demanderAllume && !bonFige, allume: demanderAllume && !bonFige, onClick: openDemander },
+            { cle: 'demander', icone: PackageSearch, label: t('Demander'), actif: (demanderAllume || dejaAchat) && !bonFige, allume: demanderAllume && !bonFige, onClick: openDemander },
             { cle: 'demandes', icone: PackageSearch, label: t('Demandes'), actif: true, onClick: openDemandes },
-            { cle: 'commander', icone: ShoppingCart, label: t('Commander'), actif: commanderAllume && !bonFige, allume: commanderAllume && !bonFige, onClick: openCommander },
+            { cle: 'commander', icone: ShoppingCart, label: t('Commander'), actif: (commanderAllume || dejaAchat) && !bonFige, allume: commanderAllume && !bonFige, onClick: openCommander },
             { cle: 'commandes', icone: ShoppingCart, label: t('Commandes'), actif: true, onClick: openCommandes },
           ]}
         />
@@ -1316,18 +1373,11 @@ export default function BonsMaintenance() {
           </span>
         </div>
 
-        <div className="bons-export-stack">
-          <button type="button" className="bons-export-btn colonnes" onClick={openColumnSettings}
-            title={t("Paramètres des colonnes")} aria-label={t("Paramètres des colonnes")}>
-            <Settings2 size={18} />
-          </button>
-          <button className="bons-export-btn excel" title={t("Exporter en Excel (tous attributs)")} onClick={openExcelColumnsModal}>
-            <FileSpreadsheet size={18} />
-          </button>
-          <button className="bons-export-btn print" title={t("Imprimer")} onClick={handleImprimerListe}>
-            <Printer size={18} />
-          </button>
-        </div>
+        <MenuPlus className="bons-exporter" texte={t('Affichage et export')} libelle={t('Colonnes, Excel et impression')} elements={[
+          { cle: 'colonnes', label: t('Choisir les colonnes'), icone: Settings2, onClick: openColumnSettings },
+          { cle: 'excel', label: t('Exporter en Excel'), icone: FileSpreadsheet, onClick: openExcelColumnsModal },
+          { cle: 'imprimer', label: t('Imprimer la liste'), icone: Printer, onClick: handleImprimerListe },
+        ]} />
       </div>
 
       {error && (
@@ -1363,6 +1413,7 @@ export default function BonsMaintenance() {
               {colonnesTableau.map((c) => (
                 <th
                   key={c.key}
+                  {...glisserEntete(c.key)}
                   className={`bons-th-sortable col-${c.key} ${sortColumn === c.key ? 'is-sorted' : ''}`}
                   onClick={() => fc.basculer(c.key)}
                   aria-sort={sortColumn === c.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -1386,18 +1437,19 @@ export default function BonsMaintenance() {
                   )}
                 </th>
               ))}
+              <th className="bons-ligne-actions" aria-label={t('Actions')} />
             </tr>
           </thead>
 
           <tbody onMouseOver={titreSiCoupe}>
             {loading ? (
-              <LignesChargement colonnes={colonnesTableau.length + 1} premiereCase />
+              <LignesChargement colonnes={colonnesTableau.length + 2} premiereCase />
             ) : sortedBons.length === 0 ? (
-              <tr><td colSpan={colonnesTableau.length + 1} className="bons-table-empty">
+              <tr><td colSpan={colonnesTableau.length + 2} className="bons-table-empty">
                 {bons.length === 0 ? (
-                  <><AlertCircle size={24} /><span>{t("Aucun bon de maintenance pour l'instant. Ajoute le premier avec le bouton ci-dessus.")}</span></>
+                  <><AlertCircle size={24} /><span>{t("Aucun bon de maintenance pour l'instant. Ajoutez le premier avec le bouton ci-dessus.")}</span></>
                 ) : (
-                  <><Search size={24} /><span>{t("Aucun bon ne correspond à ces filtres. Essaye de modifier ta recherche.")}</span></>
+                  <><Search size={24} /><span>{t("Aucun bon ne correspond à ces filtres. Essayez de modifier votre recherche.")}</span></>
                 )}
               </td></tr>
             ) : (
@@ -1405,18 +1457,18 @@ export default function BonsMaintenance() {
                 <tr
                   key={b.id}
                   className={`bons-row ${selectedBon?.id === b.id ? 'selected' : ''} ${coches.has(b.id) ? 'is-coche' : ''} ${rowInfo[b.id]?.stockInsuffisant ? 'stock-insuffisant' : ''}`}
-                  onClick={() => handleRowClick(b)}
-                  onDoubleClick={() => { window.getSelection?.()?.removeAllRanges(); setSelectedBon(b); setViewMode('details'); }}
-                  title={rowInfo[b.id]?.tooltip || t('Double-clic pour ouvrir le détail')}
+                  onClick={() => ouvrirBon(b)}
+                  title={rowInfo[b.id]?.tooltip || t('Cliquer pour ouvrir le bon')}
                 >
                   <td className="selection-col" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
                     <CaseSelection
                       coche={coches.has(b.id)}
-                      onChange={(e) => basculerCoche(b, index, e.nativeEvent?.shiftKey)}
+                      onChange={(e) => { basculerCoche(b, index, e.nativeEvent?.shiftKey); handleRowClick(b); }}
                       label={t('Sélectionner le bon {num}', { num: b.num || b.id })}
                     />
                   </td>
                   {colonnesTableau.map((c) => TABLE_COLUMNS_DEF[c.key]?.cell(b))}
+                  <td className="bons-ligne-actions"><MenuPlus libelle={t('Actions du bon {num}', { num: b.num || b.id })} elements={actionsLigne(b)} /></td>
                 </tr>
               ))
             )}
@@ -1445,7 +1497,7 @@ export default function BonsMaintenance() {
         coches={coches}
         onCocher={(b) => basculerCoche(b, paginatedBons.indexOf(b), false)}
         onOuvrir={(b) => { setSelectedBon(b); setViewMode('details'); }}
-        vide={loading ? t('Chargement...') : (bons.length === 0 ? t("Aucun bon de maintenance pour l'instant. Ajoute le premier avec le bouton ci-dessus.") : t('Aucun bon ne correspond à ces filtres. Essaye de modifier ta recherche.'))}
+        vide={loading ? t('Chargement...') : (bons.length === 0 ? t("Aucun bon de maintenance pour l'instant. Ajoutez le premier avec le bouton ci-dessus.") : t('Aucun bon ne correspond à ces filtres. Essayez de modifier votre recherche.'))}
       />
 
       {!loading && <Pagination base={1} page={currentPage} taille={PAGE_SIZE} total={sortedBons.length} onPage={goToPage} />}
@@ -1815,6 +1867,9 @@ export default function BonsMaintenance() {
         type="bon"
         columns={columnSettings}
         onToggleVisibility={toggleColumnVisibility}
+        onMove={deplacerColonne}
+        onMoveStep={decalerColonne}
+        onResetOrder={ordreOrigine}
         onToggleSearch={toggleColumnSearchability}
       />
 

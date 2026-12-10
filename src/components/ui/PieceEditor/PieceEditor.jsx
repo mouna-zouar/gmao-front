@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, CheckCircle2, Download, FileText, Loader2, Package, Plus, Search, ShoppingCart, Shuffle, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Download, FileText, Loader2, Package, Plus, Search, ShoppingCart, Shuffle, X } from 'lucide-react';
 import { Modale } from '../../commun';
 import api from '../../../services/api';
 import authService from '../../../services/Authservice';
@@ -8,6 +8,7 @@ import { commePage, obtenirArticles, obtenirPrestataires, obtenirServices } from
 import { useAppDispatch } from '../../../store/hooks';
 import { chargerDepots } from '../../../store/depotsSlice';
 import pieceLigneService from '../../../services/PieceLigneService';
+import { validerEtEnvoyer } from '../../pages/bonmaintenance/circuitAchat';
 import { t, locale } from '../../../i18n';
 import './PieceEditor.css';
 
@@ -67,6 +68,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   const [suggestionsOuvertes, setSuggestionsOuvertes] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [resultat, setResultat] = useState(null);
+  // Circuit court : la pièce créée peut être validée et envoyée à Cubix sans quitter l'écran.
+  const [validation, setValidation] = useState(null);
   const [express, setExpress] = useState(null);
   const [dialogue, setDialogue] = useState(null);
   const rechercheRef = useRef(null);
@@ -81,6 +84,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     setChargement(true);
     setErreur(null);
     setResultat(null);
+    setValidation(null);
     setExpress(null);
     setDialogue(null);
     setRecherche('');
@@ -98,6 +102,17 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
           type === 'DEMANDE' ? obtenirServices().then(commePage).then((d) => d?.content ?? d ?? []).catch(() => []) : Promise.resolve([]),
         ]);
         if (annule) return;
+        if (bonMaintenance?.id && (besoinsBon ?? []).length === 0) {
+          const { data } = await api.get('/bon-maintenance/besoins-pieces', { params: { ids: bonMaintenance.id } }).catch(() => ({ data: [] }));
+          const documents = (data || []).find((x) => String(x.bonId) === String(bonMaintenance.id))?.documents ?? [];
+          if (annule) return;
+          if (documents.some((d) => (d.lignes || []).length > 0)) {
+            alert(t('Il y a déjà une demande ou une commande pour les articles de ce bon : la quantité nécessaire est déjà demandée ou commandée.'),
+              { titre: type === 'COMMANDE' ? t('Commande impossible') : t('Demande impossible') });
+            onFermer?.();
+            return;
+          }
+        }
         const listeDepots = Array.isArray(deps) ? deps : [];
         setArticles(Array.isArray(arts) ? arts : []);
         setDepots(listeDepots);
@@ -286,6 +301,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       obtenirArticles({ forcer: true }).catch(() => {});
       onCree?.(data);
     } catch (e) {
+      if (e?.response?.status === 409) alert(e.response.data?.message, { titre: t('Création impossible') });
       changerGroupe(g.cle, { statut: 'erreur', erreur: e?.response?.data?.message || t('La pièce n’a pas pu être créée.') });
     }
   };
@@ -305,11 +321,39 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       obtenirArticles({ forcer: true }).catch(() => {});
       onCree?.(data);
     } catch (e) {
+      if (e?.response?.status === 409) alert(e.response.data?.message, { titre: t('Création impossible') });
       setErreur(e?.response?.data?.message || t('La pièce n’a pas pu être créée.'));
     } finally {
       setEnvoi(false);
     }
   };
+
+  /** Valide les pièces créées puis les envoie à Cubix ; si Cubix échoue, elles restent « Validé » (renvoi depuis « Documents d'achat »). */
+  const validerCreees = async (pieces) => {
+    const ids = pieces.map((p) => p?.pieceId).filter(Boolean);
+    if (!ids.length || validation?.etat === 'envoi') return;
+    setValidation({ etat: 'envoi' });
+    const echecs = [];
+    const messages = [];
+    for (const id of ids) {
+      const r = await validerEtEnvoyer(id);
+      if (r?.succes === true || r?.enAttente === true) messages.push(r.message);
+      else echecs.push(r?.message || t('Cubix est injoignable pour le moment.'));
+    }
+    setValidation(echecs.length
+      ? { etat: 'erreur', message: `${echecs.join(' ')} ${t('La pièce est validée : renvoyez-la à Cubix depuis « Documents d’achat ».')}` }
+      : { etat: 'ok', message: messages.filter(Boolean).join(' ') || t('Document validé et envoyé à Cubix.') });
+  };
+  const boutonValider = (pieces) => (validation?.etat === 'ok' || validation?.etat === 'erreur' ? null : (
+    <button type="button" className="cm-btn cm-btn--principal" onClick={() => validerCreees(pieces)} disabled={validation?.etat === 'envoi'}>
+      {validation?.etat === 'envoi' ? <Loader2 size={16} className="pe-tourne" /> : <Check size={16} />} {t('Valider et envoyer à Cubix')}
+    </button>
+  ));
+  const messageValidation = validation?.message && (
+    <p className={`pe-alerte ${validation.etat === 'ok' ? 'pe-alerte--ok' : ''}`} role="status">
+      {validation.etat === 'ok' ? <CheckCircle2 size={15} /> : <AlertTriangle size={15} />} {validation.message}
+    </p>
+  );
 
   const Icone = def.icone;
   const nomFournisseur = (f) => f?.raisonSociale || f?.nom || f?.nomPrenom || t('Prestataire #{id}', { id: f?.id });
@@ -338,14 +382,22 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       fermerSurFond={!envoi}
       className="pe-modale"
       pied={resultat ? (
-        <button type="button" className="cm-btn cm-btn--principal" onClick={onFermer}>{t('Fermer')}</button>
+        <>
+          <button type="button" className={`cm-btn ${validation?.etat === 'ok' || validation?.etat === 'erreur' ? 'cm-btn--principal' : 'cm-btn--lien'}`}
+            onClick={onFermer} disabled={validation?.etat === 'envoi'}>{t('Fermer')}</button>
+          {boutonValider([resultat])}
+        </>
       ) : express ? (
         <>
           <button type="button" className="cm-btn cm-btn--lien" onClick={() => setExpress(null)} disabled={express.some((g) => g.statut === 'envoi')}>
             <ArrowLeft size={16} /> {t('Retour à la pièce')}
           </button>
           {express.every((g) => g.statut === 'fait') ? (
-            <button type="button" className="cm-btn cm-btn--principal" onClick={onFermer}>{t('Fermer')}</button>
+            <>
+              <button type="button" className={`cm-btn ${validation?.etat === 'ok' || validation?.etat === 'erreur' ? 'cm-btn--principal' : 'cm-btn--lien'}`}
+                onClick={onFermer} disabled={validation?.etat === 'envoi'}>{t('Fermer')}</button>
+              {boutonValider(express.map((g) => g.resultat))}
+            </>
           ) : (
             <button type="button" className="cm-btn cm-btn--principal" onClick={creerTout}
               disabled={express.some((g) => g.statut === 'envoi') || !express.some((g) => g.cibleId && g.statut !== 'fait')}>
@@ -368,6 +420,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       ) : express ? (
         <div className="pe">
           <p className="pe-express-intro"><Shuffle size={16} /> {t('Mode express : une commande par fournisseur. Choisissez le fournisseur des articles qui n’en ont pas, puis créez les commandes.')}</p>
+          {messageValidation}
           {express.map((g) => {
             const ht = g.lignes.reduce((s0, l) => s0 + montantLigne(l).net, 0);
             const ttc = g.lignes.reduce((s0, l) => { const m = montantLigne(l); return s0 + m.net + m.tva; }, 0);
@@ -416,6 +469,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
           {(resultat.avertissements || []).map((a) => (
             <p key={a} className="pe-alerte pe-alerte--attention"><AlertTriangle size={15} /> {a}</p>
           ))}
+          {messageValidation}
         </div>
       ) : (
         <div className="pe pe--deux">

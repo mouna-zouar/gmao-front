@@ -8,6 +8,7 @@ import { imprimerFiche } from '../../../utils/imprimerListe';
 import { t, locale } from '../../../i18n';
 import './Metrologie.css';
 import { lireRequete } from '../../../store/referentiels';
+import { confirmer } from '../../ui/modals/confirmer';
 
 export const TYPES_CONTROLE = {
   ETALONNAGE: 'Étalonnage', VERIFICATION: 'Vérification', CONTROLE_QUALITE: 'Contrôle qualité', SECURITE_ELECTRIQUE: 'Sécurité électrique',
@@ -264,7 +265,8 @@ export default function Metrologie() {
         ...(historique ? [{
           label: t('Supprimer'), icone: Trash2, classe: 'cl-action--supprimer', besoinSelection: true,
           onClick: async (l) => {
-            if (!window.confirm(t('Supprimer ce contrôle ? Cette action est irréversible.'))) return;
+            if (!(await confirmer(t('Supprimer ce contrôle ? Cette action est irréversible.'),
+              { titre: t('Supprimer le contrôle'), confirmText: t('Supprimer'), cancelText: t('Annuler'), type: 'danger' }))) return;
             try { await metrologieService.supprimer(l.id); setSelection(null); await charger(); } catch (e) { setErreur(e?.response?.data?.message || t('Suppression impossible.')); }
           },
         }] : []),

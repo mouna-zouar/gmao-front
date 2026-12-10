@@ -114,7 +114,7 @@ export function BandeauValidation({ bon }) {
   const statut = bon?.validationStatut;
   const droits = useDroitsValidation(bon);
 
-  if (!statut || (statut === 'REFUSE' && Number(bon.etat) === 4)) return null;
+  if (!statut || statut === 'VALIDE' || (statut === 'REFUSE' && Number(bon.etat) === 4)) return null;
 
   return (
     <div className={`vbn-bandeau vbn-bandeau--${statut.toLowerCase()}`} role="status">

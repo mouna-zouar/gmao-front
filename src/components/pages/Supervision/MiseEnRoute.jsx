@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import modeleAppareilService from '../../../services/modeleAppareilService';
 import { obtenirServices } from '../../../store/referentiels';
 import AppliquerModele from '../ModelesAppareils/AppliquerModele';
 import { t } from '../../../i18n';
 import { Badge } from '../../commun/TableauBord';
+import { Pagination } from '../../commun';
 import { Panneau, Vide } from './Supervision';
 
 const POINTS_MISE_EN_ROUTE = [
@@ -24,8 +24,6 @@ const LIEN = {
   gamme: () => '/parametres-systeme?r=gammes',
 };
 const ACTION = { relie: 'Relier', suivi: 'Vérifier la liaison', seuil: 'Ajouter un seuil', preventif: 'Prévoir un préventif', gamme: 'Créer une gamme' };
-const PAGE = 8;
-const SERVICES_PAR_PAGE = 6;
 
 /** Assistant de mise en route : ce qui reste à configurer, par service et par équipement. */
 export default function MiseEnRoute({ rafraichir }) {
@@ -34,8 +32,10 @@ export default function MiseEnRoute({ rafraichir }) {
   const [services, setServices] = useState({});
   const [modeles, setModeles] = useState([]);
   const [filtre, setFiltre] = useState(null);
-  const [tout, setTout] = useState(false);
+  const [page, setPage] = useState(0);
+  const [taille, setTaille] = useState(10);
   const [pageServices, setPageServices] = useState(0);
+  const tailleServices = 10;
   const [application, setApplication] = useState(null);
 
   const charger = useCallback(() => {
@@ -55,10 +55,12 @@ export default function MiseEnRoute({ rafraichir }) {
     .filter((l) => (filtre ? !l.points[filtre] : l.faits < POINTS_MISE_EN_ROUTE.length)), [donnees, filtre]);
 
   if (!donnees || !donnees.equipements) return null;
-  const visibles = tout ? lignes : lignes.slice(0, PAGE);
-  const nbPagesServices = Math.max(1, Math.ceil(donnees.services.length / SERVICES_PAR_PAGE));
+  const nbPages = Math.max(1, Math.ceil(lignes.length / taille));
+  const pageE = Math.min(page, nbPages - 1);
+  const visibles = lignes.slice(pageE * taille, (pageE + 1) * taille);
+  const nbPagesServices = Math.max(1, Math.ceil(donnees.services.length / tailleServices));
   const pageS = Math.min(pageServices, nbPagesServices - 1);
-  const servicesVisibles = donnees.services.slice(pageS * SERVICES_PAR_PAGE, (pageS + 1) * SERVICES_PAR_PAGE);
+  const servicesVisibles = donnees.services.slice(pageS * tailleServices, (pageS + 1) * tailleServices);
   const nomService = (id) => (id == null ? t('Sans service') : services[id] || t('Service n° {n}', { n: id }));
 
   return (
@@ -79,32 +81,26 @@ export default function MiseEnRoute({ rafraichir }) {
             </li>
           ))}
         </ol>
-        {nbPagesServices > 1 && (
-          <div className="sv-mer__pagination">
-            <button type="button" className="rv2-btn" disabled={pageS === 0} onClick={() => setPageServices(pageS - 1)}
-              aria-label={t('Page précédente')}><ChevronLeft size={14} aria-hidden="true" /> {t('Précédent')}</button>
-            <span>{t('Page {p} / {n}', { p: pageS + 1, n: nbPagesServices })}</span>
-            <button type="button" className="rv2-btn" disabled={pageS >= nbPagesServices - 1} onClick={() => setPageServices(pageS + 1)}
-              aria-label={t('Page suivante')}>{t('Suivant')} <ChevronRight size={14} aria-hidden="true" /></button>
-          </div>
-        )}
+        <Pagination page={pageS} taille={tailleServices} total={donnees.services.length} onPage={setPageServices}
+          masquerSiUnePage className="sv-mer__pagination" />
       </Panneau>
 
       <Panneau className="sv-l8" titre={t('Équipements à compléter')}
         aide={t('Équipements auxquels il manque au moins un point de configuration. Cliquez sur une ligne pour ouvrir la fiche.')}
-        meta={t('{c} complet(s) sur {n}', { c: donnees.complets, n: donnees.equipements })} corpsClass="sv-defile sv-sans-marge">
+        meta={t('{c} complet(s) sur {n}', { c: donnees.complets, n: donnees.equipements })} corpsClass="sv-sans-marge sv-mer__corps">
         <nav className="sv-mer__onglets" role="tablist" aria-label={t('Filtrer par point manquant')}>
-          <button type="button" role="tab" aria-selected={!filtre} className={`rv2-onglet ${!filtre ? 'is-actif' : ''}`} onClick={() => setFiltre(null)}>
+          <button type="button" role="tab" aria-selected={!filtre} className={`rv2-onglet ${!filtre ? 'is-actif' : ''}`} onClick={() => { setFiltre(null); setPage(0); }}>
             {t('Tous')}
           </button>
           {POINTS_MISE_EN_ROUTE.map((p) => (
             <button key={p.cle} type="button" role="tab" aria-selected={filtre === p.cle} title={t(p.aide)}
-              className={`rv2-onglet ${filtre === p.cle ? 'is-actif' : ''}`} onClick={() => setFiltre((f) => (f === p.cle ? null : p.cle))}>
+              className={`rv2-onglet ${filtre === p.cle ? 'is-actif' : ''}`} onClick={() => { setFiltre((f) => (f === p.cle ? null : p.cle)); setPage(0); }}>
               {t(p.label)}{donnees.manques[p.cle] ? <span className="sv-mer__compte">{donnees.manques[p.cle]}</span> : null}
             </button>
           ))}
         </nav>
         {lignes.length === 0 ? <Vide>{t('Rien à compléter.')}</Vide> : (
+          <div className="sv-mer__defile">
           <table className="sv-table">
             <thead>
               <tr>
@@ -148,12 +144,10 @@ export default function MiseEnRoute({ rafraichir }) {
               })}
             </tbody>
           </table>
+          </div>
         )}
-        {lignes.length > PAGE && (
-          <button type="button" className="sv-mer__plus" onClick={() => setTout((v) => !v)}>
-            {tout ? t('Voir moins') : t('Voir les {n} équipements', { n: lignes.length })}
-          </button>
-        )}
+        <Pagination page={pageE} taille={taille} total={lignes.length} onPage={setPage}
+          onTaille={(n) => { setTaille(n); setPage(0); }} className="sv-mer__pagination sv-mer__pagination--bas" />
       </Panneau>
       {application && (
         <AppliquerModele key={`${application.modele.id}-${application.id}`} ouvert modele={application.modele} equipementIds={[application.id]}

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Activity, AlertTriangle, ArrowLeft, Boxes, Check, CalendarClock, ChevronRight, Coins, Download, FileText, History,
+  Activity, AlertTriangle, ArrowLeft, Boxes, Check, CalendarClock, ChevronDown, ChevronRight, Coins, Download, FileText, Gauge, History,
   Image as IconeImage, Info, Loader2, LogIn, Network, Paperclip, Printer, QrCode, ShieldCheck, Sparkles, Trash2, Upload, Wrench, X,
 } from 'lucide-react';
 import equipementService from '../../../services/equipementService';
@@ -26,6 +26,9 @@ import {
   dateCourte, duree, garantieEnClair, montant, taille,
 } from './equipementLibelles';
 import { t, tp } from '../../../i18n';
+import { CRITICITE_OPTIONS, CRITICITE_DEFAUT } from '../../../constants/Criticite';
+import liaisonAgentService from '../../../services/liaisonAgentService';
+import { etatConnexion } from './etatConnexion';
 import './Equipements.css';
 import './EquipementFiche.css';
 import { useAppDispatch } from '../../../store/hooks';
@@ -50,6 +53,34 @@ function Bloc({ titre, icone: Icone, action, children }) {
     </section>
   );
 }
+
+// Bloc qu'on peut replier ; l'état (ouvert / fermé) est retenu dans le navigateur
+// ouvrirSi : paramètre d'adresse qui force l'ouverture (ex. liaison pré-remplie depuis la supervision)
+function BlocRepliable({ cle, ouvrirSi, titre, icone: Icone, action, children }) {
+  const stockage = `gmao.fiche.bloc.${cle}`;
+  const [ouvert, setOuvert] = useState(() => {
+    if (ouvrirSi && new URLSearchParams(window.location.search).has(ouvrirSi)) return true;
+    try { return localStorage.getItem(stockage) !== '0'; } catch { return true; }
+  });
+  const basculer = () => setOuvert((o) => { try { localStorage.setItem(stockage, o ? '0' : '1'); } catch { /* stockage indisponible */ } return !o; });
+  return (
+    <section className={`eq-bloc eq-bloc--repliable${ouvert ? '' : ' is-replie'}`}>
+      <header className="eq-bloc-entete">
+        <button type="button" className="eq-bloc-bascule" onClick={basculer} aria-expanded={ouvert}
+          title={ouvert ? t('Replier') : t('Déplier')}>
+          <ChevronDown size={17} className="eq-bloc-chevron" aria-hidden="true" />
+          <h2>{Icone && <Icone size={18} />} {titre}</h2>
+        </button>
+        {ouvert && action}
+      </header>
+      {ouvert && children}
+    </section>
+  );
+}
+
+const BlocConnexionReseau = (props) => <BlocRepliable cle="connexion-reseau" {...props} />;
+const BlocLiaisonAgent = (props) => <BlocRepliable cle="liaison-agent" ouvrirSi="liaisonPort" {...props} />;
+const BlocMaintenanceConditionnelle = (props) => <BlocRepliable cle="maintenance-conditionnelle" {...props} />;
 
 function ModaleEtiquette({ identite, onClose }) {
   const [svg, setSvg] = useState('');
@@ -275,6 +306,22 @@ export default function EquipementFiche() {
     else navigate('/equipements');
   };
   const [fiche, setFiche] = useState(null);
+  const [criticiteEnCours, setCriticiteEnCours] = useState(false);
+  // connexion réseau et liaisons d'agent : badge dans l'en-tête de la fiche
+  const [connexionEtat, setConnexionEtat] = useState(null);
+  // criticité modifiée ici (la liste des équipements l'affiche en lecture seule)
+  const changerCriticite = async (valeur) => {
+    if (!fiche?.identite?.id) return;
+    setCriticiteEnCours(true);
+    try {
+      const maj = await etatEquipementService.definirCriticite(fiche.identite.id, valeur);
+      setFiche((f) => ({ ...f, etat: { ...(f?.etat || {}), criticite: maj?.criticite ?? valeur } }));
+    } catch (err) {
+      console.error('[GMAO équipements] Criticité :', err);
+    } finally {
+      setCriticiteEnCours(false);
+    }
+  };
   const [statut, setStatut] = useState('chargement');
   const [etiquette, setEtiquette] = useState(false);
   const [signaler, setSignaler] = useState(false);
@@ -308,6 +355,16 @@ export default function EquipementFiche() {
     bonMaintenanceRapportService.historiqueEquipement(idEquipementRapports)
       .then((liste) => { if (!annule) setRapports(Object.fromEntries(liste.map((r) => [r.bonMaintenanceId, r]))); })
       .catch(() => { if (!annule) setRapports({}); });
+    return () => { annule = true; };
+  }, [idEquipementRapports, connecte]);
+
+  useEffect(() => {
+    if (idEquipementRapports == null || !connecte) return undefined;
+    let annule = false;
+    Promise.all([
+      equipementService.getConnexion(idEquipementRapports).catch(() => null),
+      liaisonAgentService.parEquipement(idEquipementRapports).catch(() => []),
+    ]).then(([cx, li]) => { if (!annule) setConnexionEtat(etatConnexion(cx, li)); });
     return () => { annule = true; };
   }, [idEquipementRapports, connecte]);
 
@@ -367,7 +424,7 @@ export default function EquipementFiche() {
     );
   }
 
-  const { identite, etat, garantie, pannes, reclamations, preventif, documents } = fiche;
+  const { identite, etat, garantie, pannes, reclamations, preventif, documents, disponibilite: dispo, couts } = fiche;
   const etatDef = ETATS_EQUIPEMENT[etat?.etatActuel];
   const critDef = CRITICITES[etat?.criticite];
   const garantieTxt = garantieEnClair(garantie);
@@ -386,7 +443,7 @@ export default function EquipementFiche() {
     { cle: 'reclamations', label: t('Réclamations'), icone: AlertTriangle, n: reclamations.length, ton: reclamationsOuvertes ? 'rouge' : undefined },
     { cle: 'preventif', label: t('Préventif'), icone: CalendarClock, n: preventif.length, ton: preventifEnRetard ? 'rouge' : undefined },
     ...(connecte ? [{ cle: 'etats', label: t('États'), icone: History }] : []),
-    ...(peutModifier ? [{ cle: 'supervision', label: t('Réseau, agent et conditionnelle'), icone: Network }] : []),
+    ...(peutModifier ? [{ cle: 'supervision', label: t('Connexion et compteurs'), icone: Network }] : []),
     { cle: 'documents', label: t('Documents'), icone: Paperclip, n: documents.length },
   ];
   const ongletActif = onglets.some((o) => o.cle === onglet) ? onglet : 'infos';
@@ -421,6 +478,14 @@ export default function EquipementFiche() {
               <Badge ton={BADGE[garantieTxt.ton]}>{garantieTxt.texte}</Badge>
               {position?.degrade && <Badge ton={BADGE.attention}>{t('Dégradé')}</Badge>}
               {position?.parentArrete && <Badge ton={BADGE.attention}>{t('Impacté')}</Badge>}
+              {connexionEtat && connexionEtat.cle !== 'AUCUNE' && (
+                <button type="button" className="eqf-badge-connexion" onClick={peutModifier ? () => changerOnglet('supervision') : undefined}
+                  title={[connexionEtat.detail, peutModifier ? t('Voir la connexion et les compteurs') : null].filter(Boolean).join(' — ') || undefined}>
+                  <Badge ton={connexionEtat.ton}>
+                    {connexionEtat.label}{connexionEtat.detail ? ` · ${connexionEtat.detail.split(' · ')[0]}` : ''}
+                  </Badge>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -496,11 +561,32 @@ export default function EquipementFiche() {
                 </div>
               )}
             </Bloc>
+            {(dispo || couts) && (
+              <Bloc titre={t('Indicateurs sur 12 mois')} icone={Gauge}>
+                <dl className="eqf-lignes">
+                  <Ligne label={t('Disponibilité')}>{dispo?.tauxDisponibilitePct != null ? `${Math.round(dispo.tauxDisponibilitePct * 10) / 10} %` : '—'}</Ligne>
+                  <Ligne label={t('Pannes')}>{dispo?.nbPannes ?? '—'}</Ligne>
+                  <Ligne label={t('MTBF (temps moyen entre pannes)')}>{dispo?.nbPannes > 1 ? duree(dispo.mtbfHeures) : '—'}</Ligne>
+                  <Ligne label={t('MTTR (temps moyen de réparation)')}>{dispo?.nbPannes ? duree(dispo.mttrHeures) : '—'}</Ligne>
+                  <Ligne label={t('Coût de maintenance')}>
+                    {couts?.total != null ? montant(couts.total) : '—'}
+                    {couts?.pourcentagePrixAchat != null && <small className="eqf-indic-pct"> · {t('{p} % du prix d’achat', { p: Math.round(couts.pourcentagePrixAchat) })}</small>}
+                  </Ligne>
+                </dl>
+              </Bloc>
+            )}
             <Bloc titre={t('État')} icone={Activity}>
               <dl className="eqf-lignes">
                 <Ligne label={t('État actuel')}>{etatDef ? <Badge ton={BADGE[etatDef.ton]}>{t(etatDef.label)}</Badge> : '—'}</Ligne>
                 <Ligne label={t('Depuis le')}>{dateCourte(etat?.depuisLe)}</Ligne>
-                <Ligne label={t('Criticité')}>{critDef ? <Badge ton={BADGE[critDef.ton]}>{t(critDef.label)}</Badge> : '—'}</Ligne>
+                <Ligne label={t('Criticité')}>
+                  {peutModifier ? (
+                    <select className="eqf-criticite" value={etat?.criticite || CRITICITE_DEFAUT} disabled={criticiteEnCours}
+                      onChange={(ev) => changerCriticite(ev.target.value)} aria-label={t('Criticité')}>
+                      {CRITICITE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                    </select>
+                  ) : (critDef ? <Badge ton={BADGE[critDef.ton]}>{t(critDef.label)}</Badge> : '—')}
+                </Ligne>
                 <Ligne label={t('Bon de référence')} mono>{etat?.bonReferenceNum || '—'}</Ligne>
                 <Ligne label={t('Réclamations ouvertes')}>{reclamationsOuvertes}</Ligne>
                 <Ligne label={t('Préventif en retard')}>{preventifEnRetard}</Ligne>
@@ -636,12 +722,12 @@ export default function EquipementFiche() {
 
         {ongletActif === 'supervision' && (
           <div className="eqf-groupe">
-            <EquipementConnexion equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
-            <EquipementLiaisonAgent key={`lia-${versionSupervision}`} equipementId={identite.id} Bloc={Bloc} Pastille={Pastille}
+            <EquipementConnexion equipementId={identite.id} Bloc={BlocConnexionReseau} Pastille={Pastille} />
+            <EquipementLiaisonAgent key={`lia-${versionSupervision}`} equipementId={identite.id} Bloc={BlocLiaisonAgent} Pastille={Pastille}
               preRemplir={params.get('liaisonPort') ? { port: params.get('liaisonPort'), agent: params.get('liaisonAgent') } : null}
               onPreRempli={() => setParams((p) => { const s = new URLSearchParams(p); s.delete('liaisonPort'); s.delete('liaisonAgent'); return s; }, { replace: true })} />
             <EquipementIdentite equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
-            <EquipementMaintenanceConditionnelle key={`regles-${versionSupervision}`} equipementId={identite.id} Bloc={Bloc} Pastille={Pastille} />
+            <EquipementMaintenanceConditionnelle key={`regles-${versionSupervision}`} equipementId={identite.id} Bloc={BlocMaintenanceConditionnelle} Pastille={Pastille} />
             <EquipementModele equipementId={identite.id} marque={identite.marque} modele={identite.modele} Bloc={Bloc}
               onApplique={() => setVersionSupervision((v) => v + 1)} />
           </div>

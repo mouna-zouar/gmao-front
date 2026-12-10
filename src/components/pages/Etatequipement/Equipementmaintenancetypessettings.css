@@ -1,2 +1,8 @@
 .emt-code { font-family: var(--g-police-mono, ui-monospace, monospace); font-size: 0.82rem; font-weight: 700; color: var(--g-brand-700, #0f5f6b); }
 .emt-page--integree { padding: 0; }
+/* Résumé dans l'assistant de création */
+.emt-resume {
+  display: flex; align-items: flex-start; gap: 8px; margin: 16px 0 0; padding: 10px 12px; border-radius: 10px;
+  background: var(--g-brand-50, #ecfeff); border: 1px solid var(--g-brand-100, #cffafe); color: var(--g-slate-700); font-size: 0.84rem; line-height: 1.45;
+}
+.emt-resume svg { flex-shrink: 0; margin-top: 2px; color: var(--g-brand-600, #0891b2); }

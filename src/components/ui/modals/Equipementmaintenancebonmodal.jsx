@@ -113,9 +113,13 @@ export default function EquipementMaintenanceBonModal({ isOpen, onClose, immobil
   if (!isOpen || !immobilisation) return null;
 
   const enregistrer = async (payload) => {
+    // demandeur = personne connectée (identifiant et nom complet, sinon login)
+    const u = authService.getSession();
+    const id = u?.personnelId ?? u?.personnel?.id ?? u?.userId ?? null;
     const resultat = await equipementMaintenanceService.creerBonManuel(immobilisation.id, {
       ...payload,
-      personnelDemandantNom: authService.getSession()?.login ?? null,
+      personnelDemandantId: id != null ? Number(id) : null,
+      personnelDemandantNom: u?.userNom || [u?.prenom, u?.nom].filter(Boolean).join(' ') || u?.login || null,
     });
     onCreated?.(resultat);
   };

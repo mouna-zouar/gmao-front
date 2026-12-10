@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { CircleCheck, Clock, Hourglass, Inbox, ListOrdered, MessageSquareWarning, ShieldCheck, Timer, UserX, Wrench } from 'lucide-react';
+import { Bot, CircleCheck, Clock, Hourglass, Inbox, ListOrdered, MessageSquareWarning, ShieldCheck, Timer, UserX, Wrench } from 'lucide-react';
 import { selectUtilisateur } from '../../../store/authSlice';
 import { Badge, Barres, Carte, Liste, Repartition, Stat, Vide } from '../../commun/TableauBord';
 import { ZonePerso } from '../../commun/tableauPerso/BlocsPerso';
@@ -51,7 +51,8 @@ const ANCIENNETE = [
   { label: '1 à 4 semaines', ton: 'orange' },
   { label: 'Plus d’un mois', ton: 'rouge' },
 ];
-const PARTIES = { reclamations: 'réclamations', detail: 'répartitions' };
+const PARTIES = { reclamations: 'réclamations', detail: 'répartitions', automatique: 'réclamations automatiques' };
+const ORIGINES = { ALERTE: 'Alerte machine', CONDITIONNELLE: 'Maintenance conditionnelle', CUBIX: 'Panne déclarée dans Cubix', REMPLACEMENT: 'Remplacement' };
 const aDesValeurs = (objet, cles) => cles.some((c) => Number(objet?.[c]) > 0);
 const extrait = (texte, n = 70) => {
   const s = String(texte || '').replace(/\s+/g, ' ').trim();
@@ -68,6 +69,7 @@ export default function ReclamationDashboard() {
 
   const d = donnees || {};
   const rec = d.reclamations;
+  const auto = d.automatique;
   const det = d.detail;
   const pas = d.periode?.pas;
   const libellePeriode = t(PERIODES.find((p) => p.cle === jours)?.label || '');
@@ -108,6 +110,10 @@ export default function ReclamationDashboard() {
     nonAffectees: (
       <Stat lien="/reclamations?vue=a-traiter" icone={UserX} ton={rec?.nonAffectees ? 'orange' : 'vert'} valeur={nb(rec?.nonAffectees)} label={t('Non affectées')}
         badge={rec && !rec.nonAffectees ? <Badge ton="vert">{t('Toutes affectées')}</Badge> : null} />
+    ),
+    propositions: (
+      <Stat lien="/reclamations?vue=propositions" icone={Bot} ton={auto?.aValider ? 'ambre' : 'vert'} valeur={nb(auto?.aValider)} label={t('Réclamations automatiques à valider')}
+        badge={auto && !auto.aValider ? <Badge ton="vert">{t('Rien à valider')}</Badge> : null} />
     ),
     cloturees: (
       <Stat lien="/reclamations" icone={CircleCheck} ton="vert" valeur={nb(det?.clotureesPeriode)} label={t('Réclamations clôturées')}
@@ -205,6 +211,24 @@ export default function ReclamationDashboard() {
         {rec ? (
           <Barres lignes={(rec.codesPanne || []).map((c) => ({ cle: c.code, nom: c.libelle ? `${c.code} · ${c.libelle}` : c.code, valeur: c.nombre, ton: 'orange' }))} />
         ) : indispo('reclamations')}
+      </Carte>
+    ),
+    automatiques: (
+      <Carte titre={t('Réclamations automatiques et saisies')} pastille={libellePeriode}>
+        {auto ? (auto.total > 0 ? (
+          <>
+            <Repartition label={t('Réclamations automatiques et saisies')} items={[
+              { cle: 'auto', label: t('Automatiques'), ton: 'violet', valeur: auto.automatiques || 0 },
+              { cle: 'manuelles', label: t('Saisies à la main'), ton: 'gris', valeur: auto.manuelles || 0 },
+            ].filter((x) => x.valeur > 0)} />
+            {Object.keys(auto.parOrigine || {}).length > 0 && (
+              <>
+                <div className="tb-sous-titre">{t('Origine des réclamations automatiques')}</div>
+                <Barres lignes={Object.entries(auto.parOrigine).map(([o, n]) => ({ cle: o, nom: t(ORIGINES[o] || o), valeur: n, ton: 'violet' }))} />
+              </>
+            )}
+          </>
+        ) : <Vide>{t('Aucune donnée sur la période.')}</Vide>) : indispo('automatique')}
       </Carte>
     ),
   };

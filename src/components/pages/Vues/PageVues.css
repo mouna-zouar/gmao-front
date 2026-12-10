@@ -1,0 +1,6 @@
+.pvues { display: flex; flex-direction: column; min-height: 0; }
+.pvues-onglets { padding: 10px 24px 0; }
+.pvues-contenu { flex: 1; min-height: 0; }
+.pvues-chargement, .pvues-vide { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 60px 20px; color: #64748b; }
+.pvues-tourne { animation: pvuesTourne 0.9s linear infinite; }
+@keyframes pvuesTourne { to { transform: rotate(360deg); } }

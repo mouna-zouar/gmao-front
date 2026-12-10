@@ -9,11 +9,12 @@ import './ListeDocumentsAchat.css';
 
 const CODES = { DEMANDE: '.D_Fourniture', COMMANDE: '.COMMANDE_FOURNISSEUR' };
 const LIBELLES = {
-  BROUILLON: 'Brouillon', EN_ATTENTE_VALIDATION: 'En attente de validation', VALIDE: 'Validé',
-  COMMANDE: 'Commandé', PARTIELLEMENT_RECEPTIONNE: 'Partiellement réceptionné', RECEPTIONNE: 'Réceptionné', CLOTURE: 'Clôturé',
+  BROUILLON: 'Demande', EN_ATTENTE_VALIDATION: 'En attente de validation', VALIDE: 'Validé',
+  COMMANDE: 'Envoyé à Cubix', PARTIELLEMENT_RECEPTIONNE: 'Partiellement réceptionné', RECEPTIONNE: 'Réceptionné', CLOTURE: 'Clôturé',
 };
 const statutDe = (p) => p?.statutAchat || (p?.cubixPieceId != null ? 'COMMANDE' : 'BROUILLON');
-const libelleStatut = (s, demande) => t(s === 'COMMANDE' && demande ? 'Transmis' : (LIBELLES[s] || s));
+// circuit court : « Envoyé à Cubix » pour les demandes comme pour les commandes (avant : « Transmis » pour une demande)
+const libelleStatut = (s) => t(LIBELLES[s] || s);
 const acceptable = (p) => !p?.cubixNumPiece && ['BROUILLON', 'EN_ATTENTE_VALIDATION', 'VALIDE'].includes(statutDe(p));
 const dateCourte = (d) => (d ? new Date(d).toLocaleDateString() : '—');
 
@@ -51,7 +52,7 @@ export default function ListeDocumentsAchat({ ouvert, type, bonMaintenance, onFe
       id: u.personnelId ?? u.userId ?? null, nom: u.userNom || u.login || null,
     });
     setOccupe(null);
-    setMessage({ ok: r?.succes === true, texte: r?.message || t('Cubix est injoignable pour le moment.') });
+    setMessage({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('Cubix est injoignable pour le moment.') });
     await charger();
     onChange?.();
   };
@@ -100,13 +101,13 @@ export default function ListeDocumentsAchat({ ouvert, type, bonMaintenance, onFe
                       </ul>
                     </td>
                     <td>
-                      <span className={`lda-statut lda-statut--${s.toLowerCase()}`}>{libelleStatut(s, demande)}</span>
+                      <span className={`lda-statut lda-statut--${s.toLowerCase()}`}>{libelleStatut(s)}</span>
                       {d.piece?.cubixNumPiece && <span className="lda-cubix"><CloudCheck size={12} /> {d.piece.cubixNumPiece}</span>}
                     </td>
                     <td className="lda-actions">
                       {acceptable(d.piece) && (
                         <button type="button" className="cm-btn cm-btn--principal" onClick={() => accepter(d)} disabled={occupe != null}>
-                          {occupe === d.id ? <Loader2 size={15} className="lda-tourne" /> : <Check size={15} />} {t('Accepter')}
+                          {occupe === d.id ? <Loader2 size={15} className="lda-tourne" /> : <Check size={15} />} {t('Valider et envoyer à Cubix')}
                         </button>
                       )}
                     </td>

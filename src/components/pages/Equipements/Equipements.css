@@ -1149,6 +1149,9 @@
 .eq-lia-detail { font-size: 12px; color: var(--g-slate-500); }
 .eq-lia-etat { font-size: 12.5px; color: var(--g-slate-700); font-weight: 600; }
 .eq-lia-echec { color: var(--g-alerte-600, #b4323a); font-weight: 500; }
+.eq-lia-badges { display: inline-flex; align-items: center; gap: 6px; }
+.eq-lien-bouton { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--g-teal-700, #0f766e); font-size: 0.82rem; font-weight: 600; cursor: pointer; text-decoration: underline; }
+.eq-lia-badge-auto { padding: 1px 7px; border-radius: 999px; border: 1px solid #a7f3d0; background: #ecfdf5; color: #065f46; font-size: 11px; font-weight: 600; }
 .eq-modele { display: flex; flex-direction: column; gap: 8px; }
 .eq-modele-message { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; font-size: 13px; }
 .eq-modele-message.is-ok { background: #e0f4ec; color: #0f6b47; }
@@ -1208,6 +1211,56 @@
 
 .eq-mc-modale .eq-mc-form { margin: 0; padding: 0; border: 0; background: transparent; font-family: var(--g-police); }
 .eq-mc-modale .eq-mc-mode { justify-content: center; }
+/* Formulaire : aucune sonde sur l'équipement */
+.eq-mc-sans-sonde {
+  display: flex; gap: 12px; align-items: flex-start; margin: 0 0 16px; padding: 12px 14px; border-radius: 10px;
+  background: var(--g-amber-50, #fffbeb); border: 1px solid var(--g-amber-200, #fde68a); color: #92400e;
+}
+.eq-mc-sans-sonde > svg { flex-shrink: 0; margin-top: 2px; }
+.eq-mc-sans-sonde strong { display: block; font-size: 0.88rem; color: #78350f; }
+.eq-mc-sans-sonde p { margin: 4px 0 10px; font-size: 0.8rem; line-height: 1.45; }
+.eq-mc-modale .eq-mc-mode { align-items: flex-start; text-align: start; }
+.eq-mc-modale .eq-mc-phrase { margin-top: 16px; }
+
+/* Maintenance conditionnelle : cartes */
+.eq-mc-liste { gap: 10px; }
+.eq-lia-liste li.eq-mc-carte { gap: 8px; padding: 12px 14px; }
+.eq-mc-carte__tete { display: flex; align-items: flex-start; gap: 10px; }
+.eq-mc-carte__icone {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 30px; height: 30px; border-radius: 8px; background: var(--g-slate-50); color: var(--g-slate-600);
+}
+.eq-mc-carte__titre { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
+.eq-mc-carte__titre strong { font-size: 14px; color: var(--g-slate-900); }
+.eq-mc-carte__titre small { font-size: 11.5px; color: var(--g-slate-500); }
+.eq-mc-carte__regle { margin: 0; font-size: 12.5px; color: var(--g-slate-700); }
+.eq-mc-carte__message { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--g-slate-50); font-size: 12.5px; color: var(--g-slate-700); }
+.eq-mc-carte__pied {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px;
+  padding-top: 8px; border-top: 1px solid var(--g-slate-100);
+}
+.eq-mc-carte__pied .eq-lia-actions { margin-top: 0; }
+.eq-mc-carte__mesure { font-size: 11.5px; color: var(--g-slate-500); font-variant-numeric: tabular-nums; }
+.eq-mc-jauges { display: flex; flex-direction: column; gap: 6px; }
+.eq-mc-jauges .eq-mc-jauge { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.eq-mc-jauge__titre { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--g-slate-500); }
+.eq-mc-jauges .eq-mc-jauge__piste > span { background: var(--g-succes-500); }
+.eq-mc-jauge--orange .eq-mc-jauge__piste > span { background: var(--g-amber-500); }
+.eq-mc-jauge--rouge .eq-mc-jauge__piste > span { background: var(--g-danger, #dc2626); }
+.eq-mc-echeance {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0;
+  font-size: 12px; color: var(--g-slate-500);
+}
+.eq-mc-echeance svg { color: var(--g-slate-400); }
+.eq-mc-echeance__date { display: inline-flex; align-items: baseline; gap: 4px; padding: 2px 8px; border-radius: 999px; background: var(--g-slate-50); }
+.eq-mc-echeance__date strong { color: var(--g-slate-700); font-variant-numeric: tabular-nums; }
+.eq-mc-echeance__date.is-premiere { background: var(--g-marque-clair); }
+.eq-mc-echeance__date.is-premiere strong { color: var(--g-marque-fonce); }
+.eq-mc-echeance--vide { font-style: italic; }
+@media (max-width: 520px) {
+  .eq-mc-jauges .eq-mc-jauge { grid-template-columns: minmax(0, 1fr) auto; }
+  .eq-mc-jauge__titre { grid-column: 1 / -1; }
+}
 .eq-lia-plus { align-self: flex-start; }
 .eq-lia-supplement { display: flex; flex-direction: column; gap: 12px; padding: 12px; border: 1px dashed var(--g-slate-200); border-radius: 10px; background: var(--g-slate-50); }
 
@@ -1227,3 +1280,7 @@
 
 /* Identité relevée par l'agent : écart avec la fiche */
 .eq-identite-ecart { display: inline-flex; align-items: center; gap: 5px; color: #b8701a; font-weight: 500; }
+
+/* Identité relevée : ce que la surveillance automatique a fait à la validation */
+.eq-identite-surveillance { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 10px 12px; border: 1px solid #a7f3d0; border-radius: 8px; background: #ecfdf5; font-size: 12.5px; color: #065f46; }
+.eq-identite-surveillance ul { margin: 0; padding-inline-start: 18px; }

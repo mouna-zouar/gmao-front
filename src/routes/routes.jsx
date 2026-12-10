@@ -18,9 +18,15 @@ const IMPORTS = {
     PlanningEquipe: () => import('../components/pages/planning/PlanningEquipe'),
     StockAlertes: () => import('../components/pages/stock/StockAlertes'),
     DocumentsAchat: () => import('../components/pages/DocumentsAchat/DocumentsAchat'),
+    Installations: () => import('../components/pages/Installations/Installations'),
+    Prets: () => import('../components/pages/Prets/Prets'),
     IndicateursPerformance: () => import('../components/pages/Indicateurs/IndicateursPerformance'),
     Rapports: () => import('../components/pages/Rapports/Rapports'),
     ImportExcel: () => import('../components/pages/ImportExcel/ImportExcel'),
+    Planning: () => import('../components/pages/Vues/Planning'),
+    Analyses: () => import('../components/pages/Vues/Analyses'),
+    ConnexionEquipements: () => import('../components/pages/Supervision/ConnexionEquipements'),
+    SupervisionVues: () => import('../components/pages/Vues/SupervisionVues'),
     Metrologie: () => import('../components/pages/Metrologie/Metrologie'),
     Materiovigilance: () => import('../components/pages/Metrologie/Materiovigilance'),
     Maintenancetaches: () => import('../components/pages/taches/Maintenancetaches'),
@@ -68,15 +74,21 @@ const Reclamations = lazy(IMPORTS.Reclamations);
 const BonsMaintenance = lazy(IMPORTS.BonsMaintenance);
 const Referentielconsultation = lazy(IMPORTS.Referentielconsultation);
 const Fichebonmaintenance = lazy(IMPORTS.Fichebonmaintenance);
-const Planningbonmaintenance = lazy(IMPORTS.Planningbonmaintenance);
+// const Planningbonmaintenance = lazy(IMPORTS.Planningbonmaintenance); → vue de /planning
 const PlanningParIntervenant = lazy(IMPORTS.PlanningParIntervenant);
-const PlanningTechnicien = lazy(IMPORTS.PlanningTechnicien);
-const PlanningEquipe = lazy(IMPORTS.PlanningEquipe);
+// const PlanningTechnicien = lazy(IMPORTS.PlanningTechnicien); → vue de /planning
+// const PlanningEquipe = lazy(IMPORTS.PlanningEquipe); → vue de /planning
 const StockAlertes = lazy(IMPORTS.StockAlertes);
 const DocumentsAchat = lazy(IMPORTS.DocumentsAchat);
+const Installations = lazy(IMPORTS.Installations);
+const Prets = lazy(IMPORTS.Prets);
 const IndicateursPerformance = lazy(IMPORTS.IndicateursPerformance);
 const Rapports = lazy(IMPORTS.Rapports);
 const ImportExcel = lazy(IMPORTS.ImportExcel);
+const Planning = lazy(IMPORTS.Planning);
+const Analyses = lazy(IMPORTS.Analyses);
+// const ConnexionEquipements = lazy(IMPORTS.ConnexionEquipements);  → onglet de /supervision
+const SupervisionVues = lazy(IMPORTS.SupervisionVues);
 const Metrologie = lazy(IMPORTS.Metrologie);
 const Materiovigilance = lazy(IMPORTS.Materiovigilance);
 const Maintenancetaches = lazy(IMPORTS.Maintenancetaches);
@@ -85,11 +97,11 @@ const Reclamationdashboard = lazy(IMPORTS.Reclamationdashboard);
 const Bonmaintenancedashboard = lazy(IMPORTS.Bonmaintenancedashboard);
 const Bonmaintenancetachestable = lazy(IMPORTS.Bonmaintenancetachestable);
 const Workflow = lazy(IMPORTS.Workflow);
-const Anomalies = lazy(IMPORTS.Anomalies);
-const MaintenancePredictive = lazy(IMPORTS.MaintenancePredictive);
-const BlocagesImmobilisation = lazy(IMPORTS.BlocagesImmobilisation);
-const Disponibilite = lazy(IMPORTS.Disponibilite);
-const Sla = lazy(IMPORTS.Sla);
+// const Anomalies = lazy(IMPORTS.Anomalies); → vue de /analyses
+// const MaintenancePredictive = lazy(IMPORTS.MaintenancePredictive); → vue de /analyses
+// const BlocagesImmobilisation = lazy(IMPORTS.BlocagesImmobilisation); → vue de /analyses
+// const Disponibilite = lazy(IMPORTS.Disponibilite); → vue de /analyses
+// const Sla = lazy(IMPORTS.Sla); → vue de /analyses
 const VehiculesPage = lazy(IMPORTS.VehiculesPage);
 const VehiculeConducteurs = lazy(IMPORTS.VehiculeConducteurs);
 const PermisConduite = lazy(IMPORTS.PermisConduite);
@@ -102,12 +114,12 @@ const VehiculeReservations = lazy(IMPORTS.VehiculeReservations);
 const Projets = lazy(IMPORTS.Projets);
 const Emplacements = lazy(IMPORTS.Emplacements);
 const ParcDashboard = lazy(IMPORTS.ParcDashboard);
-const Cout = lazy(IMPORTS.Cout);
+// const Cout = lazy(IMPORTS.Cout); → vue de /analyses
 const ParcPlanning = lazy(IMPORTS.ParcPlanning);
-const Risque = lazy(IMPORTS.Risque);
+// const Risque = lazy(IMPORTS.Risque); → vue de /analyses
 const Intelligence = lazy(IMPORTS.Intelligence);
 const AlertesMachines = lazy(IMPORTS.AlertesMachines);
-const Supervision = lazy(IMPORTS.Supervision);
+// const Supervision = lazy(IMPORTS.Supervision);  → vue « En direct » de /supervision
 const Renouvellement = lazy(IMPORTS.Renouvellement);
 const TableauDeBord = lazy(IMPORTS.TableauDeBord);
 const ParametresSysteme = lazy(IMPORTS.ParametresSysteme);
@@ -140,9 +152,14 @@ const IMPORT_PAR_CHEMIN = {
     '/planning-equipe': IMPORTS.PlanningEquipe,
     '/stock-alertes': IMPORTS.StockAlertes,
     '/documents-achat': IMPORTS.DocumentsAchat,
+    '/installations': IMPORTS.Installations,
+    '/prets': IMPORTS.Prets,
     '/indicateurs': IMPORTS.IndicateursPerformance,
     '/rapports': IMPORTS.Rapports,
     '/import-excel': IMPORTS.ImportExcel,
+    '/planning': IMPORTS.Planning,
+    '/analyses': IMPORTS.Analyses,
+    '/connexion-equipements': IMPORTS.ConnexionEquipements,
     '/metrologie': IMPORTS.Metrologie,
     '/materiovigilance': IMPORTS.Materiovigilance,
     '/anomalies': IMPORTS.Anomalies,
@@ -154,7 +171,7 @@ const IMPORT_PAR_CHEMIN = {
     '/parc-planning': IMPORTS.ParcPlanning,
     '/intelligence': IMPORTS.Intelligence,
     '/alertes-machines': IMPORTS.AlertesMachines,
-    '/supervision': IMPORTS.Supervision,
+    '/supervision': IMPORTS.SupervisionVues,
     '/tableau-de-bord': IMPORTS.TableauDeBord,
     '/renouvellement': IMPORTS.Renouvellement,
     '/vehicules': IMPORTS.VehiculesPage,
@@ -203,6 +220,13 @@ if (import.meta.env.PROD && typeof window !== 'undefined' && !connexionLente()) 
     else window.addEventListener('load', prechargerFrequentes, { once: true });
 }
 
+// Anciennes adresses : la page existe toujours, mais comme vue de Planning ou d'Analyses
+const VersVue = ({ vers, vue }) => {
+    const params = new URLSearchParams(useLocation().search);
+    params.set('vue', vue);
+    return <Navigate to={`${vers}?${params.toString()}`} replace />;
+};
+
 const VersMesDemandes = () => {
     const params = new URLSearchParams(useLocation().search);
     params.set('onglet', 'demandes');
@@ -229,7 +253,7 @@ const AppRoutes = () => {
             <Route path="/tables-parametrage" element={<Referentielconsultation  />} />
             <Route path="/parametres-systeme" element={<ParametresSysteme />} />
             <Route path="/fiche-bon-maintenance" element={<Fichebonmaintenance />} />
-            <Route path="/planning-bon-maintenance" element={<Planningbonmaintenance />} />
+            <Route path="/planning-bon-maintenance" element={<VersVue vers="/planning" vue="bons" />} />
             <Route path="/reclamation-dashboard" element={<Reclamationdashboard />} />
             <Route path="/taches" element={<Maintenancetaches />} />
             <Route path="/gammes" element={<Gammes />} />
@@ -237,26 +261,31 @@ const AppRoutes = () => {
             <Route path="/bon-maintenance-taches" element={<Bonmaintenancetachestable />} />
             <Route path="/workflow" element={<Workflow />} />
             <Route path="/planning-par-intervenant" element={<PlanningParIntervenant />} />
-            <Route path="/planning-technicien" element={<PlanningTechnicien />} />
-            <Route path="/planning-equipe" element={<PlanningEquipe />} />
+            <Route path="/planning-technicien" element={<VersVue vers="/planning" vue="technicien" />} />
+            <Route path="/planning-equipe" element={<VersVue vers="/planning" vue="equipe" />} />
             <Route path="/stock-alertes" element={<StockAlertes />} />
             <Route path="/documents-achat" element={<DocumentsAchat />} />
+            <Route path="/installations" element={<Installations />} />
+            <Route path="/prets" element={<Prets />} />
             <Route path="/indicateurs" element={<IndicateursPerformance />} />
             <Route path="/rapports" element={<Rapports />} />
             <Route path="/import-excel" element={<ImportExcel />} />
+            <Route path="/planning" element={<Planning />} />
+            <Route path="/analyses" element={<Analyses />} />
+            <Route path="/connexion-equipements" element={<VersVue vers="/supervision" vue="agents" />} />
             <Route path="/metrologie" element={<Metrologie />} />
             <Route path="/materiovigilance" element={<Materiovigilance />} />
-            <Route path="/anomalies" element={<Anomalies />} />
-            <Route path="/maintenance-predictive" element={<MaintenancePredictive />} />
-            <Route path="/blocages-immobilisation" element={<BlocagesImmobilisation />} />
+            <Route path="/anomalies" element={<VersVue vers="/analyses" vue="anomalies" />} />
+            <Route path="/maintenance-predictive" element={<VersVue vers="/analyses" vue="risque" />} />
+            <Route path="/blocages-immobilisation" element={<VersVue vers="/analyses" vue="blocages" />} />
             <Route path="/etat-equipement" element={<Navigate to="/equipements" replace />} />
-            <Route path="/disponibilite" element={<Disponibilite />} />
-            <Route path="/sla" element={<Sla />} />
-            <Route path="/cout" element={<Cout />} />
+            <Route path="/disponibilite" element={<VersVue vers="/analyses" vue="disponibilite" />} />
+            <Route path="/sla" element={<VersVue vers="/analyses" vue="sla" />} />
+            <Route path="/cout" element={<VersVue vers="/analyses" vue="cout" />} />
             <Route path="/parc-planning" element={<ParcPlanning />} />
             <Route path="/intelligence" element={<Intelligence />} />
             <Route path="/alertes-machines" element={<AlertesMachines />} />
-            <Route path="/supervision" element={<Supervision />} />
+            <Route path="/supervision" element={<SupervisionVues />} />
             <Route path="/tableau-de-bord" element={<TableauDeBord />} />
             <Route path="/renouvellement" element={<Renouvellement />} />
             <Route path="/vehicules" element={<VehiculesPage />} />
@@ -272,7 +301,7 @@ const AppRoutes = () => {
             <Route path="/vehicule-couts" element={<VehiculeCouts />} />
 
             <Route path="/parc-dashboard" element={<ParcDashboard />} />
-            <Route path="/risque" element={<Risque />} />
+            <Route path="/risque" element={<VersVue vers="/analyses" vue="risque" />} />
             <Route path="/projets" element={<Projets />} />
             <Route path="/emplacements" element={<Emplacements />} />
 

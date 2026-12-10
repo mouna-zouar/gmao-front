@@ -6,7 +6,7 @@ import authService from '../../../services/Authservice';
 import parametreService from '../../../services/parametreService';
 import { SOURCES_INFORMATION } from '../../../constants/FicheIntervention';
 import { t } from '../../../i18n';
-import { champLieu } from '../../../services/lieuxCache';
+import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
 import ChoixGammeCreation, { etapesEnTaches } from './ChoixGammeCreation';
 import {
   AssistantDiagnostic, ChoixTypeEntretien, ListeIntervenants, ListeTaches, StockEquipement,
@@ -145,11 +145,17 @@ const BonMaintenanceModal = ({ isOpen, onClose, onSave, bonMaintenance, isEditin
   const liste = useMemo(() => champs(listes), [listes]);
   const objet = isEditing ? bonMaintenance : null;
 
+  // lieu pré-rempli avec celui du service de l'utilisateur (sauf si on part d'un équipement ou d'un lieu précis)
+  const lieuAuto = useLieuUtilisateur(isOpen && !isEditing && !initialValues?.lotArticleImmobilistationId && !initialValues?.lieuId);
   const initiales = useMemo(() => {
     if (isEditing) return null;
     const ctx = authService.getContexteMetier();
-    return { date: maintenant(), prestataireId: ctx.prestataireId, personnelDemandantId: ctx.userId, serviceId: ctx.serviceId, ...(initialValues || {}) };
-  }, [isEditing, initialValues, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    return {
+      date: maintenant(), prestataireId: ctx.prestataireId, personnelDemandantId: ctx.userId, serviceId: ctx.serviceId,
+      ...(lieuAuto.lieuId != null ? { lieuId: lieuAuto.lieuId } : {}),
+      ...(initialValues || {}),
+    };
+  }, [isEditing, initialValues, isOpen, lieuAuto.lieuId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [prestataireParametre, setPrestataireParametre] = useState(null);
   useEffect(() => {
@@ -166,7 +172,7 @@ const BonMaintenanceModal = ({ isOpen, onClose, onSave, bonMaintenance, isEditin
 
   return (
     <ModaleFormulaire
-      ouvert={isOpen}
+      ouvert={isOpen && lieuAuto.pret}
       onFermer={onClose}
       icone={Wrench}
       titres={{ creation: titleOverride || t('Nouveau bon de maintenance'), modification: t('Modifier le bon') }}

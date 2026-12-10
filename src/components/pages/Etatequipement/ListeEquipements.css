@@ -37,3 +37,9 @@
 .leq-message button { margin-inline-start: auto; display: inline-flex; border: 0; background: transparent; color: inherit; cursor: pointer; padding: 4px; border-radius: 6px; }
 
 .leq-filtre-actif { border-color: var(--g-teal-600, #0794a4) !important; background: rgba(7, 148, 164, 0.06) !important; font-weight: 600; }
+
+/* Nom cliquable : ouvre la fiche ; criticité en lecture seule */
+.leq-nom--lien { border: 0; background: none; padding: 2px 6px; border-radius: 6px; font: inherit; font-weight: 700; color: var(--g-slate-900); cursor: pointer; }
+.leq-nom--lien:hover { background: var(--g-teal-50, #ecfafb); color: var(--g-teal-700, #066d79); text-decoration: underline; }
+.leq-criticite--lecture { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; color: var(--g-slate-700, #334155); }
+.leq-fin { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; }

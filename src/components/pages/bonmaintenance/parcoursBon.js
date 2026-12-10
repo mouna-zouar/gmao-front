@@ -66,7 +66,7 @@ export function construireParcours({ bon, nbDiagnostics, intervenants, controle,
   return { etapes, indexActuel, cloture };
 }
 
-function prochaineAction({ bon, parcours, intervenants }) {
+export function prochaineAction({ bon, parcours, intervenants }) {
   if (bon.etat === ETAT.ANNULE) {
     return {
       ton: 'neutre', icon: XCircle,

@@ -1,6 +1,6 @@
 import {
   ShoppingCart, ClipboardCheck, Archive,
-  AlarmClock, CalendarCheck, CircleUserRound, Flame, Hourglass, Inbox, ListTodo, OctagonAlert, UserCheck, UserX, Users,
+  AlarmClock, Bot, CalendarCheck, CircleUserRound, Flame, Hourglass, Inbox, ListTodo, OctagonAlert, UserCheck, UserX, Users,
 } from 'lucide-react';
 import { ACTIFS } from '../../../constants/statuts';
 import authService from '../../../services/Authservice';
@@ -82,6 +82,10 @@ export function vuesReclamations({ personnelId, serviceId }) {
   const vues = [
     { id: 'toutes', label: 'Toutes', icone: Inbox },
     { id: 'a-traiter', label: 'À traiter', icone: ListTodo, aide: 'Nouvelles, en file et en cours', filtre: (r) => reclamationATraiter(r) },
+    {
+      id: 'propositions', label: 'À valider', icone: Bot, ton: 'attention', aide: 'Réclamations créées automatiquement (alertes, maintenance conditionnelle) qui attendent d’être validées ou rejetées',
+      filtre: (r) => Number(r.sourceInformation) === 5 && Number(r.etat ?? 0) === 0,
+    },
     {
       id: 'non-affectees', label: 'Non affectées', icone: UserX, ton: 'attention', aide: 'À traiter, sans groupe ni technicien',
       filtre: (r) => reclamationATraiter(r) && r.groupeId == null && r.personnelAffecteId == null && !(r.groupePersonnels?.length > 0),

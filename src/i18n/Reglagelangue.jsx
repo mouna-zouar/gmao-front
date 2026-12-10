@@ -11,9 +11,10 @@ const APERCUS = {
 export default function ReglageLangue({ avantChangement }) {
   const { langue, setLangue } = useLangue();
 
-  const choisir = (code) => {
+  // avantChangement peut renvoyer une promesse (confirmation dans la fenêtre de la GMAO)
+  const choisir = async (code) => {
     if (code === langue) return;
-    if (avantChangement && avantChangement() === false) return;
+    if (avantChangement && (await avantChangement()) === false) return;
     setLangue(code);
   };
 

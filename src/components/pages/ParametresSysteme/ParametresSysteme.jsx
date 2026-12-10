@@ -10,6 +10,7 @@ import {
   Search,
   Languages,
   CalendarClock,
+  Gauge,
   Activity,
   CirclePause,
   Timer,
@@ -26,6 +27,10 @@ import {
   ArrowLeft,
   ChevronRight,
   UsersRound,
+  Cable,
+  Bot,
+  Recycle,
+  FileCheck,
 } from 'lucide-react';
 import { ICONES_MODULES } from '../../../constants/modules';
 import parametreService from '../../../services/parametreService';
@@ -38,9 +43,14 @@ import { ChampValeur } from './ChampsParametre';
 import { ReglesConditionnellesVue } from './ReglesConditionnellesVue';
 import { CodesPanneVue } from './CodesPanneVue';
 import { ChecklistsReclamationVue } from './ChecklistsReclamationVue';
+import { ChecklistsInstallationVue } from './ChecklistsInstallationVue';
 import Gammes from '../gammes/Gammes';
 import ModelesAppareils from '../ModelesAppareils/ModelesAppareils';
 import { obtenirReferentiel } from '../../../store/referentiels';
+import { Onglets } from '../../commun';
+import { confirmer } from '../../ui/modals/confirmer';
+import { CRITICITES_PRET, ONGLETS_DETECTION, cleCriticitePret } from './ongletsDetection';
+import { useModuleAffiche } from '../../../utils/moduleAffiche';
 
 function codeTache(cle) {
   const m = /^planif\.([a-z_]+)\.heure$/.exec(cle);
@@ -48,29 +58,35 @@ function codeTache(cle) {
 }
 
 const RUBRIQUES = [
-  { id: 'general', section: 'Application', titre: 'Général', aide: 'Langue de l’application sur cet ordinateur.', Icone: Languages },
-  { id: 'planif', section: 'Automatisation', groupe: 'Planification des traitements', titre: 'Traitements automatiques', aide: 'Quand les analyses et les alertes tournent toutes seules.', Icone: CalendarClock },
-  { id: 'preventif', section: 'Automatisation', titre: 'Maintenance préventive', aide: 'Déclenchement des bons préventifs et types de maintenance réglementaire.', Icone: Wrench },
-  { id: 'gammes', section: 'Automatisation', titre: 'Gammes d’intervention', aide: 'Procédures types (étapes, durée) reprises dans les bons de maintenance.', Icone: ICONES_MODULES.gammes },
-  { id: 'modeles', section: 'Automatisation', titre: 'Modèles d’appareils', aide: 'Liaisons, seuils et préventifs d’une marque et d’un modèle, appliqués en un clic à tous ses équipements.', Icone: ICONES_MODULES.modelesAppareils },
+  { id: 'general', section: 'Application', module: 'commun', titre: 'Général', aide: 'Langue de l’application sur cet ordinateur.', Icone: Languages },
+  { id: 'planif', section: 'Surveillance et alertes', groupe: 'Planification des traitements', titre: 'Traitements automatiques', aide: 'Quand les analyses et les alertes tournent toutes seules.', Icone: CalendarClock },
+  { id: 'preventif', section: 'Maintenance', titre: 'Maintenance préventive', aide: 'Déclenchement des bons préventifs et types de maintenance réglementaire.', Icone: Wrench },
+  { id: 'gammes', section: 'Maintenance', titre: 'Gammes d’intervention', aide: 'Procédures types (étapes, durée) reprises dans les bons de maintenance.', Icone: ICONES_MODULES.gammes },
+  { id: 'modeles', section: 'Maintenance', titre: 'Modèles d’appareils', aide: 'Liaisons, seuils et préventifs d’une marque et d’un modèle, appliqués en un clic à tous ses équipements.', Icone: ICONES_MODULES.modelesAppareils },
   { id: 'codes_panne', section: 'Réclamations', titre: 'Codes panne', aide: 'Codes proposés par l’IA pendant la saisie des réclamations.', Icone: Tags },
   { id: 'checklists', section: 'Réclamations', titre: 'Check-lists des réclamations', aide: 'Vérifications que le demandeur fait avant d’envoyer une réclamation, selon la famille de l’équipement.', Icone: ClipboardCheck },
+  { id: 'checklists_installation', section: 'Équipements', titre: 'Check-lists des installations', aide: 'Points à cocher à chaque étape de l’installation d’un nouvel équipement, par défaut, par famille ou par équipement.', Icone: ICONES_MODULES.installations },
+  { id: 'detection', section: 'Réclamations', groupe: 'Détection automatique des réclamations', titre: 'Création automatique des réclamations', aide: 'Ce que le GMAO crée tout seul : réclamations, remplacements et prêts.', Icone: Bot },
   { id: 'lecture', section: 'Réclamations', groupe: 'Lu / non lu (notifications)', titre: 'Lu / non lu', aide: 'Notifications de lecture et délais avant rappel ou alerte pour les réclamations et bons non lus.', Icone: Eye },
-  { id: 'repartition', section: 'Automatisation', groupe: 'Répartition automatique du planning', titre: 'Planification', aide: 'Capacité des techniciens, poids des critères, seuils de charge et règles de la répartition automatique du planning équipe.', Icone: UsersRound },
-  { id: 'sla', section: 'Automatisation', groupe: 'SLA (délais en heures)', titre: 'Délais SLA', aide: 'Délais de réponse et de résolution selon la priorité du bon.', Icone: Timer },
-  { id: 'anomalies', section: 'Automatisation', groupe: "Détection d'anomalies", titre: 'Détection d’anomalies', aide: 'Quand un pic de réclamations est signalé.', Icone: Activity },
-  { id: 'blocages', section: 'Automatisation', groupe: 'Détection de blocages', titre: 'Détection de blocages', aide: 'Quand un équipement à l’arrêt est signalé.', Icone: CirclePause },
-  { id: 'parc', section: 'Automatisation', groupe: "Alertes d'échéance du Parc", titre: 'Alertes du Parc', aide: 'Assurance, visite technique, vignette et vidange des véhicules.', Icone: CarFront },
+  { id: 'repartition', section: 'Maintenance', groupe: 'Répartition automatique du planning', titre: 'Planification', aide: 'Capacité des techniciens, poids des critères, seuils de charge et règles de la répartition automatique du planning équipe.', Icone: UsersRound },
+  { id: 'sla', section: 'Maintenance', groupe: 'SLA (délais en heures)', titre: 'Délais SLA', aide: 'Délais de réponse et de résolution selon la priorité du bon.', Icone: Timer },
+  { id: 'anomalies', section: 'Surveillance et alertes', groupe: "Détection d'anomalies", titre: 'Détection d’anomalies', aide: 'Quand un pic de réclamations est signalé.', Icone: Activity },
+  { id: 'blocages', section: 'Surveillance et alertes', groupe: 'Détection de blocages', titre: 'Détection de blocages', aide: 'Quand un équipement à l’arrêt est signalé.', Icone: CirclePause },
+  // module PARC (choix GMAO / PARC de la barre du haut)
+  { id: 'parc', section: 'Parc automobile', module: 'parc', groupe: "Alertes d'échéance du Parc", titre: 'Alertes d’échéance', aide: 'Traitement quotidien, préavis, urgence et destinataire des alertes.', Icone: CarFront },
+  { id: 'parc_docs', section: 'Parc automobile', module: 'parc', titre: 'Documents surveillés', aide: 'Assurance, visite technique, vignette et vidange : alerter ou non.', Icone: FileCheck },
   { id: 'cubix_immo', section: 'Cubix', groupe: 'Cubix — équipements lus', titre: 'Équipements lus dans Cubix', aide: 'Prestataire et familles d’articles que la GMAO suit.', Icone: Boxes },
   { id: 'cubix_etat', section: 'Cubix', groupe: 'Synchronisation Cubix (état des équipements)', titre: 'État envoyé à Cubix', aide: 'Codes EtatFonc écrits dans Cubix au fil des pannes.', Icone: RefreshCw },
-  { id: 'impression', section: 'Application', groupe: 'En-tête des impressions', titre: 'En-tête des impressions', aide: 'Société, adresse, matricule fiscal et téléphone imprimés en haut des demandes et commandes.', Icone: Printer },
+  { id: 'liaisons', section: 'Équipements', groupe: 'Types de liaison (agent)', titre: 'Types de liaison', aide: 'Types proposés dans « Liaison avec l’agent » sur la fiche d’un équipement. Une liaison existante d’un type décoché continue de marcher.', Icone: Cable },
+  { id: 'renouvellement', section: 'Équipements', groupe: 'Plan de renouvellement', titre: 'Plan de renouvellement', aide: 'Durées de vie, inflation et seuils du plan de remplacement du parc.', Icone: Recycle },
+  { id: 'impression', section: 'Application', module: 'commun', groupe: 'En-tête des impressions', titre: 'En-tête des impressions', aide: 'Société, adresse, matricule fiscal et téléphone imprimés en haut des demandes et commandes.', Icone: Printer },
 ];
 
 const CLE_RUBRIQUE = 'gmao.parametres.rubrique';
 
-const SECTIONS_MENU = ['Application', 'Automatisation', 'Réclamations', 'Cubix', 'Autres réglages'];
+const SECTIONS_MENU = ['Application', 'Réclamations', 'Maintenance', 'Surveillance et alertes', 'Équipements', 'Cubix', 'Parc automobile', 'Autres réglages'];
 
-const TON_SECTION = { Application: 'indigo', Automatisation: 'teal', Réclamations: 'ambre', Cubix: 'violet', 'Autres réglages': 'ardoise' };
+const TON_SECTION = { Application: 'indigo', Réclamations: 'ambre', Maintenance: 'teal', 'Surveillance et alertes': 'rouge', Équipements: 'vert', Cubix: 'violet', 'Parc automobile': 'indigo', 'Autres réglages': 'ardoise' };
 
 function partiesTache(cle) {
   const m = /^planif\.([a-z_]+)\.(actif|heure|intervalle)$/.exec(cle);
@@ -93,6 +109,8 @@ export default function ParametresSysteme() {
   const [runningCode, setRunningCode] = useState(null);
   const [message, setMessage] = useState(null);
   const [recherche, setRecherche] = useState('');
+  const [ongletPreventif, setOngletPreventif] = useState('types');
+  const [ongletDetection, setOngletDetection] = useState('alertes');
   const [searchParams, setSearchParams] = useSearchParams();
   const rubrique = searchParams.get('r');
 
@@ -129,6 +147,9 @@ export default function ParametresSysteme() {
     const m = new Map(RUBRIQUES.map((r) => [r.id, []]));
     const inconnues = new Map();
     params.forEach((p) => {
+      // réglages du Parc rangés dans le module PARC (documents à part, traitement quotidien avec les alertes)
+      if (p.cle.startsWith('parc.alertes.doc.')) { m.get('parc_docs').push(p); return; }
+      if (p.cle.startsWith('planif.parc_echeances.')) { m.get('parc').push(p); return; }
       const r = RUBRIQUES.find((x) => x.groupe === p.groupe);
       if (r) m.get(r.id).push(p);
       else {
@@ -143,11 +164,13 @@ export default function ParametresSysteme() {
     return { m, autres };
   }, [params]);
 
+  // GMAO ou PARC selon le choix de la barre du haut ; « commun » : visible dans les deux
+  const module = useModuleAffiche() === 'parc' ? 'parc' : 'gmao';
   const rubriques = useMemo(() => [
     ...RUBRIQUES.map((r) => ({ ...r, items: parRubrique.m.get(r.id) || [] }))
-      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes' || r.id === 'modeles' || r.items.length > 0),
+      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'checklists_installation' || r.id === 'gammes' || r.id === 'modeles' || r.items.length > 0),
     ...parRubrique.autres,
-  ], [parRubrique]);
+  ].filter((r) => r.module === 'commun' || (r.module || 'gmao') === module), [parRubrique, module]);
 
   const rubriqueActive = rubrique ? rubriques.find((r) => r.id === rubrique) || null : null;
 
@@ -222,7 +245,7 @@ export default function ParametresSysteme() {
           <Badge liste={[p]} />
           <BoutonDefaut liste={[p]} />
         </div>
-        {p.description && <p className="ps-reglage-aide">{t(p.description)}</p>}
+        {p.description && <p className="ps-reglage-aide" title={t(p.description)}>{t(p.description)}</p>}
         <div className="ps-reglage-valeur ps-pcard-control">
           <ChampValeur param={p} valeur={draft[p.cle]} onChange={(v) => setValue(p.cle, v)} draft={draft} />
           {p.unite && <span className="ps-unit">{t(p.unite)}</span>}
@@ -256,7 +279,7 @@ export default function ParametresSysteme() {
                 <span className="ps-reglage-titre">{titre}</span>
                 <Badge liste={liste} />
               </div>
-              {ref.description && <p className="ps-reglage-aide">{t(ref.description)}</p>}
+              {ref.description && <p className="ps-reglage-aide" title={t(ref.description)}>{t(ref.description)}</p>}
               <div className="ps-reglage-valeur ps-reglage-valeur--tache">
                 {tache.actif && (
                   <ChampValeur param={tache.actif} valeur={draft[tache.actif.cle]} onChange={(v) => setValue(tache.actif.cle, v)} draft={draft} />
@@ -347,25 +370,36 @@ export default function ParametresSysteme() {
       return (
         <ReglageLangue
           avantChangement={() => dirtyKeys.length === 0
-            || window.confirm(t('Des modifications ne sont pas enregistrées et seront perdues. Changer de langue quand même ?'))}
+            || confirmer(t('Des modifications ne sont pas enregistrées et seront perdues. Changer de langue quand même ?'),
+              { titre: t('Changer de langue'), confirmText: t('Changer'), cancelText: t('Annuler') })}
         />
       );
     }
     if (r.id === 'preventif') {
+      const onglets = [
+        { cle: 'types', label: t('Types de préventif'), icone: CalendarClock },
+        { cle: 'conditionnelle', label: t('Maintenance conditionnelle'), icone: Gauge },
+        ...(r.items.length > 0 ? [{ cle: 'declenchement', label: t('Déclenchement automatique'), icone: Timer }] : []),
+      ];
+      const actif = onglets.some((o) => o.cle === ongletPreventif) ? ongletPreventif : 'types';
       return (
         <>
-          {r.items.length > 0 && (
-            <div className="ps-carte ps-carte--transparente">
-              <h3 className="ps-carte-titre">{t('Déclenchement automatique')}</h3>
+          <Onglets actif={actif} onChanger={setOngletPreventif} ariaLabel={t('Maintenance préventive')} onglets={onglets} className="ps-onglets" />
+          {actif === 'types' && (
+            <div className="ps-carte ps-carte--libre">
+              <EquipementMaintenanceTypesSettings integre />
+            </div>
+          )}
+          {actif === 'conditionnelle' && (
+            <div className="ps-carte ps-carte--libre">
+              <ReglesConditionnellesVue />
+            </div>
+          )}
+          {actif === 'declenchement' && (
+            <div className="ps-carte">
               <div className="ps-grille">{lignesTaches(r.items)}</div>
             </div>
           )}
-          <div className="ps-carte ps-carte--libre">
-            <EquipementMaintenanceTypesSettings integre />
-          </div>
-          <div className="ps-carte">
-            <ReglesConditionnellesVue />
-          </div>
         </>
       );
     }
@@ -373,9 +407,83 @@ export default function ParametresSysteme() {
     if (r.id === 'modeles') return <div className="ps-carte ps-carte--libre"><ModelesAppareils /></div>;
     if (r.id === 'codes_panne') return <div className="ps-carte"><CodesPanneVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'checklists') return <div className="ps-carte"><ChecklistsReclamationVue prestataireId={draft['cubix.prestataire_id']} /></div>;
+    if (r.id === 'checklists_installation') return <div className="ps-carte"><ChecklistsInstallationVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'sla') return <div className="ps-carte">{tableauSla(r.items)}</div>;
     if (r.id === 'planif') return <div className="ps-grille">{lignesTaches(r.items)}</div>;
+    if (r.id === 'detection') return vueDetection(r);
     return <div className="ps-grille">{r.items.map(ligneParametre)}</div>;
+  };
+
+  // Création automatique : onglets, une ligne courte par réglage, légende des modes en haut
+  const vueDetection = (r) => {
+    const parCle = new Map(r.items.map((p) => [p.cle, p]));
+    const onglets = ONGLETS_DETECTION
+      .map((o) => ({ ...o, lignes: o.lignes.filter((l) => (l.criticites ? CRITICITES_PRET.some((c) => parCle.has(cleCriticitePret(c))) : parCle.has(l.cle))) }))
+      .filter((o) => o.lignes.length > 0);
+    const actif = onglets.some((o) => o.cle === ongletDetection) ? ongletDetection : onglets[0]?.cle;
+    const courant = onglets.find((o) => o.cle === actif);
+    const modifies = (o) => o.lignes.reduce((n, l) => n + (l.criticites
+      ? CRITICITES_PRET.filter((c) => parCle.has(cleCriticitePret(c)) && estModifie(parCle.get(cleCriticitePret(c)))).length
+      : (estModifie(parCle.get(l.cle)) ? 1 : 0)), 0);
+    return (
+      <>
+        <p className="ps-det-legende">
+          <strong>{t('Désactivé')}</strong> {t('rien n’est créé')} · <strong>{t('À valider')}</strong> {t('une personne valide (prise en charge) ou rejette')} · <strong>{t('Bon direct / Automatique')}</strong> {t('créé tout de suite')}
+        </p>
+        <Onglets
+          actif={actif}
+          onChanger={setOngletDetection}
+          ariaLabel={t('Création automatique des réclamations')}
+          onglets={onglets.map((o) => ({ cle: o.cle, label: t(o.label), icone: o.icone, n: modifies(o) || null }))}
+          className="ps-onglets"
+        />
+        {courant && (
+          <div className="ps-carte ps-det-carte">
+            <ul className="ps-det-liste">
+              {courant.lignes.map((l) => {
+                if (l.criticites) {
+                  const params = CRITICITES_PRET.map((c) => parCle.get(cleCriticitePret(c))).filter(Boolean);
+                  return (
+                    <li key="criticites" className={`ps-det-ligne ${params.some(estModifie) ? 'is-modifie' : ''}`}>
+                      <div className="ps-det-texte">
+                        <span className="ps-det-libelle">{t(l.libelle)}</span>
+                        <span className="ps-det-aide">{t(l.aide)}</span>
+                      </div>
+                      <div className="ps-det-puces" role="group" aria-label={t(l.libelle)}>
+                        {params.map((p) => {
+                          const code = p.cle.split('.').pop();
+                          const coche = draft[p.cle] === 'true';
+                          return (
+                            <label key={p.cle} className={`ps-det-puce ${coche ? 'is-coche' : ''}`} title={t(p.libelle)}>
+                              <input type="checkbox" checked={coche} onChange={(e) => setValue(p.cle, e.target.checked ? 'true' : 'false')} />
+                              {code}
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </li>
+                  );
+                }
+                const p = parCle.get(l.cle);
+                return (
+                  <li key={p.cle} className={`ps-det-ligne ${estModifie(p) ? 'is-modifie' : ''}`}>
+                    <div className="ps-det-texte">
+                      <label htmlFor={`ps-${p.cle}`} className="ps-det-libelle">{t(l.libelle)}</label>
+                      <span className="ps-det-aide" title={t(p.description || '')}>{t(l.aide)}</span>
+                    </div>
+                    <div className="ps-det-valeur ps-pcard-control">
+                      <ChampValeur param={p} valeur={draft[p.cle]} onChange={(v) => setValue(p.cle, v)} draft={draft} />
+                      {p.unite && <span className="ps-unit">{t(p.unite)}</span>}
+                      <BoutonDefaut liste={[p]} />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+      </>
+    );
   };
 
   const mots = recherche.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -389,7 +497,7 @@ export default function ParametresSysteme() {
 
   const resumeTuile = (r) => {
     if (r.id === 'general') return t('Langue de l’application');
-    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'gammes' || r.id === 'modeles') return t('Liste à gérer');
+    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'checklists_installation' || r.id === 'gammes' || r.id === 'modeles') return t('Liste à gérer');
     if (r.id === 'preventif') return t('Types, règles et déclenchement');
     if (r.id === 'planif') {
       const actifs = r.items.filter((p) => /\.actif$/.test(p.cle));
@@ -462,8 +570,8 @@ export default function ParametresSysteme() {
         <div className="ps-entete-titre">
           <span className="ps-entete-icone"><ICONES_MODULES.parametresSysteme size={22} /></span>
           <div>
-            <h1>{t('Paramètres système')}</h1>
-            <p>{t('{n} rubriques · {m} réglages', { n: rubriques.length, m: params.length })}</p>
+            <h1>{t('Paramètres système')} — {module === 'parc' ? 'PARC' : 'GMAO'}</h1>
+            <p>{t('{n} rubriques · {m} réglages', { n: rubriques.length, m: rubriques.reduce((n, r) => n + r.items.length, 0) })}</p>
           </div>
         </div>
         <label className="ps-recherche">

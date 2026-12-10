@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BellRing, Cable, ChevronDown, Clock, Info, LoaderCircle, MonitorDot, Network, Plus, RadioTower, RefreshCw, ServerCog, TriangleAlert, Wifi, WifiOff,
+  BellRing, Cable, ChevronDown, Clock, Info, LoaderCircle, MonitorDot, Network, RadioTower, RefreshCw, ServerCog, TriangleAlert, Wifi, WifiOff,
 } from 'lucide-react';
 import PageModal from '../../ui/modals/PageModal';
 import AlertesMachines from '../AlertesMachines/AlertesMachines';
-import AppareilsDetectes from './AppareilsDetectes';
-import MiseEnRoute from './MiseEnRoute';
-import InviterAgent from './InviterAgent';
-import modeleAppareilService from '../../../services/modeleAppareilService';
+// import AppareilsDetectes from './AppareilsDetectes';  → ConnexionEquipements
+// import MiseEnRoute from './MiseEnRoute';  → onglet « Mise en route » (Vues/SupervisionVues)
+// import InviterAgent from './InviterAgent';  → ConnexionEquipements
+// import modeleAppareilService from '../../../services/modeleAppareilService';  → ConnexionEquipements
 import { libelleType } from '../Equipements/EquipementLiaisonAgent';
 import { t, locale } from '../../../i18n';
 import { ilYa } from '../../ui/Veille/Veille';
@@ -50,7 +50,7 @@ const RAFRAICHISSEMENTS = [
 
 const CLE_PERIODE = 'gmao.supervision.periode';
 const CLE_AUTO = 'gmao.supervision.auto';
-const CLE_AGENTS = 'gmao.supervision.agents-ouvert';
+// const CLE_AGENTS = 'gmao.supervision.agents-ouvert';  → ConnexionEquipements
 const lire = (cle, defaut, valides) => {
   try {
     const v = Number(localStorage.getItem(cle));
@@ -139,7 +139,8 @@ export function useLargeur() {
   return [ref, largeur];
 }
 
-export function Panneau({ titre, aide, meta, action, children, className = '', corpsClass = '', ouvert, onBasculer }) {
+// actionToujours : l'action reste visible même quand le bloc est replié (ex. « Ajouter un agent »)
+export function Panneau({ titre, aide, meta, action, actionToujours = false, children, className = '', corpsClass = '', ouvert, onBasculer }) {
   const pliable = typeof onBasculer === 'function';
   const plie = pliable && !ouvert;
   return (
@@ -155,7 +156,7 @@ export function Panneau({ titre, aide, meta, action, children, className = '', c
           )}
         </h3>
         {meta && <span className="tb-pastille">{meta}</span>}
-        {!plie && action}
+        {(!plie || actionToujours) && action}
         {pliable && (
           <button type="button" className="sv-plier" onClick={onBasculer} aria-expanded={!plie}
             aria-label={plie ? t('Ouvrir') : t('Fermer')} title={plie ? t('Ouvrir') : t('Fermer')}>
@@ -526,9 +527,10 @@ export default function Supervision() {
   const [majLe, setMajLe] = useState(null);
   const enCours = useRef(false);
   const [alertesOuvert, setAlertesOuvert] = useState(false);
-  const [invitation, setInvitation] = useState(false);
-  const [agentsOuvert, setAgentsOuvert] = useState(() => { try { return localStorage.getItem(CLE_AGENTS) !== '0'; } catch { return true; } });
-  const basculerAgents = () => setAgentsOuvert((o) => { ecrire(CLE_AGENTS, o ? '0' : '1'); return !o; });
+  // agents de terrain et invitation : déplacés dans Paramétrages › Connexion des équipements
+  // const [invitation, setInvitation] = useState(false);
+  // const [agentsOuvert, setAgentsOuvert] = useState(() => { try { return localStorage.getItem(CLE_AGENTS) !== '0'; } catch { return true; } });
+  // const basculerAgents = () => setAgentsOuvert((o) => { ecrire(CLE_AGENTS, o ? '0' : '1'); return !o; });
   const [nbAlertes, setNbAlertes] = useState(0);
   useEffect(() => {
     const compter = () => lireRequete('compteAlertesMachines').then(setNbAlertes).catch(() => {});
@@ -611,16 +613,17 @@ export default function Supervision() {
     return l.sort((a, b) => a.rang - b.rang || a.nom.localeCompare(b.nom));
   }, [donnees?.connexions, donnees?.liaisons]);
 
-  const rechargerAgents = useCallback(async () => {
-    try {
-      setDonnees(await lireRequete('supervision', { heures }, { forcer: true }));
-      setMajLe(Date.now());
-    } catch { /* la prochaine actualisation réessaiera */ }
-  }, [heures]);
-  const annulerInvitation = useCallback(async (a) => {
-    try { await modeleAppareilService.annulerInvitation(a.id); } catch { /* déjà annulée */ }
-    rechargerAgents();
-  }, [rechargerAgents]);
+  // rechargement des agents et annulation d'invitation : déplacés dans ConnexionEquipements
+  // const rechargerAgents = useCallback(async () => {
+  //   try {
+  //     setDonnees(await lireRequete('supervision', { heures }, { forcer: true }));
+  //     setMajLe(Date.now());
+  //   } catch { /* la prochaine actualisation réessaiera */ }
+  // }, [heures]);
+  // const annulerInvitation = useCallback(async (a) => {
+  //   try { await modeleAppareilService.annulerInvitation(a.id); } catch { /* déjà annulée */ }
+  //   rechargerAgents();
+  // }, [rechargerAgents]);
 
   const tranches = donnees?.alertesParTranche || [];
   const avecAlertes = tranches.some((x) => x.critique + x.alerte + x.info);
@@ -705,6 +708,7 @@ export default function Supervision() {
               onClick: () => setAlertesOuvert(true), titre: t('Voir les alertes machines'),
               extra: <Etincelle valeurs={tranches.map((x) => x.critique + x.alerte + x.info)} couleur={ind.critiquesOuvertes ? PLEIN.rouge : PLEIN.teal} /> })}
             {kpi({ icone: ServerCog, label: t('Agents en ligne'), valeur: nombre(ind.agentsEnLigne), total: ind.agents, tonDefaut: 'violet',
+              onClick: () => navigate('/supervision?vue=agents'), titre: t('Voir les agents et les appareils détectés'),
               masquer: !ind.agents, // « 0 / 4 » reste visible : tous les agents sont arrêtés
               ton: !ind.agents ? null : agentsArretes ? 'alerte' : 'ok',
               sous: !ind.agents ? t('Aucun agent') : agentsArretes ? t('{n} arrêté(s)', { n: agentsArretes }) : t('Tous actifs') })}
@@ -722,6 +726,7 @@ export default function Supervision() {
               <GraphiqueAlertes tranches={tranches} debut={debut} fin={fin} pasMinutes={donnees.periode.pasAlertesMinutes} />
             </Panneau>
           )}
+{/* Déplacé dans Paramétrages › Connexion des équipements :
           <Panneau className={avecAlertes ? 'sv-l4' : 'sv-l12'} titre={t('Agents de terrain')}
             ouvert={agentsOuvert} onBasculer={basculerAgents}
             meta={agentsOuvert ? null : t('{n} agent(s) · {e} en ligne', { n: donnees.agents.length, e: donnees.agents.filter((a) => a.etat === 'EN_LIGNE').length })} aide={t('Programmes installés sur les PC d’atelier : ils testent les équipements et envoient un signal chaque minute.')}
@@ -758,8 +763,9 @@ export default function Supervision() {
           </Panneau>
 
           <AppareilsDetectes rafraichir={majLe} />
+*/}
 
-          <MiseEnRoute rafraichir={majLe} />
+          {/* <MiseEnRoute rafraichir={majLe} />  → onglet « Mise en route » de la Supervision */}
 
           {groupes.map((g) => (
             <Panneau key={g.cle} className={groupes.length === 1 ? 'sv-l12' : 'sv-l6'}
@@ -831,7 +837,7 @@ export default function Supervision() {
         </div>
       )}
 
-      {invitation && <InviterAgent ouvert onFermer={() => setInvitation(false)} onInvite={rechargerAgents} />}
+      {/* {invitation && <InviterAgent … />} → Paramétrages › Connexion des équipements */}
 
       <PageModal
         isOpen={alertesOuvert}

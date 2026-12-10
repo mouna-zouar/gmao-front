@@ -2,14 +2,19 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import SpotlightCard from '../../ui/Spotlightcard';
 import './Dashboard.css';
-import { NAV_ITEMS, filtrerItems } from '../../../constants/navigation';
+import { NAV_ITEMS, NAV_SECTIONS, filtrerItems } from '../../../constants/navigation';
+import { useModuleAffiche } from '../../../utils/moduleAffiche';
 import { useDroits } from '../../../constants/privileges';
 import dashboardBg from '../../../assets/dashboard-bg.webp';
 import { t, locale } from '../../../i18n';
 
 export default function Dashboard() {
   const aDroit = useDroits();
-  const modules = filtrerItems(NAV_ITEMS.filter((item) => item.id !== 'dashboard'), aDroit);
+  // cartes du module choisi dans la barre du haut (GMAO ou PARC) ; tous les modules si un seul est permis
+  const moduleAffiche = useModuleAffiche();
+  const itemsModule = NAV_SECTIONS.find((s) => s.id === moduleAffiche)?.items || NAV_ITEMS;
+  // const modules = filtrerItems(NAV_ITEMS.filter((item) => item.id !== 'dashboard'), aDroit);
+  const modules = filtrerItems(itemsModule.filter((item) => item.id !== 'dashboard'), aDroit);
 
   return (
     <div className="dashboard-wrapper">

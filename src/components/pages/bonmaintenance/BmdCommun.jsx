@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { locale, t } from '../../../i18n';
 import { obtenirEquipements } from '../../../store/referentiels';
+import { equipementsAvec } from './equipementsComplets';
 
 export const INTERVENANT_ETAT_LABELS = {
   0: 'Nouveau',
@@ -879,11 +880,15 @@ export const FicheEquipement = ({ immo, id }) => (
 export function EquipementDuBon({ id, immobilisations }) {
   const [liste, setListe] = useState(immobilisations || null);
   useEffect(() => {
-    if (immobilisations?.length) { setListe(immobilisations); return; }
     let annule = false;
-    obtenirEquipements().then((l) => { if (!annule) setListe(l || []); }).catch(() => { if (!annule) setListe([]); });
+    if (immobilisations?.length) {
+      // équipement du bon absent de la liste (limitée) : on le charge à part
+      equipementsAvec(immobilisations, [id]).then((l) => { if (!annule) setListe(l); });
+      return () => { annule = true; };
+    }
+    obtenirEquipements().then((l) => equipementsAvec(l, [id])).then((l) => { if (!annule) setListe(l || []); }).catch(() => { if (!annule) setListe([]); });
     return () => { annule = true; };
-  }, [immobilisations]);
+  }, [immobilisations, id]);
   if (id == null || id === '') return null;
   const immo = (liste || []).find((i) => String(i.id) === String(id));
   return (

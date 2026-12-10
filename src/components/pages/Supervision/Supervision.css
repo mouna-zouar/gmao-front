@@ -360,11 +360,11 @@ button.rv2-kpi:hover { background: var(--g-slate-50, #f8fafc); }
 
 /* Appareils détectés par les agents (identité USB, Modbus, SNMP) */
 .sv-identites { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
-.sv-identites li {
+.sv-identites > li {
   display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(200px, 260px) auto;
   align-items: center; gap: 12px; padding: 10px 16px; border-top: 1px solid var(--g-slate-100);
 }
-.sv-identites li:first-child { border-top: 0; }
+.sv-identites > li:first-child { border-top: 0; }
 .sv-identites__icone {
   display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px;
   color: var(--sv-id-c, #287da8); background: color-mix(in srgb, var(--sv-id-c, #287da8) 12%, white);
@@ -386,7 +386,7 @@ button.rv2-kpi:hover { background: var(--g-slate-50, #f8fafc); }
 .sv-identites__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .sv-identites__valider:not(:disabled) { border-color: #1f9d74; color: #1f9d74; }
 @media (max-width: 1100px) {
-  .sv-identites li { grid-template-columns: auto minmax(0, 1fr); }
+  .sv-identites > li { grid-template-columns: auto minmax(0, 1fr); }
   .sv-identites__equipement, .sv-identites__actions { grid-column: 2; justify-content: flex-start; }
 }
 
@@ -419,10 +419,12 @@ button.rv2-kpi:hover { background: var(--g-slate-50, #f8fafc); }
 }
 .rv2-onglet.is-actif .sv-mer__compte { background: rgba(255, 255, 255, 0.25); color: inherit; }
 .sv-mer__actions { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
-.sv-mer__plus { display: block; margin: 8px auto 10px; border: 0; background: none; color: var(--g-brand-700, #066d79); font: 600 13px var(--g-police); cursor: pointer; }
-.sv-mer__pagination { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--g-slate-100, #f1f5f9); font-size: 12.5px; color: var(--g-texte-secondaire); }
-.sv-mer__pagination .rv2-btn { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; font-size: 12.5px; }
-.sv-mer__pagination .rv2-btn:disabled { opacity: .45; cursor: default; }
+.sv-mer__pagination.cp-pagination {
+  margin-top: 10px; padding: 10px 0 0; border: 0; border-top: 1px solid var(--g-slate-100, #f1f5f9);
+  border-radius: 0; background: transparent; flex-wrap: nowrap;
+}
+.sv-mer__pagination--bas.cp-pagination { margin: 0 16px; padding-bottom: 4px; flex-wrap: wrap; }
+.sv-mer__defile { max-height: 380px; overflow: auto; }
 .sv-plier {
   display: inline-grid; place-items: center; width: 28px; height: 28px; margin-inline-start: 6px; flex-shrink: 0;
   border: 1px solid var(--g-slate-200, #e2e8f0); border-radius: 8px; background: var(--g-surface, #fff); color: var(--g-texte-secondaire); cursor: pointer;
@@ -435,3 +437,66 @@ button.rv2-kpi:hover { background: var(--g-slate-50, #f8fafc); }
 .sv-carte .tb-carte-tete h3 { white-space: nowrap; flex-shrink: 0; }
 .sv-carte .tb-carte-tete .tb-pastille { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sv-carte .tb-carte-tete .sv-agents__ajout, .sv-carte .tb-carte-tete .sv-plier { flex-shrink: 0; }
+
+/* Paramétrages › Connexion des équipements */
+.sv-titre-page { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 20px; font-weight: 800; color: var(--g-slate-900, #0f172a); }
+.sv-titre-page svg { color: #0794a4; }
+.sv-erreur { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: #fce8e9; color: #a3262d; font-size: 14px; }
+
+.sv-mer-plein .sv-grille-panneaux {
+  height: calc(100vh - 195px);
+  min-height: 480px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.sv-mer-plein .tb-carte.sv-carte { display: flex; flex-direction: column; min-height: 0; }
+.sv-mer-plein .sv-carte__corps { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sv-mer-plein .sv-carte__corps.sv-defile { max-height: none; overflow: auto; display: block; }
+.sv-mer-plein .sv-mer__pagination.cp-pagination { margin-top: auto; }
+.sv-mer-plein .sv-mer__defile { flex: 1; min-height: 0; max-height: none; }
+@media (max-width: 1024px) {
+  .sv-mer-plein .sv-grille-panneaux { height: auto; grid-template-rows: none; }
+  .sv-mer-plein .sv-carte__corps.sv-defile { max-height: 70vh; }
+}
+
+/* Appareils détectés : recherche à la demande et intervalle */
+.sv-recherche { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+.sv-recherche__intervalle { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--g-slate-500); }
+.sv-recherche__intervalle select { height: 30px; padding: 0 6px; border: 1px solid var(--g-slate-300); border-radius: 8px; font: inherit; font-size: 12.5px; background: #fff; color: var(--g-slate-700); }
+.sv-recherche__info { margin: 0; padding: 8px 16px; font-size: 12.5px; color: var(--g-brand-700, #066d79); background: var(--g-brand-50, #ecfeff); border-bottom: 1px solid var(--g-slate-100); }
+
+/* Agents de terrain : appareils détectés par agent et recherche sur un agent */
+.sv-agents li > .sv-agents__droite { flex: none; flex-direction: row; align-items: center; gap: 8px; }
+.sv-agents__rechercher { padding: 3px 9px; font-size: 12px; }
+.sv-agents__appareils-ligne { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sv-agents__deplier { display: inline-flex; align-items: center; gap: 3px; font-size: 0.74rem; }
+.sv-agents__deplier:disabled { color: var(--g-texte-secondaire); font-weight: 400; cursor: default; text-decoration: none; }
+.sv-agents__msg { font-size: 0.72rem; color: var(--g-brand-700, #066d79); }
+.sv-agents__msg--ko { color: #b91c1c; }
+.sv-agents .sv-agents__appareils { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 2px; padding: 6px 10px; list-style: none; border-radius: 8px; background: var(--g-slate-50, #f8fafc); }
+.sv-agents .sv-agents__appareils li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 3px 0; border-top: 0; font-size: 0.74rem; }
+.sv-agents .sv-agents__appareils li > svg { margin-top: 0; color: var(--g-slate-500); }
+.sv-agents__appareil-nom { font-weight: 600; color: var(--g-texte) !important; }
+.sv-agents .sv-agents__appareils small { margin-inline-start: auto; color: var(--g-slate-400); font-size: 0.7rem; }
+
+/* Agents de terrain : recherche et filtre par état */
+.sv-agents__outils { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 8px; }
+.sv-agents__recherche { flex: 1 1 260px; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 1px solid var(--g-slate-300); border-radius: 8px; background: #fff; color: var(--g-slate-400); }
+.sv-agents__recherche:focus-within { border-color: var(--g-brand-500, #0794a4); }
+.sv-agents__recherche input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 12.5px; color: var(--g-slate-700); }
+.sv-agents__recherche input::-webkit-search-cancel-button { display: none; }
+.sv-agents__recherche button { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--g-slate-400); cursor: pointer; }
+.sv-agents__etats { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.sv-agents__etat { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border: 1px solid var(--g-slate-200); border-radius: 999px; background: #fff; font: inherit; font-size: 12px; color: var(--g-slate-600); cursor: pointer; }
+.sv-agents__etat b { font-weight: 700; color: var(--g-slate-400); }
+.sv-agents__etat.is-actif { border-color: var(--g-brand-500, #0794a4); background: var(--g-brand-50, #ecfeff); color: var(--g-brand-700, #066d79); }
+.sv-agents__etat.is-actif b { color: var(--g-brand-700, #066d79); }
+.sv-agents__trouves { font-size: 12px; color: var(--g-slate-500); }
+
+/* Appareils détectés : ce que la surveillance automatique a fait à la validation */
+.sv-surveillance { display: flex; flex-direction: column; gap: 4px; margin: 8px 16px; padding: 10px 12px; border: 1px solid #a7f3d0; border-radius: 8px; background: #ecfdf5; font-size: 12.5px; color: #065f46; }
+.sv-surveillance ul { margin: 0; padding-inline-start: 18px; }
+.sv-surveillance button { align-self: flex-end; }
+
+/* « Rattacher à… » : liste des équipements assez large et lisible (les règles des lignes ne s'appliquent plus à ses options) */
+.sv-identites__equipement { position: relative; }
+.sv-identites__equipement .cheq-menu { left: auto; right: 0; width: min(440px, 80vw); }

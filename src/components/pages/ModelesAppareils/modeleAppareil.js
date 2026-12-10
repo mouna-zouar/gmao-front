@@ -1,7 +1,7 @@
 import { t } from '../../../i18n';
 
 const SERIE = ['USB', 'RS232', 'BLUETOOTH'];
-const RESEAU = ['MQTT', 'HL7', 'BACNET', 'OPCUA'];
+const RESEAU = ['MQTT', 'HL7', 'BACNET', 'OPCUA', 'SNMP'];
 
 /** Ce qu'il faut saisir par équipement pour appliquer ce modèle. */
 export function besoinsModele(modele) {

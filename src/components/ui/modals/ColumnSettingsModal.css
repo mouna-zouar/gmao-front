@@ -130,3 +130,22 @@
     transform: translateY(-1px);
     box-shadow: 0 6px 16px rgba(7, 148, 164, 0.3);
 }
+
+/* Déplacement des colonnes */
+.settings-aide { margin: 0; padding: 10px 24px 0; font-size: 0.8rem; color: var(--g-slate-500); }
+.settings-row--deplacable { cursor: grab; }
+.settings-row--deplacable[data-glisse="oui"] { opacity: 0.45; }
+.settings-row--deplacable[data-cible="oui"] { box-shadow: inset 0 2px 0 var(--g-brand-500, #0794a4); background: rgba(7, 148, 164, 0.06); }
+.col-name { display: flex; align-items: center; gap: 8px; }
+.settings-ordre { display: inline-flex; align-items: center; gap: 2px; }
+.settings-poignee { color: var(--g-slate-400); }
+.settings-ordre button { display: inline-flex; padding: 2px; border: 0; border-radius: 4px; background: none; color: var(--g-slate-500); cursor: pointer; }
+.settings-ordre button:hover:not(:disabled) { background: var(--g-slate-100); color: var(--g-brand-700, #066d79); }
+.settings-ordre button:disabled { opacity: 0.3; cursor: default; }
+.settings-modal-footer { gap: 10px; }
+.settings-reset-ordre { display: inline-flex; align-items: center; gap: 6px; margin-inline-end: auto; padding: 8px 14px; border: 1px solid var(--g-slate-200); border-radius: 10px; background: #fff; font-weight: 600; font-size: 0.85rem; color: var(--g-slate-600); cursor: pointer; }
+
+/* En-têtes de tableau qu'on peut glisser */
+th[draggable="true"] { cursor: grab; }
+th[data-glisse="oui"] { opacity: 0.45; }
+th[data-cible="oui"] { box-shadow: inset 3px 0 0 var(--g-brand-500, #0794a4); background: rgba(7, 148, 164, 0.08); }

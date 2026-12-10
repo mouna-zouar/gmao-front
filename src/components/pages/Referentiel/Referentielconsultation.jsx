@@ -13,6 +13,10 @@ import depotQteLotService from '../../../services/Depotqtelotservice';
 import articleStockDepotService from '../../../services/articleStockDepotService';
 import cliniqueStockDepotService from '../../../services/cliniqueStockDepotService';
 import ColumnSettingsModal from '../../ui/modals/ColumnSettingsModal';
+import { decaler, deplacerDans, ecrireOrdre, lireOrdre, ordonnerSelon, useGlisserColonnes } from '../../commun/glisserColonnes';
+
+// ordre des colonnes de chaque référentiel (glisser-déposer), gardé dans le navigateur
+const cleOrdreColonnes = (type) => `gmao.colonnes.referentiel.${type}.ordre`;
 import { Archive, Banknote, Building2, Calendar, Columns3, Database, Eye, FileText, Hospital, Search, Settings, Tag, UserCheck, Warehouse, X } from 'lucide-react';
 import './Referentielconsultation.css';
 import Pagination from '../../commun/Pagination';
@@ -208,7 +212,7 @@ export default function ReferentielConsultation() {
   const [columnVisibility, setColumnVisibility] = useState(() => {
     const initial = {};
     Object.entries(ENTITY_CONFIG).forEach(([type, cfg]) => {
-      initial[type] = cfg.columns.map((c) => ({ ...c, visible: true }));
+      initial[type] = ordonnerSelon(cfg.columns.map((c) => ({ ...c, visible: true })), lireOrdre(cleOrdreColonnes(type)), (c) => c.key);
     });
     return initial;
   });
@@ -266,6 +270,18 @@ export default function ReferentielConsultation() {
     }));
   };
 
+  const changerOrdre = (type, calcul) => setColumnVisibility((prev) => {
+    const n = calcul(prev[type] || []);
+    ecrireOrdre(cleOrdreColonnes(type), n.map((c) => c.key));
+    return { ...prev, [type]: n };
+  });
+  const deplacerColonne = (type, de, vers) => changerOrdre(type, (l) => deplacerDans(l, de, vers, (c) => c.key));
+  const decalerColonne = (type, cle, sens) => changerOrdre(type, (l) => decaler(l, cle, sens, (c) => c.key));
+  const ordreOrigine = (type) => {
+    ecrireOrdre(cleOrdreColonnes(type), null);
+    setColumnVisibility((prev) => ({ ...prev, [type]: ordonnerSelon(prev[type] || [], ENTITY_CONFIG[type].columns.map((c) => c.key), (c) => c.key) }));
+  };
+
   const toggleColumnSearchability = (type, key) => {
     setColumnVisibility((prev) => ({
       ...prev,
@@ -313,6 +329,7 @@ export default function ReferentielConsultation() {
             loading={!!loadingByType[activeView]}
             error={errorByType[activeView]}
             columns={columnVisibility[activeView]}
+            onDeplacerColonne={(de, vers) => deplacerColonne(activeView, de, vers)}
             searchTerm={searchTerm}
             setSearchTerm={setSearchTerm}
             searchColumn={searchColumn}
@@ -335,6 +352,9 @@ export default function ReferentielConsultation() {
         type={activeView}
         columns={columnVisibility[activeView] || []}
         onToggleVisibility={(key) => toggleColumnVisibility(activeView, key)}
+        onMove={(de, vers) => deplacerColonne(activeView, de, vers)}
+        onMoveStep={(cle, sens) => decalerColonne(activeView, cle, sens)}
+        onResetOrder={() => ordreOrigine(activeView)}
         onToggleSearch={(key) => toggleColumnSearchability(activeView, key)}
       />
     </div>
@@ -342,13 +362,14 @@ export default function ReferentielConsultation() {
 }
 
 function ReferentielDetailView({
-  type, title, data, loading, error, columns,
+  type, title, data, loading, error, columns, onDeplacerColonne,
   searchTerm, setSearchTerm, searchColumn, setSearchColumn,
   appliedSearchTerm, appliedSearchColumn, onSearchApply, onResetFilters,
   currentPage, setCurrentPage, onOpenSettings, onClose,
 }) {
   const visibleCols = columns.filter((c) => c.visible);
   const searchableCols = columns.filter((c) => c.searchable);
+  const glisserEntete = useGlisserColonnes((de, vers) => onDeplacerColonne?.(de, vers));
 
   const filteredData = useMemo(() => {
     if (!appliedSearchTerm) return data;
@@ -427,7 +448,7 @@ function ReferentielDetailView({
             <thead>
               <tr>
                 {visibleCols.map((col) => (
-                  <th key={col.key}>{col.label}</th>
+                  <th key={col.key} {...glisserEntete(col.key)}>{col.label}</th>
                 ))}
               </tr>
             </thead>

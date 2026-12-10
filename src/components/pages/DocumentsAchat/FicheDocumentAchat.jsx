@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle, Check, CheckCheck, ChevronDown, FileCheck, History, Loader2, PackageSearch, Printer, Send, ShoppingCart, X,
+  AlertTriangle, Check, ChevronDown, History, Loader2, PackageSearch, Printer, Send, ShoppingCart, X,
 } from 'lucide-react';
 import Modale from '../../commun/Modale';
 import { Badge } from '../../commun/TableauBord';
@@ -8,8 +8,8 @@ import ConfirmModal from '../../ui/modals/ConfirmModal';
 import bonMaintenanceDocumentAchatService from '../../../services/Bonmaintenancedocumentachatservice';
 import prestataireArticleService from '../../../services/prestataireArticleService';
 import {
-  CIRCUIT_ACHAT, CODE_COMMANDE, TYPES_PIECE, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat,
-  messageTransfert, statutAchat, tonStatutAchat, transfererAuStock,
+  ETAPES_ACHAT, CODE_COMMANDE, TYPES_PIECE, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat,
+  aValiderAchat, indexEtapeAchat, messageTransfert, messageValidation, statutAchat, tonStatutAchat, transfererAuStock, validerEtEnvoyer,
 } from '../bonmaintenance/circuitAchat';
 import { t, locale } from '../../../i18n';
 
@@ -22,7 +22,7 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
   const piece = doc.piece || {};
   const statut = statutAchat(piece);
   const commande = piece.codePieceType === CODE_COMMANDE;
-  const index = CIRCUIT_ACHAT.findIndex((e) => e.cle === statut);
+  const index = indexEtapeAchat(statut);
   const suivi = lireSuiviAchat(piece);
   const dernier = suivi[suivi.length - 1];
   const refuse = statut === 'BROUILLON' && dernier?.commentaire?.startsWith('Refusé');
@@ -94,37 +94,59 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
 
   const confirmer = (titre, texte, bouton, action) => setConfirmation({ titre, texte, bouton, action });
 
-  const ouvrirReception = async () => {
-    const recs = await chargerLignes();
-    setSaisies(Object.fromEntries(recs.map((l) => [l.id, String(l.qteRecue ?? 0)])));
-    setMode('reception');
+  // Réception (ancien circuit) :
+  // const ouvrirReception = async () => {
+  //   const recs = await chargerLignes();
+  //   setSaisies(Object.fromEntries(recs.map((l) => [l.id, String(l.qteRecue ?? 0)])));
+  //   setMode('reception');
+  // };
+
+  // Circuit court : une demande se valide et part à Cubix en une seule action.
+  const validerPuisEnvoyer = async () => {
+    const r = await validerEtEnvoyer(doc.pieceId);
+    // Cubix injoignable : la demande est déjà « Validé », on rafraîchit pour proposer de réessayer l'envoi.
+    if (r && r.succes === false && !r.enAttente) await onChange?.();
+    return r;
   };
 
   const actions = [];
-  if (statut === 'BROUILLON') {
-    actions.push({ cle: 'soumettre', icone: FileCheck, label: t('Soumettre à validation'), principal: true,
-      faire: () => confirmer(t('Soumettre à validation'), t('Envoyer {num} au responsable pour validation ?', { num }), t('Soumettre'),
-        () => executer(() => circuit('soumettre'), t('Document soumis à validation.'))) });
-  }
-  if (statut === 'EN_ATTENTE_VALIDATION') {
-    actions.push({ cle: 'refuser', icone: X, label: t('Refuser'), danger: true, faire: () => { setMotif(''); setMode('refus'); } });
-    actions.push({ cle: 'valider', icone: Check, label: t('Valider'), principal: true,
-      faire: () => confirmer(t('Valider'), t('Valider {num} ? Elle pourra ensuite être envoyée au stock.', { num }), t('Valider'),
-        () => executer(() => circuit('valider'), t('Document validé.'))) });
+  if (aValiderAchat(statut)) {
+    actions.push({ cle: 'valider', icone: Check, label: t('Valider et envoyer à Cubix'), principal: true,
+      faire: () => confirmer(t('Valider et envoyer à Cubix'), messageValidation(piece, doc.pieceId), t('Valider'),
+        () => executer(validerPuisEnvoyer, t('Document validé et envoyé à Cubix.'))) });
   }
   if (statut === 'VALIDE' && !piece.cubixNumPiece) {
-    actions.push({ cle: 'cubix', icone: Send, label: t('Transférer à Cubix'), principal: true,
-      faire: () => confirmer(t('Transférer à Cubix'), messageTransfert(piece, doc.pieceId), t('Transférer'),
+    actions.push({ cle: 'cubix', icone: Send, label: t('Réessayer l’envoi à Cubix'), principal: true,
+      faire: () => confirmer(t('Réessayer l’envoi à Cubix'), messageTransfert(piece, doc.pieceId), t('Envoyer'),
         () => executer(() => transfererAuStock(doc.pieceId), t('Document envoyé au stock.'))) });
   }
-  if (statut === 'COMMANDE' || statut === 'PARTIELLEMENT_RECEPTIONNE') {
-    actions.push({ cle: 'reception', icone: PackageSearch, label: t('Réceptionner'), principal: true, faire: ouvrirReception });
-  }
-  if (statut === 'RECEPTIONNE') {
-    actions.push({ cle: 'cloturer', icone: CheckCheck, label: t('Clôturer'), principal: true,
-      faire: () => confirmer(t('Clôturer'), t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num }), t('Clôturer'),
-        () => executer(() => circuit('cloturer'), t('Document clôturé.'))) });
-  }
+
+  // Ancien circuit (Soumettre → Valider → Transférer → Réceptionner → Clôturer) :
+  // const actions = [];
+  // if (statut === 'BROUILLON') {
+  //   actions.push({ cle: 'soumettre', icone: FileCheck, label: t('Soumettre à validation'), principal: true,
+  //     faire: () => confirmer(t('Soumettre à validation'), t('Envoyer {num} au responsable pour validation ?', { num }), t('Soumettre'),
+  //       () => executer(() => circuit('soumettre'), t('Document soumis à validation.'))) });
+  // }
+  // if (statut === 'EN_ATTENTE_VALIDATION') {
+  //   actions.push({ cle: 'refuser', icone: X, label: t('Refuser'), danger: true, faire: () => { setMotif(''); setMode('refus'); } });
+  //   actions.push({ cle: 'valider', icone: Check, label: t('Valider'), principal: true,
+  //     faire: () => confirmer(t('Valider'), t('Valider {num} ? Elle pourra ensuite être envoyée au stock.', { num }), t('Valider'),
+  //       () => executer(() => circuit('valider'), t('Document validé.'))) });
+  // }
+  // if (statut === 'VALIDE' && !piece.cubixNumPiece) {
+  //   actions.push({ cle: 'cubix', icone: Send, label: t('Transférer à Cubix'), principal: true,
+  //     faire: () => confirmer(t('Transférer à Cubix'), messageTransfert(piece, doc.pieceId), t('Transférer'),
+  //       () => executer(() => transfererAuStock(doc.pieceId), t('Document envoyé au stock.'))) });
+  // }
+  // if (statut === 'COMMANDE' || statut === 'PARTIELLEMENT_RECEPTIONNE') {
+  //   actions.push({ cle: 'reception', icone: PackageSearch, label: t('Réceptionner'), principal: true, faire: ouvrirReception });
+  // }
+  // if (statut === 'RECEPTIONNE') {
+  //   actions.push({ cle: 'cloturer', icone: CheckCheck, label: t('Clôturer'), principal: true,
+  //     faire: () => confirmer(t('Clôturer'), t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num }), t('Clôturer'),
+  //       () => executer(() => circuit('cloturer'), t('Document clôturé.'))) });
+  // }
 
   const imprimer = async () => {
     setOccupe(true);
@@ -187,7 +209,7 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
           {refuse && <p className="dac-message is-erreur"><AlertTriangle size={14} /> {dernier.commentaire}</p>}
 
           <ol className="dac-circuit" aria-label={t("Circuit d'achat")}>
-            {CIRCUIT_ACHAT.map((e, i) => (
+            {ETAPES_ACHAT.map((e, i) => (
               <li key={e.cle} className={`${i < index ? 'is-faite' : ''} ${i === index ? 'is-actuelle' : ''}`}>
                 <span className="dac-circuit-point">{i < index ? <Check size={11} strokeWidth={3} /> : i + 1}</span>
                 <span className="dac-circuit-label">{libelleStatutAchat(e.cle, piece)}</span>

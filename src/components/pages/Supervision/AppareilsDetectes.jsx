@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Cable, Check, EyeOff, TriangleAlert } from 'lucide-react';
+import { Cable, Check, EyeOff, Loader2, RefreshCw, TriangleAlert } from 'lucide-react';
 import identiteAppareilService from '../../../services/identiteAppareilService';
 import ChampEquipement from '../../ui/ChampEquipement/ChampEquipement';
 import { Badge } from '../../commun/TableauBord';
@@ -10,7 +10,7 @@ import { Panneau, Vide } from './Supervision';
 import { SOURCES_IDENTITE, detailsAppareil, nomAppareil } from './identiteAppareil';
 
 /** Appareils dont l'agent a relevé l'identité (USB, Modbus, SNMP) : à rattacher à un équipement et valider. */
-export default function AppareilsDetectes({ rafraichir }) {
+export default function AppareilsDetectes({ rafraichir, ouvert, onBasculer }) {
   const navigate = useNavigate();
   const [liste, setListe] = useState(null);
   const [nbValides, setNbValides] = useState(0);
@@ -18,6 +18,10 @@ export default function AppareilsDetectes({ rafraichir }) {
   const [choix, setChoix] = useState({});
   const [envoi, setEnvoi] = useState(null);
   const [erreur, setErreur] = useState('');
+  const [minutes, setMinutes] = useState(null);
+  const [surveillance, setSurveillance] = useState(null); // { nom, faits } : actions faites à la validation
+  const [recherche, setRecherche] = useState(null); // { attente } puis { info }
+  const minuterie = useRef(null);
 
   const charger = useCallback(() => {
     identiteAppareilService.liste({ statut: 'A_VALIDER' })
@@ -26,12 +30,38 @@ export default function AppareilsDetectes({ rafraichir }) {
     identiteAppareilService.liste({ statut: 'VALIDEE' }).then((l) => setNbValides(l.length)).catch(() => setNbValides(0));
   }, []);
   useEffect(() => { charger(); }, [charger, rafraichir]);
+  useEffect(() => {
+    identiteAppareilService.reglageRecherche().then((r) => setMinutes(r?.minutes ?? 5)).catch(() => setMinutes(null));
+    return () => clearTimeout(minuterie.current);
+  }, []);
+
+  const changerIntervalle = async (m) => {
+    const avant = minutes;
+    setMinutes(m);
+    try { await identiteAppareilService.modifierIntervalle(m); } catch { setMinutes(avant); setErreur(t('Intervalle non enregistré.')); }
+  };
+  // les agents reçoivent la demande à leur prochain signal (chaque minute) : la liste est relue après 75 s
+  const rechercher = async () => {
+    setErreur('');
+    try {
+      const r = await identiteAppareilService.rechercherMaintenant();
+      if (!r?.agents) { setRecherche({ info: t('Aucun agent en ligne : la recherche n’a pas pu être lancée.') }); return; }
+      setRecherche({ attente: true, info: t('Recherche lancée sur {n} agent(s) en ligne : résultat dans une minute environ.', { n: r.agents }) });
+      clearTimeout(minuterie.current);
+      minuterie.current = setTimeout(() => { charger(); setRecherche({ info: t('Liste mise à jour.') }); }, 75000);
+    } catch (e) {
+      setErreur(e?.response?.data?.message || t('Recherche impossible.'));
+    }
+  };
 
   const agir = async (i, action) => {
     setEnvoi(i.id);
     setErreur('');
     try {
-      if (action === 'valider') await identiteAppareilService.valider(i.id, choix[i.id] || i.lotArticleImmobilistationId);
+      if (action === 'valider') {
+        const r = await identiteAppareilService.valider(i.id, choix[i.id] || i.lotArticleImmobilistationId);
+        setSurveillance(r?.surveillance?.length ? { nom: nomAppareil(i), faits: r.surveillance } : null);
+      }
       else await identiteAppareilService.ignorer(i.id);
       charger();
     } catch (e) {
@@ -44,9 +74,36 @@ export default function AppareilsDetectes({ rafraichir }) {
   if (!liste) return null;
 
   return (
-    <Panneau className="sv-l12" titre={t('Appareils détectés')}
+    <Panneau className="sv-l12" titre={t('Appareils détectés')} ouvert={ouvert} onBasculer={onBasculer}
       aide={t('Identité relevée automatiquement par les agents : câbles et appareils USB, identification Modbus (fonction 43), description SNMP des appareils réseau. Rattachez chaque appareil à son équipement puis validez.')}
-      meta={liste.length ? t('{n} à valider', { n: liste.length }) : t('{n} validé(s)', { n: nbValides })} corpsClass="sv-sans-marge">
+      meta={liste.length ? t('{n} à valider', { n: liste.length }) : t('{n} validé(s)', { n: nbValides })} corpsClass="sv-sans-marge"
+      action={(
+        <div className="sv-recherche">
+          {minutes != null && (
+            <label className="sv-recherche__intervalle" title={t('Les agents relisent tout seuls leurs appareils USB à cet intervalle.')}>
+              <span>{t('Recherche auto')}</span>
+              <select value={minutes} onChange={(e) => changerIntervalle(Number(e.target.value))} aria-label={t('Intervalle de la recherche automatique')}>
+                {[...new Set([1, 2, 5, 10, 15, 30, 60, 120, 240, 720, 1440, minutes])].sort((a, b) => a - b).map((m) => (
+                  <option key={m} value={m}>{m < 60 ? t('toutes les {n} min', { n: m }) : t('toutes les {n} h', { n: m / 60 })}</option>
+                ))}
+              </select>
+            </label>
+          )}
+          <button type="button" className="rv2-btn" onClick={rechercher} disabled={recherche?.attente}
+            title={t('Les agents en ligne relisent tout de suite leurs appareils USB, réseau (SNMP) et Modbus.')}>
+            {recherche?.attente ? <Loader2 size={14} className="sv-tourne" aria-hidden="true" /> : <RefreshCw size={14} aria-hidden="true" />}
+            {t('Rechercher maintenant')}
+          </button>
+        </div>
+      )}>
+      {recherche?.info && <p className="sv-recherche__info" role="status">{recherche.info}</p>}
+      {surveillance && (
+        <div className="sv-surveillance" role="status">
+          <strong>{t('{n} validé — surveillance lancée :', { n: surveillance.nom })}</strong>
+          <ul>{surveillance.faits.map((s) => <li key={s}>{s}</li>)}</ul>
+          <button type="button" className="sv-agents__lien" onClick={() => setSurveillance(null)}>{t('Fermer')}</button>
+        </div>
+      )}
       {liste.length === 0 && (
         <Vide>
           {indisponible
@@ -94,7 +151,7 @@ export default function AppareilsDetectes({ rafraichir }) {
                 )}
               </div>
               <div className="sv-identites__actions">
-                {i.source === 'USB' && equipement && (
+                {i.source === 'USB' && i.port && equipement && (
                   <button type="button" className="rv2-btn" title={t('Créer la liaison avec ce port sur la fiche de l’équipement')}
                     onClick={() => navigate(`/equipement/${equipement}?onglet=supervision&liaisonPort=${encodeURIComponent(i.port || '')}&liaisonAgent=${encodeURIComponent(i.agentNom)}`)}>
                     <Cable size={14} aria-hidden="true" /> {t('Créer la liaison')}

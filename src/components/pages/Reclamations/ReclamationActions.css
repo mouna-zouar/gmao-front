@@ -61,3 +61,8 @@
 .rec-groupe-membres button { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
 .rec-groupe-membres button:hover { background: rgba(5, 96, 107, 0.12); }
+
+/* technicien conseillé par l'affectation automatique */
+.rec-affecter-conseil { display: flex; align-items: flex-start; gap: 6px; margin: 8px 0 0; padding: 7px 10px; border-radius: 8px; background: #eef2ff; color: #3f3fa8; font-size: 0.82rem; }
+.rec-affecter-conseil svg { flex-shrink: 0; margin-top: 2px; }
+.rec-affecter-conseil--aucun { background: #fffbeb; color: #92400e; }

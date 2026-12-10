@@ -10,6 +10,7 @@ import Layout from './components/Layout/Layout';
 import AppRoutes from './routes/routes';
 import { AuthProvider } from './constants/Authcontext.js'
 import { LangueProvider } from './i18n';
+import { AvertissementGlobal } from './components/ui/modals/ConfirmModal';
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
@@ -18,6 +19,7 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <LangueProvider>
           <App />
+          <AvertissementGlobal />
         </LangueProvider>
       </AuthProvider>
     </BrowserRouter>

@@ -1,14 +1,21 @@
-import { useEffect, useMemo, useState, cloneElement, Fragment } from 'react';
-import { Save, RefreshCw, X, Tags, Loader2, Plus, Pencil, Power, ChevronRight, ChevronDown } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, cloneElement, Fragment } from 'react';
+import { Save, RefreshCw, X, Tags, Loader2, Plus, Pencil, Power, ChevronRight, ChevronDown, FileSpreadsheet } from 'lucide-react';
 import parametreService from '../../../services/parametreService';
 import codePanneService from '../../../services/codePanneService';
 import { t } from '../../../i18n';
 import { arbreFamilles, lignesArbre, basculerDansSet } from '../../../utils/arbreFamilles';
 import { messageErreur } from './parametresCommun';
-import { obtenirCodesPanne } from '../../../store/referentiels';
+import { obtenirCodesPanne, perimerReferentiel } from '../../../store/referentiels';
+import { Modale } from '../../commun';
+import ImportAssistant from '../ImportExcel/ImportAssistant';
+import { TYPES_IMPORT } from '../ImportExcel/typesImport';
+
+const TYPES_CODES_PANNE = TYPES_IMPORT.filter((x) => x.id === 'codes-panne');
 
 const VIDE = { id: null, code: '', libelle: '', categorie: '', motsCles: '', familles: '', actif: true };
 
+// Ancien choix des familles (toutes les familles en pastilles) : remplacé par une liste déroulante avec recherche
+/*
 function ChoixFamillesCode({ familles, valeur, onChange }) {
   const choisies = new Set(String(valeur || '').split(',').map((x) => x.trim()).filter(Boolean));
   const arbre = useMemo(() => arbreFamilles(familles), [familles]);
@@ -50,6 +57,89 @@ function ChoixFamillesCode({ familles, valeur, onChange }) {
     </div>
   );
 }
+*/
+
+// Choix des familles : un champ compact qui ouvre une liste avec recherche et cases à cocher
+function ChoixFamillesCode({ familles, valeur, onChange }) {
+  const choisies = new Set(String(valeur || '').split(',').map((x) => x.trim()).filter(Boolean));
+  const arbre = useMemo(() => arbreFamilles(familles), [familles]);
+  const [ouverts, setOuverts] = useState(() => new Set());
+  const [ouvert, setOuvert] = useState(false);
+  const [recherche, setRecherche] = useState('');
+  const zone = useRef(null);
+  const plier = basculerDansSet(setOuverts);
+  useEffect(() => {
+    if (!ouvert) return undefined;
+    const dehors = (e) => { if (zone.current && !zone.current.contains(e.target)) setOuvert(false); };
+    const echap = (e) => { if (e.key === 'Escape') setOuvert(false); };
+    document.addEventListener('mousedown', dehors);
+    document.addEventListener('keydown', echap);
+    return () => { document.removeEventListener('mousedown', dehors); document.removeEventListener('keydown', echap); };
+  }, [ouvert]);
+  const basculer = (id) => {
+    const n = new Set(choisies);
+    if (n.has(String(id))) n.delete(String(id)); else n.add(String(id));
+    onChange([...n].join(','));
+  };
+  const nomDe = (id) => familles.find((f) => String(f.id) === id)?.nom || `#${id}`;
+  const lignes = lignesArbre(arbre, ouverts, recherche);
+  return (
+    <div className="ps-cp-fam" ref={zone}>
+      <span className="ps-cp-familles-titre">{t('Familles concernées')} :</span>
+      <div className="ps-cp-fam-champ">
+        <button type="button" className="ps-cp-fam-bouton" onClick={() => setOuvert((o) => !o)} aria-expanded={ouvert} aria-haspopup="listbox">
+          <span>{choisies.size === 0 ? t('Toutes les familles') : t('{n} famille(s) choisie(s)', { n: choisies.size })}</span>
+          <ChevronDown size={15} aria-hidden="true" />
+        </button>
+        {ouvert && (
+          <div className="ps-cp-fam-panneau">
+            <input type="search" className="ps-cp-fam-recherche" value={recherche} onChange={(e) => setRecherche(e.target.value)}
+              placeholder={t('Rechercher une famille…')} aria-label={t('Rechercher une famille…')} autoFocus />
+            <ul className="ps-cp-fam-liste" role="listbox" aria-multiselectable="true">
+              <li>
+                <label className="ps-cp-fam-ligne">
+                  <input type="checkbox" checked={choisies.size === 0} onChange={() => onChange('')} />
+                  <strong>{t('Toutes les familles')}</strong>
+                </label>
+              </li>
+              {lignes.length === 0 && <li className="ps-cp-fam-vide">{t('Aucune famille ne correspond')}</li>}
+              {lignes.map(({ noeud: f, niveau, ouvert: deplie }) => (
+                <li key={f.id} style={{ paddingInlineStart: `${niveau * 18}px` }}>
+                  <span className="ps-cp-fam-ligne">
+                    {f.enfants.length > 0 ? (
+                      <button type="button" className="ps-cp-fam-plier" onClick={() => plier(f.id)} aria-expanded={deplie}
+                        title={deplie ? t('Cacher les sous-familles') : t('Afficher les sous-familles')}>
+                        {deplie ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                      </button>
+                    ) : <span className="ps-cp-fam-plier" aria-hidden="true" />}
+                    {f.virtuel ? (
+                      <span className="ps-cp-fam-parent">{f.nom || f.code}</span>
+                    ) : (
+                      <label>
+                        <input type="checkbox" checked={choisies.has(String(f.id))} onChange={() => basculer(f.id)} />
+                        <span dir="auto">{f.nom || f.code}</span>
+                      </label>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
+      {choisies.size > 0 && (
+        <div className="ps-cp-fam-choisies">
+          {[...choisies].map((id) => (
+            <span key={id} className="ps-cp-fam-puce">
+              {nomDe(id)}
+              <button type="button" onClick={() => basculer(id)} aria-label={t('Retirer {nom}', { nom: nomDe(id) })}><X size={12} /></button>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function CodesPanneVue({ prestataireId }) {
   const [familles, setFamilles] = useState([]);
@@ -70,6 +160,8 @@ export function CodesPanneVue({ prestataireId }) {
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState('');
   const [inactifs, setInactifs] = useState(false);
+
+  const [importOuvert, setImportOuvert] = useState(false);
 
   const charger = () => {
     setErreur('');
@@ -165,6 +257,9 @@ export function CodesPanneVue({ prestataireId }) {
         <button type="button" className="ps-action" disabled={edition !== null} onClick={() => setEdition({ ...VIDE })}>
           <Plus size={14} /> {t('Nouveau code')}
         </button>
+        <button type="button" className="ps-action ps-action--secondaire" disabled={edition !== null} onClick={() => setImportOuvert(true)}>
+          <FileSpreadsheet size={14} /> {t('Importer Excel')}
+        </button>
         {nbInactifs > 0 && (
           <label className="ps-cp-filtre">
             <input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} />
@@ -214,6 +309,10 @@ export function CodesPanneVue({ prestataireId }) {
           </table>
         </div>
       )}
+      <Modale ouvert={importOuvert} onFermer={() => setImportOuvert(false)} icone={FileSpreadsheet}
+        titre={t('Importer des codes panne')} sousTitre={t('Depuis un fichier Excel : les codes existants sont mis à jour, les nouveaux sont créés.')} taille="lg">
+        <ImportAssistant types={TYPES_CODES_PANNE} compact onImporte={() => { perimerReferentiel('codesPanne'); charger(); }} />
+      </Modale>
     </div>
   );
 }

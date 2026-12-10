@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, CheckCheck, Eye, FileCheck, PackageSearch, Printer, RefreshCw, Send, X } from 'lucide-react';
+import { Check, Eye, Printer, RefreshCw, Send, X } from 'lucide-react';
 import PageListe from '../../commun/PageListe';
 import { Badge } from '../../commun/TableauBord';
 import Modale from '../../commun/Modale';
@@ -9,21 +9,26 @@ import bonMaintenanceDocumentAchatService from '../../../services/Bonmaintenance
 import { obtenirDepots, obtenirPrestataires } from '../../../store/referentiels';
 import {
   CODE_COMMANDE, CODE_DEMANDE, TYPES_PIECE, auteurAchat, estDocumentAchat, imprimerDocumentAchat, libelleStatutAchat, messageTransfert,
-  statutAchat, tonStatutAchat, transfererAuStock,
+  aValiderAchat, messageValidation, statutAchat, tonStatutAchat, transfererAuStock, validerEtEnvoyer,
 } from '../bonmaintenance/circuitAchat';
 import FicheDocumentAchat from './FicheDocumentAchat';
 import { t, locale } from '../../../i18n';
 import './DocumentsAchat.css';
 
+// Circuit court : Demande → Valider et envoyer à Cubix.
 const VUES = [
   { id: 'tous', label: 'Tous', garde: () => true },
-  { id: 'a-valider', label: 'À valider', garde: (s) => s === 'EN_ATTENTE_VALIDATION' },
-  { id: 'a-commander', label: 'À commander', garde: (s) => s === 'VALIDE' },
-  { id: 'en-reception', label: 'En attente de réception', garde: (s) => s === 'COMMANDE' || s === 'PARTIELLEMENT_RECEPTIONNE' },
-  { id: 'receptionnes', label: 'Réceptionnés', garde: (s) => s === 'RECEPTIONNE' },
-  { id: 'clotures', label: 'Clôturés', garde: (s) => s === 'CLOTURE' },
-  { id: 'brouillons', label: 'Brouillons', garde: (s) => s === 'BROUILLON' },
+  { id: 'a-valider', label: 'À valider', garde: (s) => aValiderAchat(s) },
+  { id: 'a-renvoyer', label: 'Validés, pas encore dans Cubix', garde: (s) => s === 'VALIDE' },
+  { id: 'envoyes', label: 'Envoyés à Cubix', garde: (s) => ['COMMANDE', 'PARTIELLEMENT_RECEPTIONNE', 'RECEPTIONNE', 'CLOTURE'].includes(s) },
 ];
+// Anciennes vues (circuit complet) :
+// { id: 'a-valider', label: 'À valider', garde: (s) => s === 'EN_ATTENTE_VALIDATION' },
+// { id: 'a-commander', label: 'À commander', garde: (s) => s === 'VALIDE' },
+// { id: 'en-reception', label: 'En attente de réception', garde: (s) => s === 'COMMANDE' || s === 'PARTIELLEMENT_RECEPTIONNE' },
+// { id: 'receptionnes', label: 'Réceptionnés', garde: (s) => s === 'RECEPTIONNE' },
+// { id: 'clotures', label: 'Clôturés', garde: (s) => s === 'CLOTURE' },
+// { id: 'brouillons', label: 'Brouillons', garde: (s) => s === 'BROUILLON' },
 
 const PERIODES = [
   { id: 'tout', label: 'Toute période', jours: null },
@@ -40,13 +45,21 @@ const numDe = (d) => d.piece?.numPiece || `#${d.pieceId}`;
 const statutDe = (d) => statutAchat(d.piece);
 
 const ACTIONS_GROUPE = {
-  valider: { garde: (d) => statutDe(d) === 'EN_ATTENTE_VALIDATION', fait: 'validé(s)' },
-  refuser: { garde: (d) => statutDe(d) === 'EN_ATTENTE_VALIDATION', fait: 'refusé(s)' },
+  valider: { garde: (d) => aValiderAchat(statutDe(d)), fait: 'validé(s) et envoyé(s) à Cubix' },
   stock: { garde: (d) => statutDe(d) === 'VALIDE' && !d.piece?.cubixNumPiece, fait: 'envoyé(s) au stock' },
-  cloturer: { garde: (d) => statutDe(d) === 'RECEPTIONNE', fait: 'clôturé(s)' },
+  // Ancien circuit :
+  // valider: { garde: (d) => statutDe(d) === 'EN_ATTENTE_VALIDATION', fait: 'validé(s)' },
+  // refuser: { garde: (d) => statutDe(d) === 'EN_ATTENTE_VALIDATION', fait: 'refusé(s)' },
+  // cloturer: { garde: (d) => statutDe(d) === 'RECEPTIONNE', fait: 'clôturé(s)' },
 };
 
 const executerAction = async (action, d, commentaire) => {
+  if (action === 'valider') {
+    // valide puis envoie à Cubix ; si Cubix échoue, la demande reste « Validé »
+    const r = await validerEtEnvoyer(d.pieceId);
+    if (r && r.succes === false && !r.enAttente) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+    return r;
+  }
   if (action === 'stock') {
     const r = await transfererAuStock(d.pieceId);
     if (r && r.succes === false) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
@@ -198,8 +211,8 @@ export default function DocumentsAchat() {
     const un = cibles.length === 1 ? numDe(cibles[0]) : null;
     const textes = {
       soumettre: [t('Soumettre à validation'), t('Envoyer {num} au responsable pour validation ?', { num: un }), t('Soumettre')],
-      valider: [t('Valider'), un ? t('Valider {num} ? Elle pourra ensuite être envoyée au stock.', { num: un }) : t('Valider les {n} documents sélectionnés ?', { n: cibles.length }), t('Valider')],
-      stock: [t('Envoyer au stock'), un ? messageTransfert(cibles[0].piece, cibles[0].pieceId) : t('Envoyer les {n} documents sélectionnés au stock ?', { n: cibles.length }), t('Envoyer')],
+      valider: [t('Valider et envoyer à Cubix'), un ? messageValidation(cibles[0].piece, cibles[0].pieceId) : t('Valider les {n} documents sélectionnés et les envoyer à Cubix ?', { n: cibles.length }), t('Valider')],
+      stock: [t('Réessayer l’envoi à Cubix'), un ? messageTransfert(cibles[0].piece, cibles[0].pieceId) : t('Envoyer les {n} documents sélectionnés au stock ?', { n: cibles.length }), t('Envoyer')],
       cloturer: [t('Clôturer'), un ? t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num: un }) : t('Clôturer les {n} documents sélectionnés ?', { n: cibles.length }), t('Clôturer')],
     }[action];
     setConfirmation({ titre: textes[0], message: textes[1], bouton: textes[2], action: () => lancer(action, cibles) });
@@ -231,12 +244,14 @@ export default function DocumentsAchat() {
 
   const actions = [
     { label: t('Détails'), icone: Eye, classe: 'cl-action--teal', besoinSelection: true, onClick: () => ouvrir(sel) },
-    statutSel === 'BROUILLON' && { label: t('Soumettre'), icone: FileCheck, classe: 'cl-action--bleu', desactive: occupe, onClick: () => demander('soumettre', [sel]) },
-    statutSel === 'EN_ATTENTE_VALIDATION' && { label: t('Valider'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
-    statutSel === 'EN_ATTENTE_VALIDATION' && { label: t('Refuser'), icone: X, classe: 'cl-action--rouge', desactive: occupe, onClick: () => ouvrir(sel, 'refus') },
-    sel && ACTIONS_GROUPE.stock.garde(sel) && { label: t('Envoyer au stock'), icone: Send, classe: 'cl-action--teal', desactive: occupe, onClick: () => demander('stock', [sel]) },
-    ['COMMANDE', 'PARTIELLEMENT_RECEPTIONNE'].includes(statutSel) && { label: t('Réceptionner'), icone: PackageSearch, classe: 'cl-action--orange', desactive: occupe, onClick: () => ouvrir(sel, 'reception') },
-    statutSel === 'RECEPTIONNE' && { label: t('Clôturer'), icone: CheckCheck, classe: 'cl-action--violet', desactive: occupe, onClick: () => demander('cloturer', [sel]) },
+    aValiderAchat(statutSel) && { label: t('Valider et envoyer à Cubix'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
+    sel && ACTIONS_GROUPE.stock.garde(sel) && { label: t('Réessayer l’envoi à Cubix'), icone: Send, classe: 'cl-action--teal', desactive: occupe, onClick: () => demander('stock', [sel]) },
+    // Ancien circuit :
+    // statutSel === 'BROUILLON' && { label: t('Soumettre'), icone: FileCheck, classe: 'cl-action--bleu', desactive: occupe, onClick: () => demander('soumettre', [sel]) },
+    // statutSel === 'EN_ATTENTE_VALIDATION' && { label: t('Valider'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
+    // statutSel === 'EN_ATTENTE_VALIDATION' && { label: t('Refuser'), icone: X, classe: 'cl-action--rouge', desactive: occupe, onClick: () => ouvrir(sel, 'refus') },
+    // ['COMMANDE', 'PARTIELLEMENT_RECEPTIONNE'].includes(statutSel) && { label: t('Réceptionner'), icone: PackageSearch, classe: 'cl-action--orange', desactive: occupe, onClick: () => ouvrir(sel, 'reception') },
+    // statutSel === 'RECEPTIONNE' && { label: t('Clôturer'), icone: CheckCheck, classe: 'cl-action--violet', desactive: occupe, onClick: () => demander('cloturer', [sel]) },
     { label: t('Imprimer'), icone: Printer, classe: 'cl-action--gris', besoinSelection: true, desactive: occupe, onClick: () => imprimer([sel]) },
     { label: t('Actualiser'), icone: RefreshCw, classe: 'cl-action--gris', desactive: occupe, onClick: () => charger() },
   ].filter(Boolean);
@@ -252,10 +267,9 @@ export default function DocumentsAchat() {
         libelleCoches={(n) => t('Documents sélectionnés : {n}', { n })}
         actionsCoches={(
           <>
-            {boutonGroupe('valider', Check, t('Valider'))}
-            {boutonGroupe('refuser', X, t('Refuser'), 'dac-groupe--danger')}
-            {boutonGroupe('stock', Send, t('Envoyer au stock'))}
-            {boutonGroupe('cloturer', CheckCheck, t('Clôturer'))}
+            {boutonGroupe('valider', Check, t('Valider et envoyer à Cubix'))}
+            {boutonGroupe('stock', Send, t('Réessayer l’envoi à Cubix'))}
+            {/* Ancien circuit : Refuser et Clôturer en groupe */}
             <button type="button" className="dac-groupe" disabled={occupe || cochees.length === 0} onClick={() => imprimer(cochees)}>
               <Printer size={15} /> {t('Imprimer')} ({cochees.length})
             </button>

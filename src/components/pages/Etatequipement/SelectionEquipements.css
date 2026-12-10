@@ -102,3 +102,8 @@
 .cf-champ .emt-multi__barre select.emt-multi__service { height: 36px; padding: 0 10px; border-radius: 10px; box-shadow: none; }
 .cf-champ .ffa-recherche input[type=search]:not([type=checkbox]):not([type=radio]),
 .cf-champ .ffa-recherche input:not([type=checkbox]):not([type=radio]) { height: auto; padding: 0; border: none; border-radius: 0; box-shadow: none; background: transparent; }
+/* Ligne sur deux niveaux : nom, puis service · n° de pièce · code-barre */
+.emt-multi__texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.emt-multi__texte .emt-multi__nom { flex: none; }
+.emt-multi__texte .emt-multi__hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.emt-multi__plus { display: flex; justify-content: center; padding: 8px 0 4px; }

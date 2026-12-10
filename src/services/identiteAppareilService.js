@@ -9,6 +9,23 @@ const enTeteAuteur = () => {
 
 /** Identités d'appareils relevées par les agents (USB, Modbus, SNMP), à valider. */
 const identiteAppareilService = {
+  // recherche des appareils par les agents : intervalle (minutes) et « Rechercher maintenant »
+  async reglageRecherche() {
+    const { data } = await api.get('/machines/agents/recherche-appareils');
+    return data;
+  },
+  async modifierIntervalle(minutes) {
+    const { data } = await api.put('/machines/agents/recherche-appareils', { minutes });
+    return data;
+  },
+  async rechercherSurAgent(agentId) {
+    const { data } = await api.post(`/machines/agents/${agentId}/recherche-appareils`);
+    return data;
+  },
+  async rechercherMaintenant() {
+    const { data } = await api.post('/machines/agents/recherche-appareils');
+    return data;
+  },
   async liste({ statut, equipementId } = {}) {
     const { data } = await api.get('/identites-appareils', { params: { statut: statut || undefined, equipementId: equipementId || undefined } });
     return data ?? [];

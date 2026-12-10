@@ -10,8 +10,19 @@ export const SOURCES_IDENTITE = {
 /** Libellé « fabricant modèle » d'une identité relevée. */
 export const nomAppareil = (i) => [i.fabricant, i.modele].filter(Boolean).join(' ') || t('Appareil sans nom');
 
-/** Détails courts : n° de série, version, port ou adresse, agent. */
+// catégorie Windows d'un appareil USB (Get-PnpDevice) → libellé
+const CATEGORIES_USB = {
+  MEDIA: 'Audio', AudioEndpoint: 'Audio', Net: 'Réseau', Printer: 'Impression', PrintQueue: 'Impression',
+  DiskDrive: 'Stockage', WPD: 'Stockage', USBSTOR: 'Stockage', HIDClass: 'Saisie', Keyboard: 'Clavier', Mouse: 'Souris',
+  Image: 'Image / caméra', Camera: 'Image / caméra', Bluetooth: 'Bluetooth', SmartCardReader: 'Lecteur de carte',
+  Biometric: 'Biométrie', Modem: 'Modem',
+};
+const categorieUsb = (c) => [...new Set(String(c).split(',').map((x) => x.trim()).filter(Boolean)
+  .map((x) => t(CATEGORIES_USB[x] || x)))].join(', ');
+
+/** Détails courts : catégorie, n° de série, version, port ou adresse, agent. */
 export const detailsAppareil = (i) => [
+  i.details?.categorie && categorieUsb(i.details.categorie),
   i.numeroSerie && t('n° {s}', { s: i.numeroSerie }),
   i.version && t('version {v}', { v: i.version }),
   i.port || i.details?.adresseIp || i.details?.cible,

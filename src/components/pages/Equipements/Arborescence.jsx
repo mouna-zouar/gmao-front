@@ -7,8 +7,8 @@ import {
 import hierarchieService from '../../../services/hierarchieService';
 import { oublierCarte } from '../../../services/lieuxCache';
 import equipementService from '../../../services/equipementService';
-import { Modale, ConfirmModal } from '../../commun';
-import { ETATS_EQUIPEMENT, montant } from './equipementLibelles';
+import { Modale, ConfirmModal, Pagination } from '../../commun';
+import { ETATS_EQUIPEMENT } from './equipementLibelles';
 import { t, tp } from '../../../i18n';
 import './Arborescence.css';
 import { commePage, obtenirReferentiel, obtenirServices } from '../../../store/referentiels';
@@ -216,6 +216,9 @@ export default function Arborescence() {
   const [equipements, setEquipements] = useState([]);
   const [chargementEq, setChargementEq] = useState(false);
   const [coches, setCoches] = useState(() => new Set());
+  // pagination de la liste des équipements du lieu (un site peut en compter des milliers)
+  const [page, setPage] = useState(0);
+  const [taille, setTaille] = useState(10);
   const [filtre, setFiltre] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [formLieu, setFormLieu] = useState(null);
@@ -261,7 +264,7 @@ export default function Arborescence() {
       setChargementEq(false);
     }
   }, [selection, sousLieux]);
-  useEffect(() => { setCoches(new Set()); chargerEquipements(); }, [chargerEquipements]);
+  useEffect(() => { setCoches(new Set()); setPage(0); chargerEquipements(); }, [chargerEquipements]);
 
   const lieux = useMemo(() => arbre?.lieux ?? [], [arbre]);
   const parId = useMemo(() => new Map(lieux.map((l) => [l.id, l])), [lieux]);
@@ -373,7 +376,11 @@ export default function Arborescence() {
 
   const racines = lieux.filter((l) => l.parentId == null || !parId.has(l.parentId));
   const chemin = lieu ? cheminDe(lieu.id, parId) : [];
-  const toutCoche = equipements.length > 0 && equipements.every((e) => coches.has(e.id));
+  const nbPages = Math.max(1, Math.ceil(equipements.length / taille));
+  const pageAffichee = Math.min(page, nbPages - 1);
+  const equipementsPage = equipements.slice(pageAffichee * taille, (pageAffichee + 1) * taille);
+  // la case d'en-tête coche ou décoche les équipements de la page affichée
+  const toutCoche = equipementsPage.length > 0 && equipementsPage.every((e) => coches.has(e.id));
 
   if (!arbre && !erreur) return <div className="arb-chargement"><Loader2 size={22} className="eq-tourne" /></div>;
 
@@ -446,16 +453,6 @@ export default function Arborescence() {
             )}
           </header>
 
-          {lieu && (
-            <dl className="arb-stats">
-              <div><dt>{t('Équipements')}</dt><dd>{lieu.nbEquipements}</dd></div>
-              <div className={lieu.nbArretes ? 'is-alerte' : ''}><dt>{t('À l’arrêt')}</dt><dd>{lieu.nbArretes}</dd></div>
-              <div><dt>{t('Bons ouverts')}</dt><dd>{lieu.bonsOuverts}</dd></div>
-              <div><dt>{t('Bons au total')}</dt><dd>{lieu.nbBons}</dd></div>
-              <div><dt>{t('Coût des réparations')}</dt><dd>{montant(lieu.cout)}</dd></div>
-            </dl>
-          )}
-
           <div className="arb-eq-entete">
             {lieu && (
               <label className="arb-case">
@@ -489,7 +486,11 @@ export default function Arborescence() {
                 <tr>
                   <th className="arb-col-case">
                     <input type="checkbox" checked={toutCoche} aria-label={t('Tout sélectionner')}
-                      onChange={() => setCoches(toutCoche ? new Set() : new Set(equipements.map((e) => e.id)))} />
+                      onChange={() => setCoches((s) => {
+                        const n = new Set(s);
+                        equipementsPage.forEach((e) => (toutCoche ? n.delete(e.id) : n.add(e.id)));
+                        return n;
+                      })} />
                   </th>
                   <th>{t('Équipement')}</th>
                   <th>{t('État')}</th>
@@ -497,7 +498,7 @@ export default function Arborescence() {
                 </tr>
               </thead>
               <tbody>
-                {equipements.map((e) => {
+                {equipementsPage.map((e) => {
                   const ids = coches.has(e.id) ? [...coches] : [e.id];
                   return (
                     <tr key={e.id} draggable onDragStart={(ev) => glisser(ev, { type: 'equipements', ids })} className={coches.has(e.id) ? 'is-coche' : ''}>
@@ -525,6 +526,10 @@ export default function Arborescence() {
                 })}
               </tbody>
             </table>
+          )}
+          {equipements.length > 0 && (
+            <Pagination page={pageAffichee} taille={taille} total={equipements.length} onPage={setPage}
+              onTaille={(n) => { setTaille(n); setPage(0); }} className="arb-pagination" />
           )}
           <p className="eq-astuce"><FolderInput size={16} /> {t('Glissez un lieu ou des équipements sur un lieu de l’arbre pour les déplacer.')}</p>
         </section>

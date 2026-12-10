@@ -24,6 +24,7 @@ import {
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
 import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
+import { equipementsAvec } from '../equipementsComplets';
 import { t } from '../../../../i18n';
 import { Modale } from '../../../commun';
 
@@ -103,8 +104,10 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
 
   useEffect(() => {
     obtenirPersonnelsMaintenance().then(commePage).then((p) => setPersonnels(p.content ?? [])).catch(console.error);
-    obtenirEquipements().then(setImmobilisations).catch(console.error);
-  }, []);
+    obtenirEquipements()
+      .then((l) => equipementsAvec(l, [defaultLotArticleImmobilistationId]))
+      .then(setImmobilisations).catch(console.error);
+  }, [defaultLotArticleImmobilistationId]);
 
   const handleAdd = async (e) => {
     e.preventDefault();

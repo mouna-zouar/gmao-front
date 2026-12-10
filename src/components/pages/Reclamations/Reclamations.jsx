@@ -20,6 +20,7 @@ import {
   Building2,
   Calendar,
   Settings2,
+  EyeOff,
   Info,
   UserCheck,
   ChevronDown,
@@ -35,8 +36,13 @@ import { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
 import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import { useActionsReclamation, actionsPossibles, estAffectee, reclamationVerrouillee, nomGroupe, nomTechnicien } from './ReclamationActions';
+import { auteur, estAValider } from './detection';
+import { BadgeAuto } from './DetectionAffichage';
+import RejetLotModal from './RejetLotModal';
+import { DROITS_ACTIONS_RECLAMATION } from '../../../constants/privileges';
 import reclamationService from '../../../services/Reclamationservice';
 import ReclamationModal from '../../ui/modals/Reclamationmodal';
+import MenuPlus from '../../commun/MenuPlus';
 import lectureService from '../../../services/lectureService';
 import ReclamationDetails from './Reclamationdetails';
 import BonMaintenanceDetails from '../bonmaintenance/BonMaintenanceDetailsDiffere';
@@ -47,6 +53,7 @@ import reclamationBonMaintenanceService from '../../../services/Reclamationbonma
 import ConfirmModal from '../../ui/modals/ConfirmModal';
 import ReclamationCreeeModal from '../../ui/modals/ReclamationCreeeModal';
 import ColumnSettingsModal from '../../ui/modals/ColumnSettingsModal';
+import { decaler, deplacerDans, ecrireOrdre, lireOrdre, ordonnerSelon, useGlisserColonnes } from '../../commun/glisserColonnes';
 import { Modale } from '../../commun';
 import { RemiseEnServiceTab } from '../bonmaintenance/onglets/RemiseEnServiceTab';
 import { t, tp, locale } from '../../../i18n';
@@ -110,20 +117,22 @@ function codePanneLabel(r) {
   return r.codePanneLibelle ? `${r.codePanneCode} · ${r.codePanneLibelle}` : r.codePanneCode;
 }
 
+// ordre des colonnes choisi par l'utilisateur (glisser-déposer), gardé dans le navigateur
+const CLE_ORDRE_COLONNES = 'gmao.colonnes.reclamations.ordre';
 const RECLAMATION_COLUMNS_DEFAULT = [
   { key: 'num',         label: 'Numéro',            visible: true, searchable: true  },
   { key: 'description', label: 'Description',       visible: true, searchable: true  },
-  { key: 'equipement',  label: 'Équipement',        visible: true, searchable: true  },
-  { key: 'codePanne',   label: 'Code panne',        visible: true, searchable: true  },
+  { key: 'equipement',  label: 'Équipement',        visible: false, searchable: true  },
+  { key: 'codePanne',   label: 'Code panne',        visible: false, searchable: true  },
   { key: 'lieu',        label: 'Lieu',              visible: false, searchable: true },
   { key: 'service',     label: 'Service',           visible: true, searchable: false },
-  { key: 'criticite',   label: 'Criticité',         visible: true, searchable: false },
+  { key: 'criticite',   label: 'Criticité',         visible: false, searchable: false },
   { key: 'urgence',     label: 'Urgence',           visible: true, searchable: false },
-  { key: 'groupe',      label: 'Groupe',            visible: true, searchable: true  },
+  { key: 'groupe',      label: 'Groupe',            visible: false, searchable: true  },
   { key: 'personnel',   label: 'Technicien',        visible: true, searchable: true  },
   { key: 'date',        label: 'Date',              visible: true, searchable: false },
   { key: 'etat',        label: 'État',              visible: true, searchable: false },
-  { key: 'lecture',     label: 'Lu',                visible: true, searchable: false },
+  { key: 'lecture',     label: 'Lu',                visible: false, searchable: false },
 ];
 
 function getColumnSearchValue(r, key) {
@@ -212,7 +221,7 @@ export default function Reclamations() {
     if (reglages.tri) { setSortColumn(reglages.tri); setSortDirection(reglages.sens || 'asc'); }
   };
 
-  const [columnSettings, setColumnSettings] = useState(RECLAMATION_COLUMNS_DEFAULT);
+  const [columnSettings, setColumnSettings] = useState(() => ordonnerSelon(RECLAMATION_COLUMNS_DEFAULT, lireOrdre(CLE_ORDRE_COLONNES), (c) => c.key));
   const [showColumnSettings, setShowColumnSettings] = useState(false);
   const [columnSettingsInstanceKey, setColumnSettingsInstanceKey] = useState(0);
 
@@ -351,6 +360,23 @@ export default function Reclamations() {
     setColumnSettings((prev) => prev.map((c) => (c.key === key ? { ...c, searchable: !c.searchable } : c)));
   };
 
+  // déplacement des colonnes : en-têtes glissés dans le tableau ou fenêtre « Paramètres des colonnes »
+  const deplacerColonne = (de, vers) => setColumnSettings((prev) => {
+    const n = deplacerDans(prev, de, vers, (c) => c.key);
+    ecrireOrdre(CLE_ORDRE_COLONNES, n.map((c) => c.key));
+    return n;
+  });
+  const decalerColonne = (cle, sens) => setColumnSettings((prev) => {
+    const n = decaler(prev, cle, sens, (c) => c.key);
+    ecrireOrdre(CLE_ORDRE_COLONNES, n.map((c) => c.key));
+    return n;
+  });
+  const ordreOrigine = () => {
+    ecrireOrdre(CLE_ORDRE_COLONNES, null);
+    setColumnSettings((prev) => ordonnerSelon(prev, RECLAMATION_COLUMNS_DEFAULT.map((c) => c.key), (c) => c.key));
+  };
+  const glisserEntete = useGlisserColonnes(deplacerColonne);
+
   const visibleColumns = columnSettings.filter((c) => c.visible);
   const ecranEtroit = useEcranEtroit();
   const colonnesEssentielles = visibleColumns.filter((c) => COLONNES_ESSENTIELLES.has(c.key));
@@ -375,9 +401,38 @@ export default function Reclamations() {
     };
   }, [selectedReclamation]);
 
+  const colonneVisible = (cle) => colonnesTableau.some((c) => c.key === cle);
+  const actionsLigne = (r) => [
+    { cle: 'ouvrir', label: t('Ouvrir'), icone: Eye, onClick: () => openDetails(r) },
+    peutSaisir && { cle: 'modifier', label: t('Modifier'), icone: Edit, desactive: reclamationVerrouillee(r), onClick: () => { setSelectedReclamation(r); setModalOpen(true); } },
+    peutSaisir && { cle: 'supprimer', label: t('Supprimer'), icone: Trash2, danger: true, desactive: reclamationVerrouillee(r) || isDeleting, onClick: () => { setSelectedReclamation(r); handleDelete(r); } },
+  ];
+
   const TABLE_COLUMNS_DEF = {
-    num: { cell: (r) => <td key="num" className="liste-num">{r.num || '—'}</td> },
-    description: { cell: (r) => <td key="description" className="reclamations-desc-cell">{t(r.description)}</td> },
+    num: {
+      cell: (r) => (
+        <td key="num" className="liste-num">
+          {r.num || '—'}
+          {!colonneVisible('lecture') && !r.dateLecture && [1, 2, 3].includes(Number(r.etat)) && (
+            <EyeOff size={12} className="reclamations-non-lu" aria-label={t('Non lu')}><title>{t('Pas encore lue par le technicien')}</title></EyeOff>
+          )}
+        </td>
+      ),
+    },
+    description: {
+      cell: (r) => {
+        // équipement sous la description quand sa colonne est masquée
+        const sousTitre = colonneVisible('equipement') ? null : (equipementLabel(r) || r.lieuChemin);
+        return (
+          <td key="description" className="reclamations-desc-cell">
+            <span className="reclamations-desc-cell__texte">{t(r.description)}</span>
+            {(sousTitre || r.sourceInformation === 5) && (
+              <span className="reclamations-desc-cell__eq"><BadgeAuto reclamation={r} compact />{sousTitre ? ` ${sousTitre}` : ''}</span>
+            )}
+          </td>
+        );
+      },
+    },
     equipement: {
       cell: (r) => {
         const nom = equipementLabel(r);
@@ -571,19 +626,20 @@ export default function Reclamations() {
 
   const closeConfirmModal = () => setConfirmModal((prev) => ({ ...prev, show: false, error: null, confirming: false }));
 
-  const handleDelete = () => {
-    if (!selectedReclamation || isDeleting) return;
+  const handleDelete = (arg) => {
+    const cible = arg?.id != null ? arg : selectedReclamation; // depuis le menu d'une ligne, ou la réclamation sélectionnée
+    if (!cible || isDeleting) return;
     setConfirmModal({
       show: true,
       type: 'danger',
       title: t("Supprimer la réclamation"),
-      message: t('Supprimer la réclamation « {num} » ? Cette action est irréversible.', { num: selectedReclamation.num || selectedReclamation.id }),
+      message: t('Supprimer la réclamation « {num} » ? Cette action est irréversible.', { num: cible.num || cible.id }),
       confirmText: t("Supprimer"),
       onConfirm: async () => {
         closeConfirmModal();
         setIsDeleting(true);
         try {
-          await executer(moduleReclamations.actions.supprimer(selectedReclamation.id));
+          await executer(moduleReclamations.actions.supprimer(cible.id));
           setSelectedReclamation(null);
           setDetailsOpen(false);
           setDetailsData(null);
@@ -662,6 +718,27 @@ export default function Reclamations() {
         }
       },
     });
+  };
+
+  // Réclamations automatiques cochées encore « Nouveau » : validation (prise en charge → bon) ou rejet en lot
+  const aValiderCoches = useMemo(() => reclamations.filter((r) => coches.has(r.id) && estAValider(r)).map((r) => r.id), [reclamations, coches]);
+  const [rejetLot, setRejetLot] = useState(false);
+  const [lotEnCours, setLotEnCours] = useState(false);
+  const traiterLot = async (valider, motif = null) => {
+    if (!aValiderCoches.length || lotEnCours) return;
+    setLotEnCours(true);
+    try {
+      const corps = { ids: aValiderCoches, motif, ...auteur() };
+      const res = valider ? await reclamationService.validerLot(corps) : await reclamationService.rejeterLot(corps);
+      setRejetLot(false);
+      viderCoches();
+      await load();
+      if (res?.erreurs?.length) {
+        alert(t('{n} réclamation(s) non traitée(s) :', { n: res.erreurs.length }) + '\n' + res.erreurs.map((e) => `#${e.id} : ${e.message}`).join('\n'));
+      }
+    } finally {
+      setLotEnCours(false);
+    }
   };
 
   const handleDeleteSelection = () => {
@@ -891,18 +968,11 @@ export default function Reclamations() {
           </span>
         </div>
 
-        <div className="reclamations-export-stack">
-          <button type="button" className="reclamations-export-btn colonnes" onClick={openColumnSettings}
-            title={t("Paramètres des colonnes")} aria-label={t("Paramètres des colonnes")}>
-            <Settings2 size={18} />
-          </button>
-          <button className="reclamations-export-btn excel" title={t("Exporter en Excel")} onClick={handleExportExcel}>
-            <FileSpreadsheet size={18} />
-          </button>
-          <button className="reclamations-export-btn print" title={t("Imprimer")} onClick={handleImprimerListe}>
-            <Printer size={18} />
-          </button>
-        </div>
+        <MenuPlus className="reclamations-exporter" texte={t('Affichage et export')} libelle={t('Colonnes, Excel et impression')} elements={[
+          { cle: 'colonnes', label: t('Choisir les colonnes'), icone: Settings2, onClick: openColumnSettings },
+          { cle: 'excel', label: t('Exporter en Excel'), icone: FileSpreadsheet, onClick: handleExportExcel },
+          { cle: 'imprimer', label: t('Imprimer la liste'), icone: Printer, onClick: handleImprimerListe },
+        ]} />
       </div>
 
       {error && <div className="reclamations-error-banner">{error}</div>}
@@ -915,7 +985,19 @@ export default function Reclamations() {
         onVider={viderCoches}
         onSupprimer={peutSaisir ? handleDeleteSelection : undefined}
         suppressionEnCours={isDeleting}
-      />
+      >
+        {aValiderCoches.length > 0 && aDroit(DROITS_ACTIONS_RECLAMATION.creerBon) && (
+          <button type="button" className="selection-barre__lien rec-lot-valider" onClick={() => traiterLot(true).catch((err) => alert(err.response?.data?.message || t('L’action n’a pas pu être enregistrée.')))} disabled={lotEnCours}>
+            <CheckCircle2 size={15} aria-hidden="true" /> {t('Valider ({n})', { n: aValiderCoches.length })}
+          </button>
+        )}
+        {aValiderCoches.length > 0 && aDroit(DROITS_ACTIONS_RECLAMATION.annuler) && (
+          <button type="button" className="selection-barre__lien rec-lot-rejeter" onClick={() => setRejetLot(true)} disabled={lotEnCours}>
+            <XCircle size={15} aria-hidden="true" /> {t('Rejeter ({n})', { n: aValiderCoches.length })}
+          </button>
+        )}
+      </SelectionMultiple>
+      {rejetLot && <RejetLotModal nombre={aValiderCoches.length} onClose={() => setRejetLot(false)} onValider={(motif) => traiterLot(false, motif)} />}
 
       <div className="reclamations-table-wrap liste-adaptative__tableau">
         <table className="reclamations-table">
@@ -933,6 +1015,7 @@ export default function Reclamations() {
               {colonnesTableau.map((c) => (
                 <th
                   key={c.key}
+                  {...glisserEntete(c.key)}
                   className={`reclamations-th-sortable col-${c.key} ${sortColumn === c.key ? 'is-sorted' : ''}`}
                   onClick={() => fc.basculer(c.key)}
                   aria-sort={sortColumn === c.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'}
@@ -956,16 +1039,17 @@ export default function Reclamations() {
                   )}
                 </th>
               ))}
+              <th className="reclamations-ligne-actions" aria-label={t('Actions')} />
             </tr>
           </thead>
           <tbody onMouseOver={titreSiCoupe}>
             {loading ? (
-              <LignesChargement colonnes={colonnesTableau.length + 1} premiereCase />
+              <LignesChargement colonnes={colonnesTableau.length + 2} premiereCase />
             ) : filteredReclamations.length === 0 ? (
               <tr>
-                <td colSpan={colonnesTableau.length + 1} className="reclamations-table-empty">
+                <td colSpan={colonnesTableau.length + 2} className="reclamations-table-empty">
                   {reclamations.length === 0
-                    ? t("Aucune réclamation pour l'instant. Ajoute la première avec le bouton ci-dessus.")
+                    ? t("Aucune réclamation pour l'instant. Ajoutez la première avec le bouton ci-dessus.")
                     : t("Aucune réclamation ne correspond à ces filtres.")}
                 </td>
               </tr>
@@ -974,18 +1058,18 @@ export default function Reclamations() {
                 <tr
                   key={r.id}
                   className={`reclamations-row ${selectedReclamation?.id === r.id ? 'selected' : ''} ${coches.has(r.id) ? 'is-coche' : ''}`}
-                  onClick={() => handleRowClick(r)}
-                  onDoubleClick={() => { window.getSelection?.()?.removeAllRanges(); openDetails(r); }}
-                  title={t("Double-cliquez pour voir le détail")}
+                  onClick={() => { window.getSelection?.()?.removeAllRanges(); openDetails(r); }}
+                  title={t('Cliquer pour ouvrir la réclamation')}
                 >
                   <td className="selection-col" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
                     <CaseSelection
                       coche={coches.has(r.id)}
-                      onChange={(e) => basculerCoche(r, index, e.nativeEvent?.shiftKey)}
+                      onChange={(e) => { basculerCoche(r, index, e.nativeEvent?.shiftKey); handleRowClick(r); }}
                       label={t('Sélectionner la réclamation {num}', { num: r.num || r.id })}
                     />
                   </td>
                   {colonnesTableau.map((c) => TABLE_COLUMNS_DEF[c.key]?.cell(r))}
+                  <td className="reclamations-ligne-actions"><MenuPlus libelle={t('Actions de la réclamation {num}', { num: r.num || r.id })} elements={actionsLigne(r)} /></td>
                 </tr>
               ))
             )}
@@ -1012,7 +1096,7 @@ export default function Reclamations() {
         onCocher={(r) => basculerCoche(r, paginatedReclamations.indexOf(r), false)}
         onOuvrir={(r) => { setSelectedReclamation(r); openDetails(r); }}
         vide={loading ? t('Chargement...') : (reclamations.length === 0
-          ? t("Aucune réclamation pour l'instant. Ajoute la première avec le bouton ci-dessus.")
+          ? t("Aucune réclamation pour l'instant. Ajoutez la première avec le bouton ci-dessus.")
           : t('Aucune réclamation ne correspond à ces filtres.'))}
       />
 
@@ -1088,6 +1172,9 @@ export default function Reclamations() {
         type="reclamation"
         columns={columnSettings}
         onToggleVisibility={toggleColumnVisibility}
+        onMove={deplacerColonne}
+        onMoveStep={decalerColonne}
+        onResetOrder={ordreOrigine}
         onToggleSearch={toggleColumnSearchability}
       />
 

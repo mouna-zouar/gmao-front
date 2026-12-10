@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Cable, ChevronDown, ChevronUp, Loader2, Pencil, Plus, Trash2, X } from 'lucide-react';
 import liaisonAgentService from '../../../services/liaisonAgentService';
+import identiteAppareilService from '../../../services/identiteAppareilService';
+import { nomAppareil } from '../Supervision/identiteAppareil';
 import { t, locale } from '../../../i18n';
 import { ilYa } from '../../ui/Veille/Veille';
-import { lireRequete } from '../../../store/referentiels';
+import { lireRequete, obtenirReferentiel } from '../../../store/referentiels';
+import equipementService from '../../../services/equipementService';
 
 export const TYPES_LIAISON = [
   { value: 'USB', label: 'USB (port COM)', aide: 'Câble USB : les messages de la machine sont lus ligne par ligne.' },
@@ -16,10 +19,19 @@ export const TYPES_LIAISON = [
   { value: 'HL7', label: 'HL7 / MLLP (biomédical)' },
   { value: 'BACNET', label: 'BACnet/IP (GTB)' },
   { value: 'OPCUA', label: 'OPC UA (automate)' },
+  { value: 'SNMP', label: 'SNMP – valeur (onduleur, clim…)', aide: 'L’agent lit un objet chiffré (OID) en SNMP v2c et le compare aux limites.' },
 ];
-const RESEAU = ['MQTT', 'HL7', 'BACNET', 'OPCUA'];
-const VALEURS = ['RS485', 'MQTT', 'BACNET', 'OPCUA'];
-const PORTS_DEFAUT = { MQTT: 1883, HL7: 2575, BACNET: 47808, OPCUA: 4840 };
+const RESEAU = ['MQTT', 'HL7', 'BACNET', 'OPCUA', 'SNMP'];
+const VALEURS = ['RS485', 'MQTT', 'BACNET', 'OPCUA', 'SNMP'];
+const PORTS_DEFAUT = { MQTT: 1883, HL7: 2575, BACNET: 47808, OPCUA: 4840, SNMP: 161 };
+/** OID tout prêts : onduleurs (norme UPS-MIB, RFC 1628). */
+const OIDS_SNMP = [
+  { oid: '1.3.6.1.2.1.33.1.2.4.0', label: 'Onduleur – charge de la batterie', unite: '%' },
+  { oid: '1.3.6.1.2.1.33.1.2.3.0', label: 'Onduleur – autonomie restante', unite: 'min' },
+  { oid: '1.3.6.1.2.1.33.1.2.7.0', label: 'Onduleur – température de la batterie', unite: '°C' },
+  { oid: '1.3.6.1.2.1.33.1.3.3.1.3.1', label: 'Onduleur – tension d’entrée', unite: 'V' },
+  { oid: '1.3.6.1.2.1.33.1.4.4.1.5.1', label: 'Onduleur – charge de sortie', unite: '%' },
+];
 const OBJETS_BACNET = [
   [0, 'analog-input'], [1, 'analog-output'], [2, 'analog-value'],
   [3, 'binary-input'], [4, 'binary-output'], [5, 'binary-value'],
@@ -84,6 +96,7 @@ export function resumeLiaison(l) {
   else if (l.type === 'HL7') parts.push([`${t('port')} ${l.portTcp ?? 2575}`, l.hote, p.idAppareil].filter(Boolean).join(' · '));
   else if (l.type === 'BACNET') parts.push(`${l.hote}:${l.portTcp ?? 47808} · ${(OBJETS_BACNET.find(([v]) => v === p.objetType) || [null, p.objetType])[1]} ${p.objetInstance ?? ''}`);
   else if (l.type === 'OPCUA') parts.push(`${l.hote}:${l.portTcp ?? 4840} · ${p.noeud || ''}`);
+  else if (l.type === 'SNMP') parts.push(`${l.hote}:${l.portTcp ?? 161} · ${t((OIDS_SNMP.find((o) => o.oid === p.oid) || {}).label || '') || `OID ${p.oid || ''}`}`);
   else if (l.transport === 'TCP') parts.push(`${l.hote}:${l.portTcp ?? 502}`);
   else if (l.port) parts.push(`${l.port}${l.baud ? ` · ${l.baud} ${t('bauds')}` : ''}`);
   if (l.type === 'RS485' || l.type === 'ALARMES') parts.push(t('appareil {e}, registre {r}', { e: l.esclave ?? 1, r: l.registre ?? 0 }));
@@ -91,8 +104,16 @@ export function resumeLiaison(l) {
   return parts.filter(Boolean).join(' · ');
 }
 
+/** Appareils validés surveillés sans liaison : USB simple (débranché / erreur) et réseau SNMP (ping, syslog, traps). */
+const estSurveillanceAuto = (i) => i.statut === 'VALIDEE'
+  && ((i.source === 'USB' && !i.port) || i.source === 'SNMP');
+/** Liaison créée par la validation d'un câble USB-série (même agent, même port). */
+const estLiaisonAuto = (l, identites) => identites.some((i) => i.statut === 'VALIDEE' && i.source === 'USB' && i.port
+  && i.port.toLowerCase() === String(l.port || '').toLowerCase() && (i.agentNom || '').toLowerCase() === String(l.agentNom || '').toLowerCase());
+
 export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, preRemplir = null, onPreRempli }) {
   const [liaisons, setLiaisons] = useState([]);
+  const [identites, setIdentites] = useState([]);
   const [agents, setAgents] = useState([]);
   const [chargement, setChargement] = useState(true);
   // « Créer la liaison » depuis un appareil USB détecté (Supervision) : formulaire ouvert avec l'agent et le port
@@ -104,13 +125,22 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
   const [plus, setPlus] = useState(false);
   const [erreur, setErreur] = useState('');
   const [aSupprimer, setASupprimer] = useState(null);
+  // Adresse IP de la « Connexion réseau » de l'équipement : reprise pour une liaison SNMP
+  const [ipConnexion, setIpConnexion] = useState('');
+  // Types décochés dans Paramètres › Types de liaison (liaisons.type.<TYPE> = false)
+  const [typesMasques, setTypesMasques] = useState([]);
 
   const charger = () => {
+    obtenirReferentiel('parametres').then((params) => setTypesMasques((params || [])
+      .filter((p) => p.cle?.startsWith('liaisons.type.') && String(p.valeur) === 'false')
+      .map((p) => p.cle.slice('liaisons.type.'.length)))).catch(() => setTypesMasques([]));
+    equipementService.getConnexion(equipementId).then((c) => setIpConnexion(c?.adresseIp || '')).catch(() => setIpConnexion(''));
     setChargement(true);
     Promise.all([
       liaisonAgentService.parEquipement(equipementId).catch(() => []),
       lireRequete('agentsMachines').catch(() => []),
-    ]).then(([l, a]) => { setLiaisons(l); setAgents(a); }).finally(() => setChargement(false));
+      identiteAppareilService.liste({ statut: 'VALIDEE', equipementId }).catch(() => []),
+    ]).then(([l, a, i]) => { setLiaisons(l); setAgents(a); setIdentites(i || []); }).finally(() => setChargement(false));
   };
   useEffect(charger, [equipementId]);
 
@@ -121,7 +151,10 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
     setErreur('');
     setPlus(false);
     if (!l) {
-      setForm({ ...vide, agentNom: agents.length === 1 ? agents[0].nom : '' });
+      // type par défaut : RS485, ou le premier type encore proposé s'il est décoché dans les Paramètres
+      const type = typesMasques.includes(vide.type)
+        ? (TYPES_LIAISON.find((x) => !typesMasques.includes(x.value))?.value || vide.type) : vide.type;
+      setForm({ ...vide, type, agentNom: agents.length === 1 ? agents[0].nom : '' });
       return;
     }
     setForm({
@@ -136,13 +169,25 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
   };
   const maj = (champ, valeur) => setForm((f) => ({ ...f, [champ]: valeur }));
   const majP = (champ, valeur) => setForm((f) => ({ ...f, parametres: { ...f.parametres, [champ]: valeur } }));
-  const changerType = (type) => setForm((f) => ({
-    ...f,
-    type,
-    portTcp: PORTS_DEFAUT[type] ?? (PORTS_DEFAUT[f.type] ? 502 : f.portTcp),
-    hote: RESEAU.includes(type) === RESEAU.includes(f.type) ? f.hote : '',
-    mots: type === 'MQTT' && f.mots === vide.mots ? '' : (type !== 'MQTT' && !f.mots ? vide.mots : f.mots),
-  }));
+  const changerType = (type) => setForm((f) => {
+    const hote = RESEAU.includes(type) === RESEAU.includes(f.type) ? f.hote : '';
+    return {
+      ...f,
+      type,
+      portTcp: PORTS_DEFAUT[type] ?? (PORTS_DEFAUT[f.type] ? 502 : f.portTcp),
+      hote: type === 'SNMP' && !hote ? ipConnexion : hote,
+      mots: type === 'MQTT' && f.mots === vide.mots ? '' : (type !== 'MQTT' && !f.mots ? vide.mots : f.mots),
+      ...(type === 'SNMP' ? {
+        parametres: { communaute: 'public', ...f.parametres },
+        intervalleSecondes: f.intervalleSecondes === vide.intervalleSecondes ? 60 : f.intervalleSecondes,
+      } : {}),
+    };
+  });
+  // OID tout prêt : reprend aussi son unité si elle n'est pas déjà saisie
+  const choisirOid = (oid) => setForm((f) => {
+    const o = OIDS_SNMP.find((x) => x.oid === oid);
+    return { ...f, parametres: { ...f.parametres, oid }, unite: o && !f.unite ? o.unite : f.unite };
+  });
 
   const enregistrer = async (e) => {
     e.preventDefault();
@@ -314,6 +359,29 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
             <div className="eq-lia-grille">{champsLimites()}</div>
           </>
         );
+      case 'SNMP': {
+        const preset = OIDS_SNMP.some((o) => o.oid === form.parametres.oid) ? form.parametres.oid : '';
+        return (
+          <>
+            <div className="eq-lia-grille">
+              {champ(`${t('Adresse IP de l’appareil')} *`, entree('hote', { placeholder: ipConnexion || '192.168.0.50' }))}
+              {champ(t('Valeur à lire'), (
+                <select value={preset} onChange={(e) => (e.target.value ? choisirOid(e.target.value) : majP('oid', ''))}>
+                  <option value="">{t('Autre OID (saisie libre)')}</option>
+                  {OIDS_SNMP.map((o) => <option key={o.oid} value={o.oid}>{t(o.label)} ({o.unite})</option>)}
+                </select>
+              ))}
+              {champ(`${t('OID')} *`, entreeP('oid', { placeholder: '1.3.6.1.2.1.33.1.2.4.0' }))}
+            </div>
+            {!form.hote && ipConnexion && (
+              <button type="button" className="eq-lien-bouton" onClick={() => maj('hote', ipConnexion)}>
+                {t('Reprendre l’adresse de la connexion réseau ({ip})', { ip: ipConnexion })}
+              </button>
+            )}
+            <div className="eq-lia-grille">{champsLimites()}</div>
+          </>
+        );
+      }
       default:
         return null;
     }
@@ -402,10 +470,44 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
             {champIntervalle()}
           </div>
         );
+      case 'SNMP':
+        return (
+          <div className="eq-lia-grille">
+            {champ(t('Port'), entree('portTcp', { type: 'number' }))}
+            {champ(t('Communauté (SNMP v2c)'), entreeP('communaute', { placeholder: 'public', autoComplete: 'off' }))}
+            {champ(t('Échelle'), entree('echelle', { type: 'number', step: 'any' }))}
+            {champIntervalle()}
+          </div>
+        );
       default:
         return null;
     }
   };
+
+  const auto = identites.filter(estSurveillanceAuto);
+  const lignesAuto = auto.map((i) => {
+    const erreurUsb = i.source === 'USB' && i.details?.etat === 'ERREUR';
+    const ton = erreurUsb ? 'alerte' : 'ok';
+    const ip = i.details?.adresseIp;
+    return (
+      <li key={`auto-${i.id}`} className={`eq-ton--${ton} eq-lia-auto`}>
+        <div className="eq-lia-tete">
+          <strong>{i.source === 'SNMP' ? t('Appareil réseau surveillé') : t('Appareil USB surveillé')}</strong>
+          <span className="eq-lia-badges">
+            <span className="eq-lia-badge-auto" title={t('Créée automatiquement à la validation de l’appareil')}>{t('Auto')}</span>
+            <Pastille ton={ton}>{erreurUsb ? t('En erreur') : t('Surveillé')}</Pastille>
+          </span>
+        </div>
+        <span className="eq-lia-detail">{[nomAppareil(i), ip, t('agent {nom}', { nom: i.agentNom })].filter(Boolean).join(' · ')}</span>
+        <span className="eq-lia-etat">
+          {[i.source === 'SNMP'
+            ? t('Ping, syslog et traps SNMP de cette adresse remontent en alertes')
+            : t('Alerte si l’appareil est débranché ou en erreur'),
+          i.derniereDetection ? t('vu {d}', { d: ilYaPrecis(i.derniereDetection) }) : null].filter(Boolean).join(' · ')}
+        </span>
+      </li>
+    );
+  });
 
   const formulaire = form && (
     <form className="eq-doc-form eq-lia-form" onSubmit={enregistrer} noValidate>
@@ -418,7 +520,9 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
         ) : entree('agentNom', { placeholder: 'agent-atelier-1' }))}
         {champ(`${t('Type de liaison')} *`, (
           <select value={form.type} onChange={(e) => changerType(e.target.value)}>
-            {TYPES_LIAISON.map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}
+            {/* type décoché dans les Paramètres : masqué, sauf celui de la liaison en cours de modification */}
+            {TYPES_LIAISON.filter((x) => !typesMasques.includes(x.value) || x.value === form.type)
+              .map((x) => <option key={x.value} value={x.value}>{t(x.label)}</option>)}
           </select>
         ))}
         {champ(t('Libellé'), entree('libelle', { placeholder: t('Ex. sonde température cuve') }))}
@@ -493,7 +597,7 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
     >
       {chargement ? (
         <p className="eq-vide-texte"><Loader2 size={15} className="eq-tourne" /> {t('Chargement…')}</p>
-      ) : form ? formulaire : liaisons.length === 0 ? (
+      ) : form ? formulaire : liaisons.length === 0 && lignesAuto.length === 0 ? (
         <p className="eq-vide-texte">{t('Machine sans adresse IP ? Reliez-la à l’agent de terrain : USB, RS232, RS485, Modbus, Zigbee, Bluetooth, MQTT, HL7, BACnet ou OPC UA.')}</p>
       ) : (
         <ul className="eq-lia-liste">
@@ -503,7 +607,10 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
               <li key={l.id} className={`eq-ton--${et.ton}`}>
                 <div className="eq-lia-tete">
                   <strong>{l.libelle || t(libelleType(l.type))}</strong>
-                  <Pastille ton={et.ton}>{t(et.label)}</Pastille>
+                  <span className="eq-lia-badges">
+                    {estLiaisonAuto(l, identites) && <span className="eq-lia-badge-auto" title={t('Créée automatiquement à la validation de l’appareil')}>{t('Auto')}</span>}
+                    <Pastille ton={et.ton}>{t(et.label)}</Pastille>
+                  </span>
                 </div>
                 <span className="eq-lia-detail">{[l.libelle ? t(libelleType(l.type)) : null, resumeLiaison(l), t('agent {nom}', { nom: l.agentNom })].filter(Boolean).join(' · ')}</span>
                 {(l.dernierMessage || l.derniereLecture) && (
@@ -534,6 +641,7 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
               </li>
             );
           })}
+          {lignesAuto}
         </ul>
       )}
       {erreur && !form && <p className="eq-erreur" role="alert">{erreur}</p>}

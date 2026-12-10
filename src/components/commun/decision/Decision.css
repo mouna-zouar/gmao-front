@@ -24,6 +24,14 @@
 }
 .dec-conseil__fleche svg { transition: transform .2s; }
 .dec-conseil.is-ferme { padding-block: 12px; }
+/* Bandeau fermé : une seule ligne compacte (surtitre + titre côte à côte) */
+.dec-conseil.is-ferme { padding: 7px 12px; border-radius: 10px; }
+.dec-conseil.is-ferme .dec-conseil__bascule { gap: 10px; }
+.dec-conseil.is-ferme .dec-conseil__icone { width: 28px; height: 28px; border-radius: 8px; }
+.dec-conseil.is-ferme .dec-conseil__icone svg { width: 16px; height: 16px; }
+.dec-conseil.is-ferme .dec-conseil__entete { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: 10px; }
+.dec-conseil.is-ferme .dec-conseil__entete .dec-conseil__titre { margin: 0; font-size: 0.9rem; }
+.dec-conseil.is-ferme .dec-conseil__fleche { width: 26px; height: 26px; border-radius: 7px; }
 .dec-conseil__corps { margin-top: 12px; padding-inline-start: 52px; }
 .dec-conseil__icone {
   display: grid; place-items: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 11px;

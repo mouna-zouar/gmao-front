@@ -43,6 +43,9 @@ import lectureService from '../../../services/lectureService';
 import EtatLecture from '../../commun/EtatLecture';
 import { DROITS, DROITS_ACTIONS_RECLAMATION, useDroits } from '../../../constants/privileges';
 import { ETAT_REC, actionsPossibles, estAffectee, membresGroupe, reclamationVerrouillee, nomTechnicien, TYPES_HISTORIQUE } from './ReclamationActions';
+import { BadgeAuto, BlocDetection } from './DetectionAffichage';
+import { bonsOrigine } from './detection';
+import bonMaintenanceService from '../../../services/Bonmaintenanceservice';
 import lotArticleImmobilistationService from '../../../services/Lotarticleimmobilistationservice';
 import { t, tp, locale } from '../../../i18n';
 import { imprimerFiche } from '../../../utils/imprimerListe';
@@ -278,6 +281,18 @@ export default function ReclamationDetails({
   const [historique, setHistorique] = useState(null);
   const [lecture, setLecture] = useState(null);
   const titreRef = useRef(null);
+  // Réclamation automatique : bons qui l'ont déclenchée (affichés à part des bons liés)
+  const origines = bonsOrigine(reclamation).filter((o) => !bons.some((b) => Number(b.id) === o.bonId));
+  const clesOrigines = origines.map((o) => o.bonId).join(',');
+  const [infosOrigines, setInfosOrigines] = useState({});
+  useEffect(() => {
+    const ids = clesOrigines ? clesOrigines.split(',').map(Number) : [];
+    if (ids.length === 0) return undefined;
+    let annule = false;
+    Promise.all(ids.map((id) => bonMaintenanceService.getById(id).then((b) => [id, b]).catch(() => [id, null])))
+      .then((liste) => { if (!annule) setInfosOrigines(Object.fromEntries(liste)); });
+    return () => { annule = true; };
+  }, [clesOrigines]);
 
   useEffect(() => {
     const id = reclamation?.id;
@@ -495,7 +510,7 @@ export default function ReclamationDetails({
   ];
   const ONGLETS = [
     { key: 'signalement', icon: FileText, label: t("Signalement") },
-    { key: 'bon', icon: Wrench, label: t("Bon de maintenance"), n: bons.length },
+    { key: 'bon', icon: Wrench, label: t("Bon de maintenance"), n: bons.length + origines.length },
     { key: 'historique', icon: History, label: t("Historique"), n: historique?.length ?? null },
     { key: 'chat', icon: MessageCircle, label: t("Discussion"), n: null },
   ];
@@ -551,6 +566,33 @@ export default function ReclamationDetails({
                 })}
               </ul>
             )}
+            {origines.length > 0 && (
+              <section className="rcz-bons-origine" aria-label={t('Bons à l’origine de la demande')}>
+                <h4>{t('Bons à l’origine de la demande')}</h4>
+                <ul className="rcz-bons-liste">
+                  {origines.map((o) => {
+                    const b = infosOrigines[o.bonId];
+                    const eb = b ? ETAT_BON_EN_CLAIR[b.etat] : null;
+                    return (
+                      <li key={o.bonId}>
+                        <button type="button" className="rcz-bon" onClick={() => onOuvrirBon?.(b || { id: o.bonId, num: o.bonNum })}>
+                          <Wrench size={16} className="bmz-rubrique-icone" />
+                          <span className="rcz-bon-texte">
+                            <span className="rcz-bon-num">{b?.num || o.bonNum || t('Bon #{id}', { id: o.bonId })}</span>
+                            {b?.titre && <span className="rcz-bon-titre">{b.titre}</span>}
+                            {o.constats.map((c, i) => (
+                              <span key={`${c.date}-${i}`} className="rcz-bon-constat" dir="auto">{c.texte}</span>
+                            ))}
+                          </span>
+                          {eb && <span className={`bmz-etat bmz-point--${pointTon(eb.ton)}`}>{t(eb.texte)}</span>}
+                          <ChevronRight size={15} className="bmz-fleche" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
           </>
         );
       case 'historique':
@@ -586,6 +628,7 @@ export default function ReclamationDetails({
         return (
           <>
             <p className="rcz-description">{reclamation.description || t("Aucune description n’a été saisie.")}</p>
+            <BlocDetection reclamation={reclamation} />
             {reclamation.etat === ETAT.ANNULEE && (reclamation.motifAnnulation || reclamation.motifRejet) && (
               <p className="rcz-rejet"><AlertTriangle size={15} /> <span><strong>{t("Motif d’annulation")} :</strong> {reclamation.motifAnnulation || reclamation.motifRejet}</span></p>
             )}
@@ -622,6 +665,7 @@ export default function ReclamationDetails({
           <div className="bmz-identite-haut">
             <span className="bmz-num">{reclamation.num || t('Réclamation #{id}', { id: reclamation.id })}</span>
             <span className={`bmz-etat bmz-point--${pointTon(etatClair.ton)}`}>{t(etatClair.texte)}</span>
+            <BadgeAuto reclamation={reclamation} />
             {verrouillee && (
               <span className="bmz-lecture-seule" title={t('Cette réclamation est résolue, clôturée ou annulée : elle ne peut plus être modifiée.')}>
                 <Lock size={12} aria-hidden="true" /> {t('Lecture seule')}

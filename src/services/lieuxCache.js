@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { obtenirCarteLieux, perimerReferentiel } from '../store/referentiels';
+import authService from './Authservice';
 
 export function carteLieux() {
   return obtenirCarteLieux();
@@ -56,6 +58,29 @@ export function cheminLieu(carte, lieuId) {
   const vus = new Set();
   for (let l = parId.get(Number(lieuId)); l && !vus.has(l.id); l = parId.get(l.parentId)) { vus.add(l.id); noms.unshift(l.nom); }
   return noms.join(' › ');
+}
+
+// Lieu du service de l'utilisateur connecté (lieu de type SERVICE de préférence), pour pré-remplir les formulaires
+export function lieuDuService(carte, serviceId) {
+  if (serviceId == null) return null;
+  const lieux = (carte?.lieux ?? []).filter((l) => l.serviceId != null && String(l.serviceId) === String(serviceId));
+  return (lieux.find((l) => l.type === 'SERVICE') || lieux[0])?.id ?? null;
+}
+
+// Hook : { pret, lieuId } — pret passe à vrai quand la carte des lieux est lue (immédiat si elle est déjà en cache)
+export function useLieuUtilisateur(actif) {
+  const serviceId = actif ? authService.getContexteMetier()?.serviceId ?? null : null;
+  const [etat, setEtat] = useState({ pour: null, lieuId: null });
+  useEffect(() => {
+    if (serviceId == null || etat.pour === serviceId) return undefined;
+    let annule = false;
+    carteLieux()
+      .then((carte) => { if (!annule) setEtat({ pour: serviceId, lieuId: lieuDuService(carte, serviceId) }); })
+      .catch(() => { if (!annule) setEtat({ pour: serviceId, lieuId: null }); });
+    return () => { annule = true; };
+  }, [serviceId, etat.pour]);
+  if (serviceId == null) return { pret: true, lieuId: null };
+  return { pret: etat.pour === serviceId, lieuId: etat.pour === serviceId ? etat.lieuId : null };
 }
 
 export const champLieu = (extra = {}) => ({

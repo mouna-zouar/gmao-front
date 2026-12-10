@@ -15,6 +15,7 @@ import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import VehiculeMaintenanceTypesSettings from './VehiculeMaintenanceTypesSettings';
 import VehiculeKilometrageHistorique from './VehiculeKilometrageHistorique';
 import ColumnSettingsModal from '../../../ui/modals/ColumnSettingsModal';
+import { decaler, deplacerDans, ecrireOrdre, lireOrdre, ordonnerSelon, useGlisserColonnes } from '../../../commun/glisserColonnes';
 import PageModal from '../../../ui/modals/PageModal';
 import VehiculeCouts from '../VehiculeCouts/VehiculeCouts';
 import { VehiculeCoutOnglet } from '../VehiculeCouts/VehiculeCoutDetail';
@@ -74,6 +75,8 @@ const ETAT_TARGET_ICON = {
 };
 
 
+// ordre des colonnes choisi par l'utilisateur (glisser-déposer), gardé dans le navigateur
+const CLE_ORDRE_COLONNES = 'gmao.colonnes.vehicules.ordre';
 const VEHICULE_COLUMNS_DEFAULT = [
   { key: 'matricule',   label: 'Matricule',   visible: true,  searchable: true  },
   { key: 'marque',      label: 'Marque',      visible: true,  searchable: true  },
@@ -117,7 +120,7 @@ export default function VehiculesPage() {
 
   const [alertesMaintenance, setAlertesMaintenance] = useState({});
 
-  const [columnSettings, setColumnSettings] = useState(VEHICULE_COLUMNS_DEFAULT);
+  const [columnSettings, setColumnSettings] = useState(() => ordonnerSelon(VEHICULE_COLUMNS_DEFAULT, lireOrdre(CLE_ORDRE_COLONNES), (c) => c.key));
   const [showColumnSettings, setShowColumnSettings] = useState(false);
   const [columnSettingsInstanceKey, setColumnSettingsInstanceKey] = useState(0);
 
@@ -522,6 +525,23 @@ export default function VehiculesPage() {
     },
   };
 
+  // déplacement des colonnes : en-têtes glissés dans le tableau ou fenêtre « Paramètres des colonnes »
+  const deplacerColonne = (de, vers) => setColumnSettings((prev) => {
+    const n = deplacerDans(prev, de, vers, (c) => c.key);
+    ecrireOrdre(CLE_ORDRE_COLONNES, n.map((c) => c.key));
+    return n;
+  });
+  const decalerColonne = (cle, sens) => setColumnSettings((prev) => {
+    const n = decaler(prev, cle, sens, (c) => c.key);
+    ecrireOrdre(CLE_ORDRE_COLONNES, n.map((c) => c.key));
+    return n;
+  });
+  const ordreOrigine = () => {
+    ecrireOrdre(CLE_ORDRE_COLONNES, null);
+    setColumnSettings((prev) => ordonnerSelon(prev, VEHICULE_COLUMNS_DEFAULT.map((c) => c.key), (c) => c.key));
+  };
+  const glisserEntete = useGlisserColonnes(deplacerColonne);
+
   const visibleColumns = columnSettings.filter((c) => c.visible);
 
   if (viewMode === 'details' && selectedVehicule) {
@@ -843,7 +863,7 @@ export default function VehiculesPage() {
               {visibleColumns.map((c) => {
                 const def = TABLE_COLUMNS_DEF[c.key];
                 if (!def) return null;
-                return <th key={c.key}>{t(def.label)}</th>;
+                return <th key={c.key} {...glisserEntete(c.key)}>{t(def.label)}</th>;
               })}
             </tr>
           </thead>
@@ -945,6 +965,9 @@ export default function VehiculesPage() {
         type="vehicule"
         columns={columnSettings}
         onToggleVisibility={toggleColumnVisibility}
+        onMove={deplacerColonne}
+        onMoveStep={decalerColonne}
+        onResetOrder={ordreOrigine}
         onToggleSearch={toggleColumnSearchability}
       />
     </div>

@@ -2591,3 +2591,79 @@ button {
   background: var(--sm-bg, var(--g-slate-50, #f6f8fa));
   color: var(--sm-c, var(--g-slate-600, #4f5f68));
 }
+
+/* Barre fermée : nom sous chaque icône */
+.sidebar--closed .nav-item-wrap { margin-bottom: 15px; }
+.sidebar--closed .nav-item__mini-label {
+  position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
+  width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
+  font-size: 9.5px; font-weight: 600; line-height: 1.2; letter-spacing: 0; color: rgba(255, 255, 255, .88); pointer-events: none;
+}
+.sidebar--closed .nav-item--icon-only:hover .nav-item__mini-label { transform: translateX(-50%) scale(.94); }
+
+/* Choix du module : GMAO ou Parc */
+.sidebar__modules { display: flex; gap: 4px; margin: 6px 12px 10px; padding: 3px; border-radius: 10px; background: var(--g-slate-100, #f1f5f9); }
+.sidebar__module {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--g-slate-500, #64748b); font: 800 11px var(--g-police, inherit); letter-spacing: .1em; text-transform: uppercase; cursor: pointer;
+}
+.sidebar__module.is-actif { background: #fff; color: var(--g-slate-900, #0f172a); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+
+/* Barre fermée : deux tuiles avec icône, la tuile active est blanche */
+.sidebar__modules--mini {
+  flex-direction: column; align-items: center; gap: 8px; width: auto; margin: 8px 0 6px; padding: 0 0 12px; border-radius: 0;
+  background: none; border-bottom: 1px solid rgba(255, 255, 255, .16);
+}
+.sidebar__modules--mini .sidebar__module {
+  flex: none; flex-direction: column; gap: 3px; width: 52px; height: 52px; padding: 0; border: 1px solid rgba(255, 255, 255, .28); border-radius: 15px;
+  background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .85); font-size: 8.5px; letter-spacing: .12em;
+  transition: background .2s, color .2s, transform .2s;
+}
+.sidebar__modules--mini .sidebar__module:hover { background: rgba(255, 255, 255, .18); transform: translateY(-1px); }
+.sidebar__modules--mini .sidebar__module.is-actif {
+  border-color: transparent; background: rgba(255, 255, 255, .98); color: var(--g-slate-900, #0f172a);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, .45), 0 8px 18px rgba(0, 0, 0, .28);
+}
+
+/* Notifications : à traiter / toutes */
+.notif-dropdown__onglets { display: flex; gap: 4px; margin: 0 12px 6px; padding: 3px; border-radius: 9px; background: var(--g-slate-100, #f1f5f9); }
+.notif-dropdown__onglets button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 28px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--g-slate-600, #475569); font: 600 12.5px var(--g-police, inherit); cursor: pointer;
+}
+.notif-dropdown__onglets button span { min-width: 18px; padding: 0 5px; border-radius: 999px; background: rgba(15, 23, 42, .08); font-size: 11px; line-height: 17px; }
+.notif-dropdown__onglets button.is-actif { background: #fff; color: var(--g-slate-900, #0f172a); box-shadow: 0 1px 2px rgba(15, 23, 42, .1); }
+
+/* Choix du module GMAO / Parc dans la barre du haut (à côté de la pastille Agents) */
+.navbar__modules { display: inline-flex; align-items: center; gap: 2px; height: 34px; padding: 2px; border-radius: 999px; background: var(--g-slate-100, #f1f5f9); border: 1px solid var(--g-slate-200, #e2e8f0); }
+.navbar__module {
+  display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 0; border-radius: 999px;
+  background: transparent; font: 700 12px var(--g-police, inherit); letter-spacing: .02em; text-transform: uppercase; color: var(--g-slate-500, #64748b); cursor: pointer; transition: background .15s, color .15s;
+}
+.navbar__module:hover { color: var(--g-slate-800, #1e293b); }
+.navbar__module.is-actif { background: var(--g-blanc, #fff); color: var(--g-brand-700, #0e7490); box-shadow: 0 1px 2px rgba(15, 23, 42, .12); }
+.navbar__module:focus-visible { outline: 2px solid var(--g-brand-500, #0794a4); outline-offset: 1px; }
+@media (max-width: 900px) { .navbar__module span { display: none; } .navbar__module { padding: 0 9px; } }
+/* le fil d'Ariane reste sur une ligne malgré le choix du module dans la barre */
+.navbar__breadcrumb-current, .navbar__breadcrumb-parent { white-space: nowrap; }
+
+/* Pastille des agents de terrain dans la barre du haut */
+.navbar__agents {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border-radius: 999px; border: 1px solid;
+  font: 700 12px var(--g-police, inherit); text-decoration: none; white-space: nowrap; transition: transform .15s;
+}
+.navbar__agents b { font-variant-numeric: tabular-nums; }
+.navbar__agents:hover { transform: translateY(-1px); }
+.navbar__agents--ok { background: var(--g-emerald-50, #ecfdf5); border-color: var(--g-emerald-200, #a7f3d0); color: var(--g-emerald-700, #047857); }
+.navbar__agents--ko { background: var(--g-red-50, #fef2f2); border-color: var(--g-red-200, #fecaca); color: var(--g-red-700, #b91c1c); }
+@media (max-width: 900px) { .navbar__agents span { display: none; } }
+
+/* Retour au tableau de bord (page ouverte depuis un tableau de bord) */
+.navbar__retour-tableau {
+  display: inline-flex; align-items: center; gap: 6px; margin-inline-end: 6px;
+  padding: 5px 11px; border-radius: 999px; white-space: nowrap;
+  background: var(--g-teal-50, #f0fdfa); border: 1px solid var(--g-teal-200, #99f6e4);
+  color: var(--g-teal-800, #115e59); font-size: 0.8rem; font-weight: 600; text-decoration: none;
+}
+.navbar__retour-tableau:hover { background: var(--g-teal-100, #ccfbf1); }
+.navbar__retour-tableau:focus-visible { outline: 2px solid var(--g-teal-600, #0d9488); outline-offset: 2px; }

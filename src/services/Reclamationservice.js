@@ -50,6 +50,28 @@ const reclamationService = {
     return data;
   },
 
+  // Réclamations automatiques (file « À valider ») : corps { ids, motif, auteurId, auteurNom }
+  async validerLot(corps) {
+    const { data } = await api.patch('/reclamation/lot/valider', corps);
+    return data;
+  },
+
+  async rejeterLot(corps) {
+    const { data } = await api.patch('/reclamation/lot/rejeter', corps);
+    return data;
+  },
+
+  /** Technicien conseillé (affectation automatique) : { mode, choix: { personnelId, nom, raisons, raisonRefus } } */
+  async technicienConseille(id) {
+    const { data } = await api.get(`/reclamation/${id}/technicien-conseille`);
+    return data;
+  },
+
+  async nombreAValider() {
+    const { data } = await api.get('/reclamation/a-valider/nombre');
+    return data?.nombre ?? 0;
+  },
+
   async prendreEnCharge(id, corps = {}) {
     const { data } = await api.patch(`/reclamation/${id}/prendre-en-charge`, corps);
     return data;

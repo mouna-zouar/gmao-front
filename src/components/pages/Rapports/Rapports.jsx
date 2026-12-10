@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  ChartColumn, ChartLine, Copy, FileChartColumn, FileSpreadsheet, Filter, Loader2, Play, Plus, Printer, Save, Table2, Trash2, X,
+  ChartColumn, ChartLine, Copy, FileSpreadsheet, Filter, Loader2, Play, Plus, Printer, Save, Table2, Trash2, X,
 } from 'lucide-react';
 import rapportService from '../../../services/rapportService';
 import { exporterExcel } from '../../../utils/exportExcel';
@@ -201,19 +201,18 @@ export default function Rapports() {
   const colonnesDetail = def.colonnes.length ? def.colonnes : (source?.colonnes || []).map((c) => c.cle);
 
   return (
-    <div className="rp-page">
-      <div className="rp-barre">
-        <FileChartColumn size={22} className="rp-barre__icone" aria-hidden="true" />
-        <h1>{t('Rapports')}</h1>
-        <select value={rapport?.id || ''} onChange={(e) => ouvrir(e.target.value)} aria-label={t('Rapport enregistré')} className="rp-select-rapport">
-          <option value="">{t('Nouveau rapport')}</option>
-          {enregistres.map((r) => <option key={r.id} value={r.id}>{r.nom}{r.partage ? ` · ${t('partagé')}` : ''}{r.modifiable ? '' : ` · ${r.auteurNom || ''}`}</option>)}
-        </select>
-        <div className="rp-barre__actions">
-          <button type="button" className="rp-btn" onClick={() => { setRapport(null); setDef(nouvelleDefinition(def.source)); setResultat(null); }}><Plus size={15} /> {t('Nouveau')}</button>
-          <button type="button" className="rp-btn" onClick={() => setEnregistrement(rapport?.modifiable === false ? { copie: true } : { copie: false })}><Save size={15} /> {t('Enregistrer')}</button>
-          {rapport && <button type="button" className="rp-btn" onClick={() => setEnregistrement({ copie: true })}><Copy size={15} /> {t('Enregistrer sous')}</button>}
-          {rapport?.modifiable && <button type="button" className="rp-btn rp-btn--danger" onClick={supprimer}><Trash2 size={15} /> {t('Supprimer')}</button>}
+    <div className="cl-page rp-page">
+      {/* barre d'actions comme les autres pages ; le titre est dans le fil d'Ariane */}
+      <div className="cl-actions rp-actions">
+        <button type="button" className="cl-action cl-action--principal" onClick={() => { setRapport(null); setDef(nouvelleDefinition(def.source)); setResultat(null); }}><Plus size={18} /> <span>{t('Nouveau')}</span></button>
+        <button type="button" className="cl-action" onClick={() => setEnregistrement(rapport?.modifiable === false ? { copie: true } : { copie: false })}><Save size={18} /> <span>{t('Enregistrer')}</span></button>
+        <button type="button" className="cl-action" disabled={!rapport} onClick={() => setEnregistrement({ copie: true })}><Copy size={18} /> <span>{t('Enregistrer sous')}</span></button>
+        <button type="button" className="cl-action cl-action--supprimer" disabled={!rapport?.modifiable} onClick={supprimer}><Trash2 size={18} /> <span>{t('Supprimer')}</span></button>
+        <div className="cl-actions__fin">
+          <select value={rapport?.id || ''} onChange={(e) => ouvrir(e.target.value)} aria-label={t('Rapport enregistré')} className="rp-select-rapport">
+            <option value="">{t('Nouveau rapport')}</option>
+            {enregistres.map((r) => <option key={r.id} value={r.id}>{r.nom}{r.partage ? ` · ${t('partagé')}` : ''}{r.modifiable ? '' : ` · ${r.auteurNom || ''}`}</option>)}
+          </select>
         </div>
       </div>
 
@@ -302,7 +301,7 @@ export default function Rapports() {
             ))}
             <button type="button" className="rp-puce rp-puce--ajout" onClick={() => setFiltreOuvert({})}><Plus size={13} /> {t('Filtre')}</button>
           </div>
-          <button type="button" className="rp-btn rp-btn--principal" disabled={calcul || !source} onClick={() => executer(def)}>
+          <button type="button" className="cl-action cl-action--principal" disabled={calcul || !source} onClick={() => executer(def)}>
             {calcul ? <Loader2 size={15} className="rp-tourne" /> : <Play size={15} />} {t('Afficher')}
           </button>
         </div>
@@ -326,8 +325,10 @@ export default function Rapports() {
                 <button type="button" className={affichage === 'courbe' ? 'is-actif' : ''} onClick={() => maj('affichage', 'courbe')} aria-label={t('Courbe')} title={t('Courbe')}><ChartLine size={15} /></button>
               </div>
             )}
-            <button type="button" className="rp-btn" onClick={exporter}><FileSpreadsheet size={15} /> {t('Excel')}</button>
-            <button type="button" className="rp-btn" onClick={() => window.print()}><Printer size={15} /> {t('Imprimer')}</button>
+            <div className="cl-icones">
+              <button type="button" onClick={exporter} title={t('Exporter en Excel')} aria-label={t('Exporter en Excel')}><FileSpreadsheet size={18} /></button>
+              <button type="button" onClick={() => window.print()} title={t('Imprimer')} aria-label={t('Imprimer')}><Printer size={18} /></button>
+            </div>
           </div>
 
           {affichage !== 'tableau' && (
@@ -337,8 +338,8 @@ export default function Rapports() {
             </>
           )}
           {(affichage === 'tableau' || def.mesures.length > 1) && (
-            <div className="rp-table-zone">
-              <table className="rp-table">
+            <div className="cl-table-cadre rp-table-zone">
+              <table className="cl-table rp-table">
                 <thead><tr>{resultat.colonnes.map((c) => <th key={c.cle} className={c.type === 'nombre' ? 'rp-num' : ''}>{entete(c)}</th>)}</tr></thead>
                 <tbody>
                   {resultat.lignes.length === 0 && <tr><td colSpan={resultat.colonnes.length} className="rp-vide">{t('Aucun résultat sur cette période.')}</td></tr>}

@@ -111,6 +111,34 @@ function CelluleCibles({ familles, equipements, nomFamille, nomEquipement }) {
 
 const nombre = (v, d = 1) => (v == null ? '' : Number(v).toLocaleString(locale(), { maximumFractionDigits: d }));
 
+// Fenêtre « Nouvelle formation » réutilisable ailleurs (dossier d'installation) : initiales pré-remplit la création ;
+// onEnregistre(formation) reçoit la formation créée ou modifiée.
+export function FormulaireFormation({ objet = null, initiales, onFermer, onEnregistre }) {
+  const executer = useExecuter();
+  return (
+    <ModaleFormulaire
+      ouvert
+      onFermer={onFermer}
+      icone={ICONES_MODULES.formations}
+      titres={{ creation: t('Nouvelle formation'), modification: t('Modifier la formation') }}
+      sousTitre={objet?.intitule || null}
+      sections={SECTIONS.map((s) => ({ ...s, label: t(s.label), description: t(s.description) }))}
+      champs={CHAMPS}
+      objet={objet}
+      initiales={initiales}
+      taille="lg"
+      etapes
+      libelleEnregistrer={objet ? t('Mettre à jour') : t('Créer la formation')}
+      onEnregistrer={async (payload) => {
+        const f = objet
+          ? await executer(modFormations.actions.modifier({ id: objet.id, donnees: payload }))
+          : await executer(modFormations.actions.creer(payload));
+        onEnregistre?.(f);
+      }}
+    />
+  );
+}
+
 export default function Formations() {
   const moduleFormations = useModule(modFormations);
   const executer = useExecuter();

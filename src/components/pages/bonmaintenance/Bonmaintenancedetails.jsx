@@ -1,6 +1,7 @@
-import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { DROITS, useDroits } from '../../../constants/privileges';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DROITS, droitPage, useDroits } from '../../../constants/privileges';
 import {
+  ArrowLeftRight,
   ArrowLeft,
   FileText,
   AlertCircle,
@@ -38,6 +39,7 @@ import {
   ListOrdered,
   Lock,
   BellOff,
+  XCircle,
 } from 'lucide-react';
 import { useCarteLieux } from '../../ui/FiltreLieu/FiltreLieu';
 import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
@@ -78,9 +80,11 @@ import {
 } from './BmdCommun';
 import { t, tp, locale } from '../../../i18n';
 import { imprimerFiche } from '../../../utils/imprimerListe';
+import { enteteImpression } from './circuitAchat';
 import './Bonmaintenancedetails.css';
 import './BmdEpure.css';
-import { ETAT, ETAPES_DEF, construireParcours } from './parcoursBon';
+import { ETAT, ETAPES_DEF, construireParcours, prochaineAction } from './parcoursBon';
+import MenuPlus from '../../commun/MenuPlus';
 import { FlowTab } from './onglets/FlowTab';
 import { ReparationEtapes, PanneauDelais, PanneauCout, InfosReclamation } from './PanneauxBon';
 import { useExecuter } from '../../../store/hooks';
@@ -97,6 +101,7 @@ function ChargementRubrique() {
 
 const BmdChat = lazy(() => import('./BmdChat'));
 const ModaleQrCode = lazy(() => import('../../ui/QrCode/ModaleQrCode'));
+const FormulairePret = lazy(() => import('../Prets/Prets').then((m) => ({ default: m.FormulairePret })));
 const Tracage3DTab = lazy(() => import('./Tracage3DTab'));
 const BmdRapport = lazy(() => import('./BmdRapport'));
 const RecapImmobilisation = lazy(() => import('./RecapImmobilisation'));
@@ -198,6 +203,19 @@ const ONGLETS_DOSSIER = GROUPES_RUBRIQUES.flatMap((g, i) => g.rubriques
 
 const CLES_ONGLETS = new Set(ONGLETS_DOSSIER.map((r) => r.key));
 
+// Barre du dossier : 6 onglets ; chacun regroupe une ou plusieurs rubriques (sélecteur à l'intérieur s'il y en a plusieurs)
+// Ordre : intervenants avant les tâches, rapport après le contrôle (avant : Rapport en premier).
+const ONGLETS_BARRE = [
+  { cle: 'diagnostic', label: 'Diagnostic', icon: Stethoscope, rubriques: ['diagnostic'] },
+  { cle: 'intervenants', label: 'Intervenants', titre: 'Intervenants et temps', icon: Users, rubriques: ['intervenants'] },
+  { cle: 'travaux', label: 'Tâches et pièces', icon: ClipboardList, rubriques: ['taches', 'documents'] },
+  { cle: 'validation', label: 'Contrôle', titre: 'Contrôle et remise en service', icon: ShieldCheck, rubriques: ['controle', 'remiseEnService'] },
+  { cle: 'rapport', label: 'Rapport', icon: FileCheck, rubriques: ['rapport'] },
+  { cle: 'echanges', label: 'Discussion', titre: 'Discussion et historique', icon: MessageCircle, rubriques: ['chat', 'commentaires', 'historique', 'tracage'] },
+];
+const RUBRIQUE_PAR_CLE = new Map(ONGLETS_DOSSIER.map((r) => [r.key, r]));
+const ongletDeRubrique = (cle) => ONGLETS_BARRE.find((o) => o.rubriques.includes(cle)) || ONGLETS_BARRE[0];
+
 const TITRES_TIROIR = {
   sla: { label: 'Délais', icon: Clock },
   cout: { label: 'Coût de la réparation', icon: Wallet },
@@ -247,12 +265,15 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
   const [loading, setLoading] = useState(!bonMaintenance);
   const [error, setError] = useState(null);
   const [tiroir, setTiroir] = useState(null);
-  const [ongletDossier, setOngletDossier] = useState({ key: ongletInitial && CLES_ONGLETS.has(ongletInitial) ? ongletInitial : 'rapport', form: false, version: 0 });
+  const [ongletDossier, setOngletDossier] = useState({ key: ongletInitial && CLES_ONGLETS.has(ongletInitial) ? ongletInitial : 'diagnostic', form: false, version: 0 });
   const refOnglets = useRef(null);
+  const [dernieresRubriques, setDernieresRubriques] = useState({});
   const [celebrer, celebrationElement] = useCelebration();
   const [impressionEnCours, setImpressionEnCours] = useState(false);
   const [nonLusChat, setNonLusChat] = useState(0);
   const [qrOuvert, setQrOuvert] = useState(false);
+  const [pretOuvert, setPretOuvert] = useState(false);
+  const [pretInfo, setPretInfo] = useState(null);
   const [editeurPiece, setEditeurPiece] = useState(null);
   const [versionDocuments, setVersionDocuments] = useState(0);
   const [rapportIa, setRapportIa] = useState(null);
@@ -448,6 +469,7 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
     if (CLES_ONGLETS.has(key)) {
       if (ongletDossier.key !== key) { chargerResume(); chargerSlaEtCout(); chargerNonLusChat(); }
       setOngletDossier((o) => ({ key, form, version: o.version + 1 }));
+      setDernieresRubriques((d) => ({ ...d, [ongletDeRubrique(key).cle]: key }));
       setTimeout(() => refOnglets.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
       return;
     }
@@ -476,7 +498,7 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
     );
   }
 
-  if (error || !bon) {
+  if (error || !bon || bon.id == null) {
     return (
       <div className="bmd-container bmx-page">
         <div className="bmx-erreur">
@@ -514,6 +536,12 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
     rapport: rapportIa?.contenu ? 1 : null,
   };
 
+  const ongletActif = ongletDeRubrique(ongletDossier.key);
+  const progressionFaite = Math.round((parcours.etapes.filter((e) => e.statut === 'fait').length / ETAPES_DEF.length) * 100);
+  const suivante = prochaineAction({ bon, parcours, intervenants: intervenantsFlow });
+  // bouton principal de l'en-tête : l'action attendue à l'étape en cours (rien sur un bon annulé ou terminé)
+  const actionSuivante = bon.etat !== ETAT.ANNULE && !parcours.cloture && suivante?.bouton ? suivante.bouton : null;
+  const ActionSuivanteIcone = suivante?.icon || ChevronRight;
   const nomEquipement = equipement?.designation || bon.titre || 'Équipement non renseigné';
   const urgenceTexte = bon.urgence ? ['Faible', 'Moyenne', 'Élevée'][bon.urgence - 1] : 'Non définie';
 
@@ -541,8 +569,10 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
       };
 
       const qr = await qrSvg(urlBon(id)).catch(() => null);
+      const societe = await enteteImpression().catch(() => null);
       imprimerFiche({
         qr,
+        societe,
         titre: nomEquipement === 'Équipement non renseigné' ? t(nomEquipement) : nomEquipement,
         sousTitre: t('Bon de maintenance'),
         reference: bon.num || t('Bon #{id}', { id: bon.id }),
@@ -719,11 +749,11 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
       case 'taches':
         return <TachesTab bonMaintenanceId={bon.id} defaultLotArticleImmobilistationId={bon.lotArticleImmobilistationId} autoOpenForm={auto} />;
       case 'intervenants':
-        return <IntervenantsTab bonMaintenanceId={bon.id} defaultLotArticleImmobilistationId={bon.lotArticleImmobilistationId} onBonMaybeChanged={rafraichirBon} onCelebrer={celebrer} autoOpenForm={auto} />;
+        return <IntervenantsTab bonMaintenanceId={bon.id} defaultLotArticleImmobilistationId={bon.lotArticleImmobilistationId} onBonMaybeChanged={rafraichirBon} onCelebrer={celebrer} autoOpenForm={auto} bonEtat={bon.etat} />;
       case 'controle':
         return <ControleEquipementTab bonMaintenanceId={bon.id} defaultLotArticleImmobilistationId={bon.lotArticleImmobilistationId} autoOpenForm={auto} />;
       case 'remiseEnService':
-        return <RemiseEnServiceTab bonMaintenanceId={bon.id} defaultLotArticleImmobilistationId={bon.lotArticleImmobilistationId} onBonMaybeChanged={rafraichirBon} onCelebrer={celebrer} autoOpenForm={auto} />;
+        return <RemiseEnServiceTab bonMaintenanceId={bon.id} defaultLotArticleImmobilistationId={bon.lotArticleImmobilistationId} onBonMaybeChanged={rafraichirBon} onCelebrer={celebrer} autoOpenForm={auto} bonEtat={bon.etat} />;
       case 'chat':
         return <BmdChat bonId={bon.id} onNonLusChange={setNonLusChat} />;
       case 'commentaires':
@@ -790,7 +820,12 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
             {verrouille && (
               <span className="bmz-lecture-seule" title={annule ? t('Ce bon est annulé : il ne peut plus être modifié.')
                 : bon.validationStatut === 'VALIDE'
-                  ? t('Ce bon est validé et archivé : il ne peut plus être modifié.') : t('Ce bon est effectué : il ne peut plus être modifié.')}>
+                  ? [
+                    t('Validé et archivé'),
+                    bon.validationParNom && t('Par {nom}', { nom: bon.validationParNom }),
+                    bon.dateValidation && new Date(bon.dateValidation).toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                    bon.validationCommentaire && `« ${bon.validationCommentaire} »`,
+                  ].filter(Boolean).join('\n') : t('Ce bon est effectué : il ne peut plus être modifié.')}>
                 <Lock size={12} aria-hidden="true" /> {bon.validationStatut === 'VALIDE' ? t('Archivé') : t('Lecture seule')}
               </span>
             )}
@@ -805,41 +840,31 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
         </div>
         <div className="bmz-actions">
           {bon.validationStatut === 'A_VALIDER' && <BoutonsDecision bon={bon} onMaj={() => rafraichirBon()} compact />}
-          <button type="button" className="bmz-btn" onClick={() => ouvrir('chat')}>
-            <MessageCircle size={16} /> <span>{t('Discuter')}</span>
-            {nonLusChat > 0 && <span className="bmz-pastille" aria-label={tp('message non lu', nonLusChat)}>{nonLusChat}</span>}
-          </button>
-          {bon.lotArticleImmobilistationId && (
-            <button type="button" className="bmz-btn" onClick={() => setRecapImmoOuvert(true)}
-              title={t('État, pannes, coûts, préventif et historique de l’équipement')}>
-              <ScanSearch size={16} /> <span>{t('Récap équipement')}</span>
+          {actionSuivante && (
+            <button type="button" className="bmz-btn bmz-btn--plein bmz-btn--libelle" onClick={() => ouvrir(actionSuivante.rubrique, !!actionSuivante.form)}>
+              <ActionSuivanteIcone size={16} aria-hidden="true" /> <span>{actionSuivante.label}</span>
             </button>
           )}
-          {aDroit(DROITS.BON_ARTICLES) && (
-          <button type="button" className="bmz-btn" onClick={() => setEditeurPiece('DEMANDE')} disabled={achatsBloques}
-            title={achatsBloques ? (annule ? t('Ce bon est annulé : il ne peut plus être modifié.') : t('Ce bon est effectué : plus de demande ni de commande possible.')) : t('Demande de fourniture')}>
-            <PackageSearch size={16} /> <span>{t('Demander')}</span>
-          </button>
-          )}
-          {aDroit(DROITS.BON_ARTICLES) && (
-          <button type="button" className="bmz-btn" onClick={() => setEditeurPiece('COMMANDE')} disabled={achatsBloques}
-            title={achatsBloques ? (annule ? t('Ce bon est annulé : il ne peut plus être modifié.') : t('Ce bon est effectué : plus de demande ni de commande possible.')) : t('Commande fournisseur')}>
-            <ShoppingCart size={16} /> <span>{t('Commander')}</span>
-          </button>
-          )}
-          <button type="button" className="bmz-btn" onClick={() => setQrOuvert(true)}>
-            <QrCode size={16} /> <span>{t('QR code')}</span>
-          </button>
-          <button type="button" className="bmz-btn" onClick={imprimerBon} disabled={impressionEnCours}>
+          <button type="button" className="bmz-btn bmz-btn--libelle" onClick={imprimerBon} disabled={impressionEnCours}>
             {impressionEnCours ? <Loader2 size={16} className="bmx-spin" /> : <Printer size={16} />}
             <span>{impressionEnCours ? t('Préparation…') : t('Imprimer')}</span>
           </button>
+          <MenuPlus className="bmz-plus" libelle={t('Plus d’actions sur le bon')} elements={[
+            { cle: 'chat', label: t('Discuter'), icone: MessageCircle, onClick: () => ouvrir('chat'), pastille: nonLusChat },
+            bon.lotArticleImmobilistationId && { cle: 'recap', label: t('Récap équipement'), icone: ScanSearch, onClick: () => setRecapImmoOuvert(true), titre: t('État, pannes, coûts, préventif et historique de l’équipement') },
+            aDroit(DROITS.BON_ARTICLES) && { cle: 'demande', label: t('Demande de fourniture'), icone: PackageSearch, onClick: () => setEditeurPiece('DEMANDE'), desactive: achatsBloques, titre: achatsBloques ? (annule ? t('Ce bon est annulé : il ne peut plus être modifié.') : t('Ce bon est effectué : plus de demande ni de commande possible.')) : undefined },
+            aDroit(DROITS.BON_ARTICLES) && { cle: 'commande', label: t('Commande fournisseur'), icone: ShoppingCart, onClick: () => setEditeurPiece('COMMANDE'), desactive: achatsBloques, titre: achatsBloques ? (annule ? t('Ce bon est annulé : il ne peut plus être modifié.') : t('Ce bon est effectué : plus de demande ni de commande possible.')) : undefined },
+            { cle: 'qr', label: t('QR code du bon'), icone: QrCode, onClick: () => setQrOuvert(true) },
+            aDroit(droitPage('/prets')) && { cle: 'pret', label: t('Prêter un appareil'), icone: ArrowLeftRight, onClick: () => setPretOuvert(true), titre: t('Confier un appareil de remplacement au service pendant la réparation') },
+          ]} />
         </div>
       </header>
 
       <section className="bmz-parcours" aria-label={t("Parcours de la réparation")}>
-        <ol className="bmz-ligne" style={{ '--bmz-p': progression / 100, '--bmz-nb': ETAPES_DEF.length }}>
-          {parcours.etapes.map((etape) => {
+        <ol className={`bmz-ligne${annule ? ' is-annule' : ''}`} style={{ '--bmz-p': (annule ? progressionFaite : progression) / 100, '--bmz-nb': ETAPES_DEF.length }}>
+          {parcours.etapes.map((e) => {
+            // bon annulé : aucune étape « en cours », les étapes non faites restent grisées
+            const etape = annule && e.statut !== 'fait' ? { ...e, statut: 'avenir' } : e;
             const IconStatut = etape.statut === 'fait' ? Check : etape.statut === 'probleme' ? AlertTriangle : etape.icon;
             return (
               <li key={etape.key} className={`bmz-etape is-${etape.statut}`}>
@@ -854,7 +879,7 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
           })}
         </ol>
         <span className="bmz-parcours-compte">
-          {parcours.cloture ? t('Terminé') : t('Étape {n} sur {total}', { n: Math.min(parcours.indexActuel + 1, ETAPES_DEF.length), total: ETAPES_DEF.length })}
+          {annule ? <span className="bmz-parcours-annule"><XCircle size={13} aria-hidden="true" /> {t('Annulé')}</span> : parcours.cloture ? t('Terminé') : t('Étape {n} sur {total}', { n: Math.min(parcours.indexActuel + 1, ETAPES_DEF.length), total: ETAPES_DEF.length })}
         </span>
       </section>
 
@@ -937,32 +962,48 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
 
       <section className="bmz-carte bmz-do" ref={refOnglets} aria-label={t('Dossier')}>
         <div className="bmz-do-barre" role="tablist" aria-label={t('Dossier')}>
-          {ONGLETS_DOSSIER.map((r) => {
-            const Icon = r.icon;
-            const n = compteurs[r.key];
-            const actif = ongletDossier.key === r.key;
+          {ONGLETS_BARRE.map((o) => {
+            const Icon = o.icon;
+            const actif = ongletActif.cle === o.cle;
+            const nChat = o.rubriques.includes('chat') ? (compteurs.chat || 0) : 0;
+            const n = nChat > 0 ? nChat : o.rubriques.reduce((acc, k) => (k === 'chat' || compteurs[k] == null ? acc : (acc ?? 0) + compteurs[k]), null);
             return (
-              <Fragment key={r.key}>
-                {r.debutGroupe && <span className="bmz-do-sep" aria-hidden="true" />}
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={actif}
-                  className={`bmz-do-onglet ${actif ? 'is-actif' : ''}`}
-                  onClick={() => ouvrir(r.key)}
-                  title={`${t(r.groupe)} · ${t(r.aide)}`}
-                >
-                  <Icon size={15} aria-hidden="true" />
-                  <span>{t(r.label)}</span>
-                  {n != null && (
-                    <span className={`bmz-nb ${r.key === 'chat' && n > 0 ? 'bmz-nb--alerte' : ''}`}
-                      title={r.key === 'chat' ? tp('message non lu', n) : undefined}>{n}</span>
-                  )}
-                </button>
-              </Fragment>
+              <button
+                key={o.cle}
+                type="button"
+                role="tab"
+                aria-selected={actif}
+                className={`bmz-do-onglet ${actif ? 'is-actif' : ''}`}
+                onClick={() => ouvrir(actif ? ongletDossier.key : (dernieresRubriques[o.cle] || o.rubriques[0]))}
+                title={[t(o.titre || o.label), ...o.rubriques.map((k) => t(RUBRIQUE_PAR_CLE.get(k)?.aide || ''))].filter(Boolean).join(' · ')}
+              >
+                <Icon size={15} aria-hidden="true" />
+                <span>{t(o.label)}</span>
+                {n != null && (
+                  <span className={`bmz-nb ${nChat > 0 ? 'bmz-nb--alerte' : ''}`}
+                    title={nChat > 0 ? tp('message non lu', nChat) : undefined}>{n}</span>
+                )}
+              </button>
             );
           })}
         </div>
+        {ongletActif.rubriques.length > 1 && (
+          <div className="bmz-do-sous" role="tablist" aria-label={t(ongletActif.titre || ongletActif.label)}>
+            {ongletActif.rubriques.map((k) => {
+              const r = RUBRIQUE_PAR_CLE.get(k);
+              if (!r) return null;
+              const Icon = r.icon;
+              const n = compteurs[k];
+              return (
+                <button key={k} type="button" role="tab" aria-selected={ongletDossier.key === k}
+                  className={`bmz-do-sous__btn ${ongletDossier.key === k ? 'is-actif' : ''}`} onClick={() => ouvrir(k)} title={t(r.aide)}>
+                  <Icon size={14} aria-hidden="true" /> {t(r.label.trim())}
+                  {n != null && <span className={`bmz-nb ${k === 'chat' && n > 0 ? 'bmz-nb--alerte' : ''}`}>{n}</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="bmz-do-contenu" role="tabpanel" key={`${ongletDossier.key}-${ongletDossier.version}`}>
           <fieldset className="bmz-verrou" disabled={enLectureSeule(ongletDossier.key)}>
             <Suspense fallback={<ChargementRubrique />}>{contenuRubrique(ongletDossier.key, ongletDossier.form)}</Suspense>
@@ -983,7 +1024,15 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
         <div key={`${tiroir?.key}-${tiroir?.form}`}>{contenuTiroir()}</div>
       </Tiroir>
 
+      {pretInfo && <p className="bmz-pret-info" role="status"><Check size={14} aria-hidden="true" /> {pretInfo}</p>}
       <Suspense fallback={null}>
+      {pretOuvert && (
+        <FormulairePret
+          preRempli={{ remplaceId: bon.lotArticleImmobilistationId || null, bonMaintenanceId: bon.id, bonNum: bon.num || '', lieuId: lieuDeLigne(carteLieux, bon.lieuId, bon.lotArticleImmobilistationId) ?? bon.lieuId ?? null }}
+          onFermer={() => setPretOuvert(false)}
+          onEnregistre={(p) => { setPretOuvert(false); setPretInfo(t('Prêt {n} créé : retrouvez-le dans Interventions › Appareils de prêt.', { n: p?.num || '' })); setTimeout(() => setPretInfo(null), 6000); }}
+        />
+      )}
       {recapImmoOuvert && bon.lotArticleImmobilistationId && (
         <RecapImmobilisation lotArticleImmobilistationId={bon.lotArticleImmobilistationId} bonCourantId={bon.id} onFermer={fermerRecapImmo} />
       )}

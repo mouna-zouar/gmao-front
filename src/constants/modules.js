@@ -3,7 +3,7 @@ import {
     ClipboardList, FolderKanban, Fuel, Gauge, GraduationCap, House, IdCard, LayoutDashboard, ListChecks, MapPin,
     MessageSquareWarning, MonitorDot, ShoppingCart, Navigation, Receipt, Route, Settings, ShieldAlert, SlidersHorizontal, Table2,
     Timer, TrendingUp, TriangleAlert, UserCheck, UserCog, UserRound, Wrench, ListOrdered, PackageX, Target, Ruler, Siren,
-    ClipboardCheck, Layers, FileChartColumn, FileUp,
+    ClipboardCheck, Layers, FileChartColumn, FileUp, PackageCheck, ArrowLeftRight,
 } from 'lucide-react';
 
 export const ICONES_MODULES = {
@@ -16,6 +16,8 @@ export const ICONES_MODULES = {
     tachesBons: ClipboardList,
     stock: PackageX,
     documentsAchat: ShoppingCart,
+    installations: PackageCheck,
+    prets: ArrowLeftRight,
     indicateurs: Target,
     metrologie: Ruler,
     materiovigilance: Siren,

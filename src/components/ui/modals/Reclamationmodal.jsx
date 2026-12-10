@@ -6,7 +6,7 @@ import VerificationsReclamation, { manqueVerifications, problemeRegle, reponsesC
 import authService from '../../../services/Authservice';
 import parametreService from '../../../services/parametreService';
 import { SOURCES_INFORMATION, optionsTypeEntretien } from '../../../constants/FicheIntervention';
-import { champLieu } from '../../../services/lieuxCache';
+import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
 import { t } from '../../../i18n';
 
 const NIVEAUX = [
@@ -93,11 +93,17 @@ export default function ReclamationModal({ isOpen, onClose, onSave, reclamation,
     return () => { annule = true; };
   }, [isOpen]);
 
+  // lieu pré-rempli avec celui du service de l'utilisateur (sauf si on part d'un équipement ou d'un lieu précis)
+  const lieuAuto = useLieuUtilisateur(isOpen && !isEditing && !valeursInitiales?.lotArticleImmobilistationId && !valeursInitiales?.lieuId);
   const initiales = useMemo(() => {
     if (isEditing) return null;
     const ctx = authService.getContexteMetier();
-    return { serviceId: ctx.serviceId, serviceNom: ctx.serviceNom || '', prestataireId: ctx.prestataireId, ...(valeursInitiales || {}) };
-  }, [isEditing, valeursInitiales, isOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    return {
+      serviceId: ctx.serviceId, serviceNom: ctx.serviceNom || '', prestataireId: ctx.prestataireId,
+      ...(lieuAuto.lieuId != null ? { lieuId: lieuAuto.lieuId } : {}),
+      ...(valeursInitiales || {}),
+    };
+  }, [isEditing, valeursInitiales, isOpen, lieuAuto.lieuId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const enregistrer = (payload, { creation }) => onSave({
     ...payload,
@@ -110,7 +116,7 @@ export default function ReclamationModal({ isOpen, onClose, onSave, reclamation,
 
   return (
     <ModaleFormulaire
-      ouvert={isOpen}
+      ouvert={isOpen && lieuAuto.pret}
       onFermer={onClose}
       icone={AlertCircle}
       titres={{ creation: 'Nouvelle réclamation', modification: 'Modifier la réclamation' }}

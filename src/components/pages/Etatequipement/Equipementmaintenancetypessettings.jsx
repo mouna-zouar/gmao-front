@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CalendarClock, Pause, RefreshCw, RotateCcw } from 'lucide-react';
+import { CalendarClock, ClipboardList, Pause, RefreshCw, Repeat, RotateCcw, Tag, Target, Zap } from 'lucide-react';
 import equipementMaintenanceService from '../../../services/equipementMaintenanceService';
 import { commePage, obtenirEquipements, obtenirGammes, obtenirReferentiel, obtenirServices } from '../../../store/referentiels';
 import { t, locale } from '../../../i18n';
@@ -21,6 +21,14 @@ const URGENCES = {
 };
 
 const BASES_RECALCUL = { 0: 'Date réelle', 1: 'Échéance théorique' };
+
+// étapes du formulaire, comme la réclamation
+const SECTIONS = [
+  { cle: 'identification', icone: Tag, label: 'Identification', description: 'Le nom du préventif tel qu’il apparaîtra sur les bons.' },
+  { cle: 'periodicite', icone: Repeat, label: 'Périodicité', description: 'Tous les combien, et quand l’alerte doit prévenir.' },
+  { cle: 'bon', icone: ClipboardList, label: 'Bon créé', description: 'L’urgence et la gamme du bon ouvert à chaque échéance.' },
+  { cle: 'cible', icone: Target, label: 'Équipements ciblés', description: 'Les équipements concernés : un lieu, une liste, ou tout le parc.' },
+];
 
 const idsEquipements = (tache) => (tache.lotArticleImmobilistationIds?.length
   ? tache.lotArticleImmobilistationIds
@@ -138,9 +146,10 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
   ];
 
   const champs = useMemo(() => [
-    { nom: 'code', label: 'Code', type: 'texte', requis: true, longueurMax: 50, section: 'identification', desactive: Boolean(fenetre.objet), transformer: (v) => String(v ?? '').trim().toUpperCase() },
-    { nom: 'libelle', label: 'Libellé', type: 'texte', requis: true, longueurMax: 255, section: 'identification' },
-    { nom: 'intervalleJours', label: 'Intervalle', unite: 'jours', type: 'nombre', requis: true, min: 1, section: 'periodicite' },
+    { nom: 'code', label: 'Code', type: 'texte', requis: true, longueurMax: 50, section: 'identification', desactive: Boolean(fenetre.objet), transformer: (v) => String(v ?? '').trim().toUpperCase(),
+      aide: fenetre.objet ? 'Le code ne se modifie pas après la création.' : 'Court et unique, en majuscules : ex. PREV-DEFIB.' },
+    { nom: 'libelle', label: 'Libellé', type: 'texte', requis: true, longueurMax: 255, section: 'identification', aide: 'Ex. Contrôle trimestriel des défibrillateurs.' },
+    { nom: 'intervalleJours', label: 'Intervalle', unite: 'jours', type: 'nombre', requis: true, min: 1, section: 'periodicite', aide: 'Un bon est créé à chaque échéance : 30 = tous les mois, 365 = tous les ans.' },
     { nom: 'seuilAlerteJours', label: "Marge d'alerte", unite: 'jours', type: 'nombre', min: 0, section: 'periodicite',
       aide: "Nombre de jours avant l'échéance où l'alerte apparaît. Doit être inférieur à l'intervalle.",
       valider: (v, valeurs) => (v !== '' && v != null && valeurs.intervalleJours !== '' && valeurs.intervalleJours != null
@@ -148,15 +157,17 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
         ? t("La marge d'alerte doit être inférieure à l'intervalle ({n} j), sinon l'alerte reste allumée en permanence.", { n: valeurs.intervalleJours })
         : null) },
     {
-      nom: 'urgenceBon', label: 'Urgence du bon', type: 'liste', optionVide: '—', section: 'periodicite',
+      nom: 'urgenceBon', label: 'Urgence du bon', type: 'liste', optionVide: '—', section: 'bon',
       options: Object.entries(URGENCES).map(([value, u]) => ({ value, label: `${value} · ${t(u.label)}` })),
     },
     {
       nom: 'baseRecalcul', label: 'Base de recalcul', type: 'liste', requis: true, defaut: '0', section: 'periodicite',
       options: [{ value: '0', label: t("Date réelle de l'intervention") }, { value: '1', label: t('Échéance théorique') }],
+      aide: 'Date réelle : la prochaine échéance part du jour de l’intervention. Échéance théorique : le calendrier reste fixe, même en cas de retard.',
     },
     {
-      nom: 'gammeId', label: 'Gamme', type: 'liste', optionVide: 'Aucune', largeur: 'pleine', section: 'periodicite',
+      nom: 'gammeId', label: 'Gamme', type: 'liste', optionVide: 'Aucune', largeur: 'pleine', section: 'bon',
+      aide: 'Les tâches de la gamme validée sont copiées dans chaque bon.',
       options: (() => {
         const actuelle = gammeDe(fenetre.objet?.gammeId);
         const liste = actuelle && !gammesChoix.some((g) => g.id === actuelle.id) ? [actuelle, ...gammesChoix] : gammesChoix;
@@ -165,6 +176,7 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
     },
     {
       nom: 'lieuId', label: 'Lieu', type: 'liste', optionVide: 'Tous les lieux', largeur: 'pleine', section: 'cible',
+      aide: 'Tous les équipements de ce lieu et de ses sous-lieux.',
       options: lieuxChoix.map((l) => ({ value: String(l.id), label: `${'\u00A0\u00A0'.repeat(l.niveau)}${l.nom}` })),
     },
     {
@@ -204,6 +216,20 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
   };
 
   const desactiverSel = selection?.actif !== false;
+
+  // phrase de résumé affichée dans l'assistant
+  const resume = (v) => {
+    const n = Number(v.intervalleJours);
+    if (!n) return '';
+    const ids = Array.isArray(v.lotArticleImmobilistationIds) ? v.lotArticleImmobilistationIds : [];
+    const lieu = v.lieuId !== '' && v.lieuId != null ? lieuxChoix.find((l) => String(l.id) === String(v.lieuId))?.nom : null;
+    const cible = ids.length === 1 ? (nomsEquipements.get(String(ids[0])) || t('1 équipement'))
+      : ids.length > 1 ? t('{n} équipements', { n: ids.length })
+        : lieu ? t('les équipements de « {l} »', { l: lieu }) : t('tous les équipements');
+    const alerte = v.seuilAlerteJours !== '' && v.seuilAlerteJours != null
+      ? ` ${t('Alerte {a} jours avant.', { a: v.seuilAlerteJours })}` : '';
+    return t('Un bon sera créé tous les {n} jours pour {c}.', { n, c: cible }) + alerte;
+  };
 
   return (
     <PageListe
@@ -248,11 +274,9 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
         icone={CalendarClock}
         surtitres={{ creation: t('Maintenance préventive'), modification: t('Maintenance préventive') }}
         titres={{ creation: t('Nouveau type de maintenance'), modification: t('Modifier le type de maintenance') }}
-        sections={[
-          { cle: 'identification', label: t('Identification') },
-          { cle: 'periodicite', label: t('Périodicité') },
-          { cle: 'cible', label: t('Équipements ciblés') },
-        ]}
+        sections={SECTIONS.map((x) => ({ ...x, label: t(x.label) }))}
+        etapes
+        libelleEnregistrer={fenetre.objet ? t('Enregistrer') : t('Créer le préventif')}
         champs={champs}
         objet={fenetre.objet}
         confirmerAvantEnvoi={(v) => ((v.lieuId === '' || v.lieuId == null) && !(Array.isArray(v.lotArticleImmobilistationIds) && v.lotArticleImmobilistationIds.length)
@@ -272,7 +296,11 @@ export default function EquipementMaintenanceTypesSettings({ vues, integre = fal
           else await equipementMaintenanceService.createType(corps);
           await charger();
         }}
-      />
+      >
+        {({ valeurs, section }) => (section === 'cible' || section === 'periodicite') && resume(valeurs) && (
+          <p className="emt-resume"><Zap size={15} aria-hidden="true" /> {resume(valeurs)}</p>
+        )}
+      </ModaleFormulaire>
       <ConfirmModal
         show={Boolean(aDesactiver)}
         onClose={() => setADesactiver(null)}

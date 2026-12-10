@@ -1,17 +1,22 @@
 import { lazy, Suspense, useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { pagesDe, sectionsPermises, trouverPage } from '../../constants/navigation';
+import { publierModule } from '../../utils/moduleAffiche';
 import { droitPage, useDroits } from '../../constants/privileges';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
 import {
-  chargerCompteur, chargerNotifications, marquerLue, marquerToutesLues, viderNotifications,
-  selectNotifCount, selectNotifications, selectNotifChargement,
+  chargerCompteur, chargerNotifications, chargerATraiter, marquerLue, marquerToutesLues, viderNotifications,
+  selectNotifCount, selectNotifications, selectNotifChargement, selectNotifATraiter,
 } from '../../store/notificationsSlice';
 import { useAuth } from '../../constants/Authcontext';
+import alerteMachineService from '../../services/alerteMachineService';
 import { t, locale, SelecteurLangue } from '../../i18n';
-import { History, X, Bell, ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, Sparkles,
+import { ArrowLeft, History, X, Bell, ChevronDown, ChevronLeft, ChevronRight, LogOut, Menu, Search, Sparkles,
   Wrench, ClipboardCheck, CircleCheck, CircleX, ListChecks, MessageSquare, Clock, Activity, ShieldAlert, Gauge,
-  Package, CalendarX, Mail, AlertTriangle, Stethoscope, BellOff, OctagonX } from 'lucide-react';
+  Package, CalendarX, Mail, AlertTriangle, Stethoscope, BellOff, OctagonX, Car, LayoutGrid, ServerCog } from 'lucide-react';
+
+// Icône de chaque module dans le choix GMAO / Parc
+const ICONES_MODULE = { gmao: Wrench, parc: Car };
 
 const NOTIF_ICONES = [
   [/^BON_(CREE|AFFECTE)/, Wrench, 'teal'],
@@ -53,6 +58,14 @@ function lireRecents(cle) {
   try { const v = JSON.parse(localStorage.getItem(cle) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
 }
 
+/** Tableaux de bord qui proposent le « Retour au tableau de bord » sur les pages ouvertes depuis eux. */
+const TABLEAUX_DE_BORD = {
+  '/tableau-de-bord': 'Tableau de bord',
+  '/bon-maintenance-dashboard': 'Tableau de bord des bons',
+  '/reclamation-dashboard': 'Tableau de bord des réclamations',
+  '/parc-dashboard': 'Tableau de bord — Parc Auto',
+};
+
 export default function Layout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userDropOpen, setUserDropOpen] = useState(false);
@@ -63,6 +76,10 @@ export default function Layout({ children }) {
   const notifications = useAppSelector(selectNotifications);
   const notifCount = useAppSelector(selectNotifCount);
   const notifLoading = useAppSelector(selectNotifChargement);
+  const notifATraiter = useAppSelector(selectNotifATraiter);
+  const [ongletNotif, setOngletNotif] = useState('aTraiter');
+  // Pastille des agents de terrain (droit Supervision) : agents installés en ligne / total
+  const [agents, setAgents] = useState([]);
   const [assistantOuvert, setAssistantOuvert] = useState(false);
   const [assistantCharge, setAssistantCharge] = useState(false);
   if (assistantOuvert && !assistantCharge) setAssistantCharge(true);
@@ -87,10 +104,16 @@ export default function Layout({ children }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const aDroit = useDroits();
+  const voitAgents = aDroit(droitPage('/supervision'));
+  const agentsInstalles = voitAgents ? agents.filter((a) => a.etat !== 'ATTENDU') : [];
+  const agentsEnLigne = agentsInstalles.filter((a) => a.etat === 'EN_LIGNE').length;
   const [prefsMenu, enregistrerPrefsMenu] = usePersonnalisationMenu(user);
   const [menuPersoOuvert, setMenuPersoOuvert] = useState(false);
   const sections = useMemo(() => appliquerOrdre(sectionsPermises(aDroit), prefsMenu), [aDroit, prefsMenu]);
   const pagesPermises = useMemo(() => pagesDe(sections), [sections]);
+  const cleModule = `gmao-module-${user?.id ?? user?.userId ?? user?.login ?? 'anonyme'}`;
+  const [moduleChoisi, setModuleChoisi] = useState(() => { try { return localStorage.getItem(cleModule) || null; } catch { return null; } });
+  const choisirModule = (id) => { setModuleChoisi(id); try { localStorage.setItem(cleModule, id); } catch {} };
 
   const handleLogout = () => {
     dispatch(viderNotifications());
@@ -100,9 +123,46 @@ export default function Layout({ children }) {
 
   const currentPath = location.pathname;
 
+  // « Retour au tableau de bord » : page ouverte depuis un tableau de bord, puis navigation depuis là.
+  // Disparaît quand on revient sur un tableau de bord ou qu'on passe par le menu (barre latérale, recherche, Accueil).
+  const [retourTableau, setRetourTableau] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem('gmao.retourTableau') || 'null'); } catch { return null; }
+  });
+  const [suiviChemin, setSuiviChemin] = useState(currentPath);
+  const [parMenu, setParMenu] = useState(false);
+  if (suiviChemin !== currentPath) {
+    const venantDe = TABLEAUX_DE_BORD[suiviChemin];
+    let suivant = retourTableau;
+    if (TABLEAUX_DE_BORD[currentPath] || parMenu) suivant = null;
+    else if (venantDe) suivant = { path: suiviChemin, label: venantDe };
+    setSuiviChemin(currentPath);
+    setParMenu(false);
+    if (suivant !== retourTableau) {
+      setRetourTableau(suivant);
+      try {
+        if (suivant) sessionStorage.setItem('gmao.retourTableau', JSON.stringify(suivant));
+        else sessionStorage.removeItem('gmao.retourTableau');
+      } catch { /* stockage indisponible */ }
+    }
+  }
+  const viaMenu = () => setParMenu(true);
+
   const pageActive = trouverPage(currentPath, location.search);
   const activeNavItem = pageActive?.parent;
   const activeChild = pageActive && !pageActive.racine ? pageActive : null;
+
+  // Une seule section (GMAO ou Parc) dans la barre ; elle suit la page ouverte
+  const moduleDeLaPage = sections.find((s) => s.items.some((i) => i.id === activeNavItem?.id))?.id || null;
+  const [moduleDernierePage, setModuleDernierePage] = useState(moduleDeLaPage);
+  if (moduleDeLaPage && moduleDeLaPage !== moduleDernierePage) {
+    setModuleDernierePage(moduleDeLaPage);
+    setModuleChoisi(moduleDeLaPage);
+  }
+  const moduleAffiche = sections.some((s) => s.id === moduleChoisi) ? moduleChoisi : (moduleDeLaPage || sections[0]?.id);
+  const avecModules = sections.length > 1;
+  const sectionsAffichees = avecModules ? sections.filter((s) => s.id === moduleAffiche) : sections;
+  // l'accueil n'affiche que les cartes du module choisi
+  useEffect(() => { publierModule(avecModules ? moduleAffiche : null); }, [avecModules, moduleAffiche]);
 
   const cle = cleRecents(user);
   const [recents, setRecents] = useState(() => ({ cle, liste: lireRecents(cle) }));
@@ -161,6 +221,7 @@ export default function Layout({ children }) {
     });
   }, [recherche, pagesPermises]);
   const ouvrirPage = (page) => {
+    viaMenu();
     setRecherche('');
     setActivePopup(null);
     navigate(page.path);
@@ -184,15 +245,19 @@ export default function Layout({ children }) {
   }, [activeNavItem, sidebarOpen]);
 
   useEffect(() => {
-    const charger = () => dispatch(chargerCompteur());
+    const charger = () => {
+      dispatch(chargerCompteur()); dispatch(chargerATraiter());
+      if (voitAgents) alerteMachineService.agents().then(setAgents).catch(() => {});
+    };
     charger();
     const interval = setInterval(() => { if (!document.hidden) charger(); }, 60000);
     const auRetour = () => { if (!document.hidden) charger(); };
     document.addEventListener('visibilitychange', auRetour);
     return () => { clearInterval(interval); document.removeEventListener('visibilitychange', auRetour); };
-  }, [dispatch]);
+  }, [dispatch, voitAgents]);
 
-  const loadNotifications = () => dispatch(chargerNotifications());
+  const loadNotifications = () => { dispatch(chargerNotifications()); dispatch(chargerATraiter()); };
+  const listeNotif = ongletNotif === 'aTraiter' ? notifATraiter : notifications;
 
   const toggleNotifDrop = () => {
     const opening = !notifDropOpen;
@@ -237,7 +302,7 @@ export default function Layout({ children }) {
   return (
     <div className="app-shell">
 
-      <aside className={`sidebar ${sidebarOpen ? 'sidebar--open' : 'sidebar--closed'}`}
+      <aside className={`sidebar ${sidebarOpen ? 'sidebar--open' : 'sidebar--closed'}`} onClickCapture={viaMenu}
         style={estCouleur(prefsMenu.couleurBarre) ? { '--sb-bleu': prefsMenu.couleurBarre } : undefined}>
         <div className="sidebar__header">
           {sidebarOpen ? (
@@ -325,13 +390,27 @@ export default function Layout({ children }) {
               ))}
             </div>
           )}
-          {sections.map((section) => (
+          {/* Choix GMAO / Parc déplacé dans la barre du haut, à côté de la pastille Agents
+          {avecModules && (
+            <div className={`sidebar__modules${sidebarOpen ? '' : ' sidebar__modules--mini'}`} role="tablist" aria-label={t('Module')}>
+              {sections.map((section) => (
+                <button key={section.id} type="button" role="tab" aria-selected={section.id === moduleAffiche}
+                  className={`sidebar__module sidebar__module--${section.id}${section.id === moduleAffiche ? ' is-actif' : ''}`}
+                  onClick={() => { choisirModule(section.id); setActivePopup(null); }} title={t(section.label)}>
+                  {(() => { const IconeModule = ICONES_MODULE[section.id] || LayoutGrid; return <IconeModule size={sidebarOpen ? 15 : 20} strokeWidth={2} aria-hidden="true" />; })()}
+                  <span>{t(section.label)}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          */}
+          {sectionsAffichees.map((section) => (
           <div key={section.id} className={`sidebar__section sidebar__section--${section.id}`}>
-          {sidebarOpen ? (
+          {!avecModules && (sidebarOpen ? (
             <span className={`sidebar__section-label sidebar__section-label--${section.id}`}>{t(section.label)}</span>
           ) : (
             <div className="sidebar__section-mini"><span>{t(section.label)}</span></div>
-          )}
+          ))}
           {section.items.map((item) => (
             <div key={item.id} className="nav-item-wrap">
               <button
@@ -345,6 +424,7 @@ export default function Layout({ children }) {
                 }}
               >
                 <span className="nav-item__icon">{item.icon}</span>
+                {!sidebarOpen && <span className="nav-item__mini-label">{t(item.label)}</span>}
                 {sidebarOpen && <span className="nav-item__label">{t(item.label)}</span>}
                 {sidebarOpen && item.badge && <span className="nav-item__badge">{item.badge}</span>}
                 {sidebarOpen && item.children && (
@@ -433,12 +513,18 @@ export default function Layout({ children }) {
             <Menu aria-hidden="true" />
           </button>
           {!sidebarOpen && (
-            <Link to="/" onClick={() => { setActivePopup(null); setOpenSubmenu(null); }} className="navbar__logo-link">
+            <Link to="/" onClick={() => { viaMenu(); setActivePopup(null); setOpenSubmenu(null); }} className="navbar__logo-link">
               <img src={logoSoftSys} className="navbar__logo-img" alt="SoftSys" />
             </Link>
           )}
           <div className="navbar__breadcrumb">
-            <Link to="/" className="navbar__breadcrumb-root" onClick={() => { setActivePopup(null); setOpenSubmenu(null); }}>
+            {retourTableau && (
+              <Link to={retourTableau.path} className="navbar__retour-tableau" title={t(retourTableau.label)}>
+                <ArrowLeft size={15} strokeWidth={2.2} className="rtl-miroir" aria-hidden="true" />
+                <span>{t('Retour au tableau de bord')}</span>
+              </Link>
+            )}
+            <Link to="/" className="navbar__breadcrumb-root" onClick={() => { viaMenu(); setActivePopup(null); setOpenSubmenu(null); }}>
               {t('Accueil')}
             </Link>
 
@@ -474,6 +560,32 @@ export default function Layout({ children }) {
         </form>
 
         <div className="navbar__right">
+          {avecModules && (
+            <div className="navbar__modules" role="tablist" aria-label={t('Module')}>
+              {sections.map((section) => {
+                const IconeModule = ICONES_MODULE[section.id] || LayoutGrid;
+                return (
+                  <button key={section.id} type="button" role="tab" aria-selected={section.id === moduleAffiche}
+                    className={`navbar__module navbar__module--${section.id}${section.id === moduleAffiche ? ' is-actif' : ''}`}
+                    onClick={() => { choisirModule(section.id); setActivePopup(null); }} title={t(section.label)}>
+                    <IconeModule size={15} strokeWidth={2} aria-hidden="true" />
+                    <span>{t(section.label)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {agentsInstalles.length > 0 && (
+            <Link to="/supervision?vue=agents"
+              className={`navbar__agents ${agentsEnLigne < agentsInstalles.length ? 'navbar__agents--ko' : 'navbar__agents--ok'}`}
+              title={agentsEnLigne < agentsInstalles.length
+                ? t('{n} agent(s) arrêté(s) : les équipements reliés ne sont plus testés', { n: agentsInstalles.length - agentsEnLigne })
+                : t('Tous les agents de terrain sont en ligne')}>
+              <ServerCog size={15} strokeWidth={2} aria-hidden="true" />
+              <span>{t('Agents')}</span>
+              <b>{agentsEnLigne}/{agentsInstalles.length}</b>
+            </Link>
+          )}
           <button type="button" className="navbar__icon-btn navbar__icon-btn--ia" onClick={() => setAssistantOuvert(true)}
             title={t('Demander à l’IA')} aria-label={t('Demander à l’IA')}>
             <Sparkles strokeWidth={2} aria-hidden="true" />
@@ -482,8 +594,8 @@ export default function Layout({ children }) {
           <div className="navbar__notif-container" style={{ position: 'relative' }}>
             <button className="navbar__icon-btn navbar__icon-btn--notif" onClick={toggleNotifDrop} title={t('Notifications')} aria-label={t('Notifications')}>
               <Bell strokeWidth={1.75} aria-hidden="true" />
-              {notifCount > 0 && (
-                <span className="navbar__notif-badge">{notifCount > 99 ? '99+' : notifCount}</span>
+              {notifATraiter.length > 0 && (
+                <span className="navbar__notif-badge" title={t('{n} notification(s) à traiter', { n: notifATraiter.length })}>{notifATraiter.length > 99 ? '99+' : notifATraiter.length}</span>
               )}
             </button>
 
@@ -497,13 +609,21 @@ export default function Layout({ children }) {
                     </button>
                   )}
                 </div>
+                <div className="notif-dropdown__onglets" role="tablist">
+                  <button type="button" role="tab" aria-selected={ongletNotif === 'aTraiter'} className={ongletNotif === 'aTraiter' ? 'is-actif' : ''} onClick={() => setOngletNotif('aTraiter')}>
+                    {t('À traiter')} <span>{notifATraiter.length}</span>
+                  </button>
+                  <button type="button" role="tab" aria-selected={ongletNotif === 'toutes'} className={ongletNotif === 'toutes' ? 'is-actif' : ''} onClick={() => setOngletNotif('toutes')}>
+                    {t('Toutes')} <span>{notifCount > 99 ? '99+' : notifCount}</span>
+                  </button>
+                </div>
                 <div className="user-dropdown__menu" style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                  {notifLoading ? (
+                  {notifLoading && ongletNotif === 'toutes' ? (
                     <div style={{ padding: '16px', textAlign: 'center', color: '#666' }}>{t('Chargement...')}</div>
-                  ) : notifications.length === 0 ? (
-                    <div className="notif-dropdown__vide"><BellOff size={22} strokeWidth={1.75} /><span>{t('Aucune notification')}</span></div>
+                  ) : listeNotif.length === 0 ? (
+                    <div className="notif-dropdown__vide"><BellOff size={22} strokeWidth={1.75} /><span>{ongletNotif === 'aTraiter' ? t('Rien à traiter pour le moment.') : t('Aucune notification')}</span></div>
                   ) : (
-                    notifications.map((notif) => {
+                    listeNotif.map((notif) => {
                       const { Icone, ton } = iconeNotif(notif.type);
                       return (
                       <button
@@ -548,7 +668,7 @@ export default function Layout({ children }) {
                   <SelecteurLangue className="layout-langue" />
                 </div>
                 <div className="user-dropdown__menu">
-                  <Link to="/" className="user-dropdown__link" onClick={() => setUserDropOpen(false)}>{t('Dashboard')}</Link>
+                  <Link to="/" className="user-dropdown__link" onClick={() => { viaMenu(); setUserDropOpen(false); }}>{t('Dashboard')}</Link>
                   <Link to="/parametres-systeme" className="user-dropdown__link" onClick={() => setUserDropOpen(false)}>{t('Paramètres')}</Link>
                   <a href="#" className="user-dropdown__link" onClick={(e) => { e.preventDefault(); setUserDropOpen(false); setMenuPersoOuvert(true); }}>{t('Personnaliser le menu')}</a>
                   <div className="user-dropdown__separator" />

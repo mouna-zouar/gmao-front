@@ -6,6 +6,7 @@ import {
 import ConfirmModal from '../ui/modals/ConfirmModal';
 import SelectionMultiple, { CaseSelection } from '../ui/Listes/SelectionMultiple';
 import ColumnSettingsModal from '../ui/modals/ColumnSettingsModal';
+import { decaler, deplacerDans, ordonnerSelon, useGlisserColonnes } from './glisserColonnes';
 import Pagination from './Pagination';
 import LignesChargement from './LignesChargement';
 import { imprimerListe } from '../../utils/imprimerListe';
@@ -31,11 +32,17 @@ export default function PageListe({
     try { return cle ? JSON.parse(localStorage.getItem(cle) || '{}') : {}; } catch { return {}; }
   });
   useEffect(() => { if (cle) { try { localStorage.setItem(cle, JSON.stringify(reglages)); } catch {} } }, [cle, reglages]);
-  const cols = colonnes.map((c) => ({
+  // ordre des colonnes choisi par l'utilisateur (glisser-déposer), gardé avec les autres réglages de la liste
+  const cols = ordonnerSelon(colonnes, reglages.__ordre, (c) => c.cle).map((c) => ({
     ...c,
     visible: reglages[c.cle]?.visible ?? (c.visible !== false),
     recherche: reglages[c.cle]?.recherche ?? (c.recherche !== false),
   }));
+  const ordreActuel = cols.map((c) => c.cle);
+  const deplacerColonne = (de, vers) => setReglages((r) => ({ ...r, __ordre: deplacerDans(ordreActuel, de, vers) }));
+  const decalerColonne = (cle, sens) => setReglages((r) => ({ ...r, __ordre: decaler(ordreActuel, cle, sens) }));
+  const ordreOrigine = () => setReglages(({ __ordre, ...r }) => r); // eslint-disable-line no-unused-vars
+  const glisserEntete = useGlisserColonnes(deplacerColonne);
   const visibles = cols.filter((c) => c.visible);
   const [reglageOuvert, setReglageOuvert] = useState(false);
 
@@ -247,7 +254,7 @@ export default function PageListe({
               {visibles.map((c) => {
                 const actif = tri.cle === c.cle;
                 return (
-                  <th key={c.cle} style={c.largeur ? { width: c.largeur } : undefined}
+                  <th key={c.cle} style={c.largeur ? { width: c.largeur } : undefined} {...glisserEntete(c.cle)}
                     className={`${c.triable === false ? '' : 'est-triable'} ${actif ? 'est-trie' : ''} ${c.alignement === 'droite' ? 'a-droite' : ''}`}
                     onClick={() => fc.basculer(c.cle)} title={t('Cliquer pour rechercher dans cette colonne')} aria-sort={actif ? (tri.sens === 'asc' ? 'ascending' : 'descending') : 'none'}>
                     <div className="cl-th">
@@ -329,6 +336,9 @@ export default function PageListe({
         columns={cols.map((c) => ({ key: c.cle, label: t(c.label), visible: c.visible, searchable: c.recherche }))}
         onToggleVisibility={(k) => setReglages((r) => ({ ...r, [k]: { ...r[k], visible: !(r[k]?.visible ?? (colonnes.find((c) => c.cle === k)?.visible !== false)) } }))}
         onToggleSearch={(k) => setReglages((r) => ({ ...r, [k]: { ...r[k], recherche: !(r[k]?.recherche ?? (colonnes.find((c) => c.cle === k)?.recherche !== false)) } }))}
+        onMove={deplacerColonne}
+        onMoveStep={decalerColonne}
+        onResetOrder={reglages.__ordre ? ordreOrigine : undefined}
       />
       <ConfirmModal
         show={Boolean(confirmation)}

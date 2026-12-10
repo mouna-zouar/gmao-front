@@ -2,14 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, CircleCheck, CirclePause, CircleX, Gauge, LoaderCircle, Printer, QrCode, RefreshCw, Settings, Wrench, X,
+  CircleCheck, CirclePause, CircleX, Gauge, LoaderCircle, Printer, QrCode, RefreshCw, Settings, Wrench, X,
 } from 'lucide-react';
 import { PageListe, Badge } from '../../commun';
+import MenuPlus from '../../commun/MenuPlus';
 import equipementService from '../../../services/equipementService';
 import etatEquipementService from '../../../services/Etatequipementservice';
 import { commePage, lireRequete, obtenirEquipements, obtenirReferentiel, obtenirServices } from '../../../store/referentiels';
-import { CRITICITE_OPTIONS, CRITICITE_DEFAUT, CRITICITE_LABELS, criticiteHex } from '../../../constants/Criticite';
+import { CRITICITE_DEFAUT, CRITICITE_LABELS, criticiteHex } from '../../../constants/Criticite';
 import ScannerQR from '../Equipements/ScannerQR';
+import { etatConnexion } from '../Equipements/etatConnexion';
+import liaisonAgentService from '../../../services/liaisonAgentService';
 import { imprimerEtiquettes } from '../Equipements/qrEtiquettes';
 import FiltreFamilleArbre, { filtrerParFamille } from './FiltreFamilleArbre';
 import { t, tp, locale } from '../../../i18n';
@@ -52,6 +55,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
   const [dispos, setDispos] = useState({});
   const [risques, setRisques] = useState({});
   const [connexions, setConnexions] = useState({});
+  const [liaisons, setLiaisons] = useState({});
   const [chargement, setChargement] = useState(true);
   const [erreur, setErreur] = useState(null);
   const [message, setMessage] = useState(null);
@@ -83,7 +87,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
   const [etiquettes, setEtiquettes] = useState(() => new Map());
   const [impression, setImpression] = useState(false);
   const [scanner, setScanner] = useState(false);
-  const [enregistrement, setEnregistrement] = useState(null);
+  const [enregistrement] = useState(null); // setEnregistrement : voir la criticité en commentaire plus bas
 
   const charger = useCallback(async () => {
     setChargement(true);
@@ -99,6 +103,12 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     lireRequete('disponibilites', {}).then((d) => setDispos(parId(d))).catch((e) => console.error('[GMAO équipements] Disponibilité :', e));
     lireRequete('risques', { limite: 1000 }).then((d) => setRisques(parId(d))).catch((e) => console.error('[GMAO équipements] Risques :', e));
     obtenirReferentiel('connexionsEquipements').then((d) => setConnexions(parId(d))).catch((e) => console.error('[GMAO équipements] Adresses IP :', e));
+    // liaisons d'agent, regroupées par équipement (colonne « Connexion »)
+    liaisonAgentService.liste().then((liste) => {
+      const m = {};
+      (liste || []).forEach((l) => { (m[l.lotArticleImmobilistationId] ||= []).push(l); });
+      setLiaisons(m);
+    }).catch((e) => console.error('[GMAO équipements] Liaisons agent :', e));
   }, []);
   useEffect(() => { charger(); }, [charger]);
 
@@ -117,19 +127,20 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     }
   };
 
-  const changerCriticite = async (id, criticite) => {
-    setEnregistrement(id);
-    try {
-      const maj = await etatEquipementService.definirCriticite(id, criticite);
-      setEtats((p) => (p.some((e) => e.lotArticleImmobilistationId === id)
-        ? p.map((e) => (e.lotArticleImmobilistationId === id ? maj : e)) : [...p, maj]));
-    } catch (err) {
-      console.error('[GMAO équipements] Criticité :', err);
-      setMessage({ ton: 'erreur', texte: t("Échec de l'enregistrement de la criticité. Réessaie plus tard.") });
-    } finally {
-      setEnregistrement(null);
-    }
-  };
+  // Criticité : modifiée depuis la fiche de l'équipement (la liste est en lecture seule)
+  // const changerCriticite = async (id, criticite) => {
+  //   setEnregistrement(id);
+  //   try {
+  //     const maj = await etatEquipementService.definirCriticite(id, criticite);
+  //     setEtats((p) => (p.some((e) => e.lotArticleImmobilistationId === id)
+  //       ? p.map((e) => (e.lotArticleImmobilistationId === id ? maj : e)) : [...p, maj]));
+  //   } catch (err) {
+  //     console.error('[GMAO équipements] Criticité :', err);
+  //     setMessage({ ton: 'erreur', texte: t("Échec de l'enregistrement de la criticité. Réessaie plus tard.") });
+  //   } finally {
+  //     setEnregistrement(null);
+  //   }
+  // };
 
   const basculerEtiquette = (e) => setEtiquettes((s) => {
     const n = new Map(s);
@@ -207,7 +218,12 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     },
     {
       cle: 'nom', label: 'Équipement', filtre: 'texte', valeur: (e) => e.cibleNom || `#${e.lotArticleImmobilistationId}`,
-      rendu: (e) => <span className="leq-nom">{e.cibleNom || '—'}<small>#{e.lotArticleImmobilistationId}</small></span>,
+      rendu: (e) => (
+        <button type="button" className="leq-nom leq-nom--lien" title={t('Ouvrir la fiche')}
+          onClick={(ev) => { ev.stopPropagation(); navigate(`/equipement/${e.lotArticleImmobilistationId}`); }}>
+          {e.cibleNom || t('Sans nom')}<small>#{e.lotArticleImmobilistationId}</small>
+        </button>
+      ),
     },
     {
       cle: 'etat', label: 'État', filtre: 'liste', valeur: (e) => t(ETATS[e.etatActuel]?.label || e.etatActuel || ''),
@@ -229,6 +245,15 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     {
       cle: 'service', label: 'Service', filtre: 'liste', valeur: (e) => nomService(e),
       rendu: (e) => (nomService(e) ? <span className="leq-doux">{nomService(e)}</span> : <span className="cl-tiret">—</span>),
+    },
+    {
+      cle: 'connexion', label: 'Connexion', filtre: 'liste',
+      valeur: (e) => etatConnexion(connexions[e.lotArticleImmobilistationId], liaisons[e.lotArticleImmobilistationId]).label,
+      rendu: (e) => {
+        const c = etatConnexion(connexions[e.lotArticleImmobilistationId], liaisons[e.lotArticleImmobilistationId]);
+        if (c.cle === 'AUCUNE') return <span className="leq-doux">{c.label}</span>;
+        return <span title={c.detail || undefined}><Badge ton={c.ton}>{c.label}</Badge></span>;
+      },
     },
     {
       cle: 'dispo', label: 'Disponibilité', valeur: (e) => dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct ?? null,
@@ -256,18 +281,13 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     },
     {
       cle: 'criticite', label: 'Criticité', filtre: 'liste', valeur: (e) => t(CRITICITE_LABELS[e.criticite || CRITICITE_DEFAUT]),
-      rendu: (e) => {
-        const id = e.lotArticleImmobilistationId;
-        return (
-          <span className="leq-criticite" onClick={(ev) => ev.stopPropagation()} onDoubleClick={(ev) => ev.stopPropagation()}>
-            <span className="leq-criticite__point" style={{ background: criticiteHex(e.criticite) }} aria-hidden="true" />
-            <select value={e.criticite || CRITICITE_DEFAUT} disabled={!peutModifier || enregistrement === id} onChange={(ev) => changerCriticite(id, ev.target.value)}
-              aria-label={t('Criticité de {nom}', { nom: e.cibleNom || `#${id}` })}>
-              {CRITICITE_OPTIONS.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
-            </select>
-          </span>
-        );
-      },
+      // lecture seule dans la liste : la criticité se modifie dans la fiche de l'équipement
+      rendu: (e) => (
+        <span className="leq-criticite leq-criticite--lecture">
+          <span className="leq-criticite__point" style={{ background: criticiteHex(e.criticite) }} aria-hidden="true" />
+          {t(CRITICITE_LABELS[e.criticite || CRITICITE_DEFAUT])}
+        </span>
+      ),
     },
     {
       cle: 'bon', label: 'Dernier bon', filtre: 'texte', visible: false, valeur: (e) => e.bonMaintenanceReferenceNum || '',
@@ -292,13 +312,22 @@ export default function ListeEquipements({ onPreventifs, vues }) {
         return <span title={titre}><Badge ton={ton}>{fin.toLocaleDateString(locale())}</Badge></span>;
       },
     },
-  ], [etiquettes, connexions, dispos, risques, enregistrement, serviceDe, nomsServices, peutModifier, infos]); 
+  ], [etiquettes, connexions, liaisons, dispos, risques, enregistrement, serviceDe, nomsServices, peutModifier, infos, navigate]); 
   const colonnesPermises = peutEtiquettes ? colonnes : colonnes.filter((c) => c.cle !== 'etiquette');
 
 
   return (
     <PageListe
-      finActions={vues}
+      finActions={(
+        <div className="leq-fin">
+          {peutModifier && (
+            <MenuPlus texte={t('Plus')} libelle={t('Autres actions')} elements={[
+              { cle: 'recalculer', label: t('Recalculer l’état de tous les équipements'), icone: RefreshCw, desactive: recalcul, onClick: recalculerTout },
+            ]} />
+          )}
+          {vues}
+        </div>
+      )}
       classe="leq-page"
       icone={Gauge}
       titre={t('Équipements')}
@@ -310,7 +339,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
       erreur={erreur}
       onOuvrir={(e) => navigate(`/equipement/${e.lotArticleImmobilistationId}`)}
       actions={[
-        { label: t('Fiche'), icone: ArrowRight, classe: 'cl-action--principal', besoinSelection: true, onClick: (e) => navigate(`/equipement/${e.lotArticleImmobilistationId}`) },
+        // { label: t('Fiche'), … } : le nom de l'équipement ouvre la fiche
         { label: t('Scanner un QR code'), icone: QrCode, classe: 'cl-action--teal', onClick: () => setScanner(true) },
         ...(!peutEtiquettes ? [] : [{
           label: etiquettes.size ? tp('étiquette à imprimer', etiquettes.size) : t('Imprimer les étiquettes'),
@@ -319,7 +348,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
         }]),
         ...(etiquettes.size ? [{ label: t('Vider les étiquettes'), icone: X, classe: 'cl-action--gris', onClick: () => setEtiquettes(new Map()) }] : []),
         ...(onPreventifs && aDroit(DROITS.EQUIPEMENT_PREVENTIF) ? [{ label: t('Paramètres préventifs'), icone: Settings, classe: 'cl-action--violet', onClick: onPreventifs }] : []),
-        ...(peutModifier ? [{ label: recalcul ? t('Recalcul en cours') : t('Recalculer tout'), icone: recalcul ? LoaderCircle : RefreshCw, classe: 'cl-action--orange', desactive: recalcul, onClick: recalculerTout }] : []),
+        ...(peutModifier && recalcul ? [{ label: t('Recalcul en cours'), icone: LoaderCircle, classe: 'cl-action--orange', desactive: true, onClick: () => {} }] : []),
       ]}
       filtres={(
         <>
@@ -362,7 +391,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
         },
       ]}
       vide={{
-        aucun: t("Aucun état calculé pour le moment — clique sur \"Recalculer tout\" pour initialiser."),
+        aucun: t('Aucun état calculé pour le moment : utilisez « Plus › Recalculer l’état de tous les équipements ».'),
         aucunFiltre: t('Aucun équipement ne correspond à ce filtre.'),
       }}
     >

@@ -11,15 +11,35 @@ export const CODE_COMMANDE = '.COMMANDE_FOURNISSEUR';
 export const CODE_DEMANDE = '.D_Fourniture';
 export const TYPES_PIECE = { [CODE_COMMANDE]: 'Commande fournisseur', [CODE_DEMANDE]: 'Demande de fourniture' };
 
+// Circuit court : Demande → « Valider et envoyer à Cubix » (Validé puis Envoyé à Cubix).
+// Les autres statuts restent connus pour les anciens documents (masque : absents de la barre d'étapes).
 export const CIRCUIT_ACHAT = [
-  { cle: 'BROUILLON', label: 'Brouillon', ton: 'gris' },
-  { cle: 'EN_ATTENTE_VALIDATION', label: 'En attente de validation', ton: 'ambre' },
+  { cle: 'BROUILLON', label: 'Demande', ton: 'gris' },
+  { cle: 'EN_ATTENTE_VALIDATION', label: 'En attente de validation', ton: 'ambre', masque: true },
   { cle: 'VALIDE', label: 'Validé', ton: 'bleu' },
-  { cle: 'COMMANDE', label: 'Commandé', labelDemande: 'Transmis', ton: 'teal' },
-  { cle: 'PARTIELLEMENT_RECEPTIONNE', label: 'Partiellement réceptionné', ton: 'orange' },
-  { cle: 'RECEPTIONNE', label: 'Réceptionné', ton: 'vert' },
-  { cle: 'CLOTURE', label: 'Clôturé', ton: 'neutre' },
+  { cle: 'COMMANDE', label: 'Envoyé à Cubix', ton: 'teal' },
+  { cle: 'PARTIELLEMENT_RECEPTIONNE', label: 'Partiellement réceptionné', ton: 'orange', masque: true },
+  { cle: 'RECEPTIONNE', label: 'Réceptionné', ton: 'vert', masque: true },
+  { cle: 'CLOTURE', label: 'Clôturé', ton: 'neutre', masque: true },
 ];
+// Ancien circuit complet (Soumettre → Valider → Transférer → Réceptionner → Clôturer) :
+// { cle: 'BROUILLON', label: 'Brouillon' }, { cle: 'COMMANDE', label: 'Commandé', labelDemande: 'Transmis' }, étapes non masquées.
+
+/** Étapes affichées dans la barre du circuit. */
+export const ETAPES_ACHAT = CIRCUIT_ACHAT.filter((e) => !e.masque);
+
+/** Position d'un statut dans la barre. Un statut masqué prend la place de l'étape visible qui le précède ;
+ *  une fois « Envoyé à Cubix » (ou au-delà pour les anciens documents), toutes les étapes sont faites. */
+export const indexEtapeAchat = (statut) => {
+  const i = CIRCUIT_ACHAT.findIndex((e) => e.cle === statut);
+  if (i < 0) return -1;
+  const precedente = CIRCUIT_ACHAT.slice(0, i + 1).filter((e) => !e.masque).pop();
+  const k = ETAPES_ACHAT.indexOf(precedente);
+  return k === ETAPES_ACHAT.length - 1 ? ETAPES_ACHAT.length : k;
+};
+
+/** Demande encore à valider (y compris un ancien document « En attente de validation »). */
+export const aValiderAchat = (statut) => statut === 'BROUILLON' || statut === 'EN_ATTENTE_VALIDATION';
 
 export const estDocumentAchat = (piece) => [CODE_COMMANDE, CODE_DEMANDE].includes(piece?.codePieceType);
 
@@ -45,6 +65,14 @@ export const auteurAchat = () => {
 export const messageTransfert = (piece, pieceId) => (piece?.codePieceType === CODE_COMMANDE
   ? t('Créer la commande fournisseur {num} dans Cubix ? Le stock du dépôt sera crédité.', { num: piece?.numPiece || `#${pieceId}` })
   : t('Créer le bon de fourniture de la demande {num} dans Cubix ? Les articles sortiront du dépôt source et entreront dans le dépôt destinataire.', { num: piece?.numPiece || `#${pieceId}` }));
+
+/** Valide la demande puis l'envoie à Cubix (si Cubix échoue, elle reste « Validé » et l'envoi se relance). */
+export async function validerEtEnvoyer(pieceId) {
+  const a = auteurAchat();
+  return bonMaintenanceDocumentAchatService.accepter(pieceId, { id: a.personnelId, nom: a.personnelNom });
+}
+
+export const messageValidation = (piece, pieceId) => t('Valider {num} et l’envoyer à Cubix ?', { num: piece?.numPiece || `#${pieceId}` });
 
 export async function transfererAuStock(pieceId) {
   const a = auteurAchat();

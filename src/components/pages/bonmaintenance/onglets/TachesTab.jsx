@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Package, Calendar, Activity, ListOrdered } from 'lucide-react';
+import { ClipboardList, Package, Calendar, Activity, ListOrdered, Sparkles, Loader2 } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
@@ -75,6 +75,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const [form, setForm] = useState(emptyTacheForm);
   const [editingId, setEditingId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [repartition, setRepartition] = useState(false);
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
   const maintenantT = useMaintenant(taches.some((x) => tempsPasse(x, TACHE_EN_COURS)?.enCours));
   const tempsTotalTaches = totalTemps(taches, TACHE_EN_COURS, maintenantT);
@@ -102,6 +103,10 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     return () => { annule = true; };
   }, [bonMaintenanceId]);
 
+  const chargerIntervenants = () => bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId)
+    .then((data) => setIntervenants(data ?? []))
+    .catch(console.error);
+
   const [manques, setManques] = useState({ demander: new Set(), commander: new Set() });
   const chargerManques = () => api.get('/bon-maintenance/besoins-pieces', { params: { ids: bonMaintenanceId } })
     .then(({ data }) => {
@@ -110,7 +115,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     })
     .catch(() => setManques({ demander: new Set(), commander: new Set() }));
   useEffect(() => {
-    const surEcriture = () => chargerManques();
+    const surEcriture = () => { chargerManques(); chargerIntervenants(); };
     window.addEventListener('gmao:ecriture', surEcriture);
     return () => window.removeEventListener('gmao:ecriture', surEcriture);
   }, [bonMaintenanceId]); 
@@ -127,6 +132,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const load = async () => {
     setLoading(true);
     chargerManques();
+    chargerIntervenants();
     try {
       const data = await bonMaintenanceTacheService.getByBonMaintenance(bonMaintenanceId);
       setTaches(data ?? []);
@@ -147,9 +153,6 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   useEffect(() => {
     obtenirArticles().then(setArticles).catch(console.error);
     obtenirPrestataires().then(setPrestataires).catch(console.error);
-    bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId)
-      .then((data) => setIntervenants(data ?? []))
-      .catch(console.error);
   }, [bonMaintenanceId]);
 
   useEffect(() => {
@@ -263,6 +266,56 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   };
 
   const findIntervenant = (id) => intervenants.find((i) => String(i.id) === String(id));
+  const nomResponsable = (tache) => (tache.intervenantId == null ? null
+    : nomIntervenantAffiche(findIntervenant(tache.intervenantId)) || tache.intervenantNom || t('Intervenant retiré du bon'));
+
+  const personnesDuBon = intervenants.filter((i) => i.sousTraitantId == null);
+  const tacheOuverte = (tache) => ![4, 10].includes(Number(tache.etat));
+  const tachesSansResponsable = taches.filter((tache) => tacheOuverte(tache) && tache.intervenantId == null && tache.sousTraitantId == null);
+
+  const repartirTaches = async () => {
+    if (!personnesDuBon.length || !tachesSansResponsable.length) return;
+    setRepartition(true);
+    setMessageGamme(null);
+    const charge = new Map(personnesDuBon.map((i) => [String(i.id), 0]));
+    taches.forEach((tache) => {
+      if (tacheOuverte(tache) && charge.has(String(tache.intervenantId))) charge.set(String(tache.intervenantId), charge.get(String(tache.intervenantId)) + 1);
+    });
+    const aRepartir = [...tachesSansResponsable].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+    let ok = 0;
+    let echecs = 0;
+    for (const tache of aRepartir) {
+      const [id, n] = [...charge.entries()].sort((a, b) => a[1] - b[1])[0];
+      try {
+        await bonMaintenanceTacheService.update(tache.id, {
+          bonMaintenanceId,
+          designation: tache.designation,
+          nom: tache.nom ?? null,
+          ordre: tache.ordre ?? null,
+          etat: tache.etat ?? null,
+          dateDebut: tache.dateDebut ?? null,
+          dateFin: tache.dateFin ?? null,
+          dateDebutIntervention: tache.dateDebutIntervention ?? null,
+          dateFinIntervention: tache.dateFinIntervention ?? null,
+          intervenantId: Number(id),
+          sousTraitantId: null,
+          prestataireArticlesId: tache.prestataireArticlesId ?? null,
+          qte: tache.qte ?? null,
+        });
+        charge.set(id, n + 1);
+        ok += 1;
+      } catch (err) {
+        console.error(err);
+        echecs += 1;
+      }
+    }
+    await load();
+    setRepartition(false);
+    setMessageGamme([
+      ok ? t('{n} tâche(s) répartie(s) entre {p} intervenant(s).', { n: ok, p: personnesDuBon.length }) : null,
+      echecs ? t('{n} tâche(s) refusée(s).', { n: echecs }) : null,
+    ].filter(Boolean).join(' '));
+  };
   const findArticle = (id) => articles.find((a) => String(a.id) === String(id));
   const libelleSousTraitant = (tache) => {
     if (tache.sousTraitant?.raisonSociale) return tache.sousTraitant.raisonSociale;
@@ -285,7 +338,6 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const selected = taches.find((tache) => tache.id === selectedId);
   const detailJsx = selected ? (() => {
     const tache = selected;
-    const intervenant = findIntervenant(tache.intervenantId);
     const article = findArticle(tache.prestataireArticlesId);
 
     return (
@@ -306,7 +358,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
             { label: t("Nom"), value: tache.nom },
             { label: t("Ordre"), value: tache.ordre },
             { label: t("État"), value: tache.etat != null ? (TACHE_ETAT_LABELS[tache.etat] || tache.etat) : null },
-            { label: t("Intervenant"), value: tache.intervenantId != null ? (nomIntervenantAffiche(intervenant) || `#${tache.intervenantId}`) : null },
+            { label: t("Intervenant"), value: nomResponsable(tache) },
             { label: t("Sous-traitant"), value: libelleSousTraitant(tache) },
             { label: t("Temps passé"), value: <TempsPasse objet={tache} etatEnCours={TACHE_EN_COURS} maintenant={maintenantT} /> },
           ]}
@@ -399,7 +451,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     {
       key: 'intervenant',
       label: t("Intervenant"),
-      render: (tache) => (tache.intervenantId != null ? (nomIntervenantAffiche(findIntervenant(tache.intervenantId)) || `#${tache.intervenantId}`) : null),
+      render: (tache) => nomResponsable(tache),
     },
     !sansDepot && {
       key: 'article',
@@ -424,9 +476,18 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
         onToggle={() => (showForm ? resetForm() : ouvrirNouvelle())}
         labelAjout="Ajouter une tâche"
         actions={(
-          <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={() => { setMessageGamme(null); setChoixGamme(true); }}>
-            <ListOrdered size={16} /> {t('Appliquer une gamme')}
-          </button>
+          <>
+            <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={repartirTaches}
+              disabled={repartition || !personnesDuBon.length || !tachesSansResponsable.length}
+              title={!personnesDuBon.length ? t('Ajoutez d’abord des intervenants au bon')
+                : !tachesSansResponsable.length ? t('Toutes les tâches ont déjà un responsable')
+                  : t('Affecte les tâches sans responsable aux intervenants du bon, en équilibrant la charge')}>
+              {repartition ? <Loader2 size={16} className="bmr-tourne" /> : <Sparkles size={16} />} {t('Répartir automatiquement')}
+            </button>
+            <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={() => { setMessageGamme(null); setChoixGamme(true); }}>
+              <ListOrdered size={16} /> {t('Appliquer une gamme')}
+            </button>
+          </>
         )}
       />
       {messageGamme && <p className="bmd-gamme-message" role="status">{messageGamme}</p>}
@@ -612,7 +673,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
         onRowClick={(tache) => setSelectedId(tache.id)}
         emptyMessage={t("Aucune tâche pour l'instant.")}
         searchPlaceholder={t("Filtrer par désignation, intervenant...")}
-        getSearchText={(tache) => [tache.designation, tache.nom, nomIntervenantAffiche(findIntervenant(tache.intervenantId))].join(' ')}
+        getSearchText={(tache) => [tache.designation, tache.nom, nomResponsable(tache)].join(' ')}
       />
       <Modale ouvert={!!selected} onFermer={() => setSelectedId(null)} taille="lg" className="bmd-modale-sous bmd-modale-detail"
         icone={ClipboardList} titre={t("Détail : tâche")}>

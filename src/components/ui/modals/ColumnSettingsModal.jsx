@@ -1,9 +1,14 @@
 import './ColumnSettingsModal.css';
 import Toggle from '../Toggle';
-import { Settings } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, RotateCcw, Settings } from 'lucide-react';
+import { useGlisserColonnes } from '../../commun/glisserColonnes';
+import { t } from '../../../i18n';
 
-const ColumnSettingsModal = ({ show, onClose, columns, onToggleVisibility, onToggleSearch, type }) => {
+// onMove(cle, cleCible) et onMoveStep(cle, sens) : déplacement des colonnes (facultatifs) ; onResetOrder : ordre d'origine.
+const ColumnSettingsModal = ({ show, onClose, columns, onToggleVisibility, onToggleSearch, type, onMove, onMoveStep, onResetOrder }) => {
+    const glisser = useGlisserColonnes((de, vers) => onMove?.(de, vers));
     if (!show) return null;
+    const deplacable = typeof onMove === 'function';
 
     const getTitle = () => {
         switch (type) {
@@ -38,15 +43,29 @@ const ColumnSettingsModal = ({ show, onClose, columns, onToggleVisibility, onTog
                     <button className="close-btn" onClick={onClose}>×</button>
                 </div>
                 <div className="settings-modal-body">
+                    {deplacable && (
+                        <p className="settings-aide">{t('Glissez une ligne (ou utilisez les flèches) pour changer l’ordre des colonnes. Vous pouvez aussi glisser les en-têtes directement dans le tableau.')}</p>
+                    )}
                     <div className="settings-grid-header">
                         <span>Champ</span>
                         <span className="center">Affichage</span>
                         <span className="center">Recherche</span>
                     </div>
                     <div className="settings-items-list">
-                        {columns.map(col => (
-                            <div key={col.key} className="settings-row">
-                                <span className="col-name">{col.label}</span>
+                        {columns.map((col, i) => (
+                            <div key={col.key} className={`settings-row ${deplacable ? 'settings-row--deplacable' : ''}`} {...(deplacable ? glisser(col.key) : {})}>
+                                <span className="col-name">
+                                    {deplacable && (
+                                        <span className="settings-ordre">
+                                            <GripVertical size={14} className="settings-poignee" aria-hidden="true" />
+                                            <button type="button" onClick={() => onMoveStep?.(col.key, -1)} disabled={i === 0}
+                                                aria-label={t('Monter')} title={t('Monter')}><ArrowUp size={12} /></button>
+                                            <button type="button" onClick={() => onMoveStep?.(col.key, 1)} disabled={i === columns.length - 1}
+                                                aria-label={t('Descendre')} title={t('Descendre')}><ArrowDown size={12} /></button>
+                                        </span>
+                                    )}
+                                    {col.label}
+                                </span>
                                 <div className="toggle-group center">
                                     <Toggle
                                         checked={col.visible}
@@ -64,6 +83,11 @@ const ColumnSettingsModal = ({ show, onClose, columns, onToggleVisibility, onTog
                     </div>
                 </div>
                 <div className="settings-modal-footer">
+                    {typeof onResetOrder === 'function' && (
+                        <button type="button" className="settings-reset-ordre" onClick={onResetOrder}>
+                            <RotateCcw size={14} aria-hidden="true" /> {t('Ordre d’origine')}
+                        </button>
+                    )}
                     <button className="done-btn" onClick={onClose}>Terminer</button>
                 </div>
             </div>

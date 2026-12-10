@@ -36,13 +36,16 @@ export async function imprimerEtiquettesQr(items) {
     .seule { display: flex; justify-content: center; }
     .seule .etiquette { width: 90mm; height: 50mm; border: 0.3mm dashed #9bb; }
     .etiquette { display: flex; align-items: center; gap: 2.5mm; padding: 2.5mm 3mm; overflow: hidden; break-inside: avoid; }
-    .qr { width: 31mm; height: 31mm; flex-shrink: 0; }
+    .qr { width: 28mm; height: 28mm; flex-shrink: 0; }
     .seule .qr { width: 42mm; height: 42mm; }
     .qr svg { width: 100%; height: 100%; display: block; }
-    .texte { display: flex; flex-direction: column; gap: 0.8mm; min-width: 0; font-size: 7.5pt; line-height: 1.2; }
-    .texte strong { font-size: 8.5pt; max-height: 3em; overflow: hidden; }
+    .texte { display: flex; flex-direction: column; gap: 0.8mm; flex: 1; min-width: 0; max-height: 100%; overflow: hidden; font-size: 7pt; line-height: 1.15; }
+    .texte > * { flex-shrink: 0; overflow-wrap: anywhere; }
+    /* titre : 3 lignes au plus, coupé proprement par « … » (plus de texte qui chevauche la référence) */
+    .texte strong { font-size: 8pt; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+    .texte span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .texte .ref { font-family: 'Courier New', monospace; font-weight: bold; }
-    .texte em { font-style: normal; color: #045a64; font-weight: bold; }
+    .texte em { font-style: normal; color: #045a64; font-weight: bold; font-size: 6.5pt; }
   </style></head><body><div class="${seule ? 'seule' : 'planche'}">${etiquettes}</div></body></html>`;
 
   const cadre = document.createElement('iframe');

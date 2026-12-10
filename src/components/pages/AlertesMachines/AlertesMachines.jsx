@@ -18,6 +18,7 @@ import {
 import { useExecuter } from '../../../store/hooks';
 import { reclamations as moduleReclamations } from '../../../store/modules/reclamations';
 import { lireRequete } from '../../../store/referentiels';
+import { confirmer } from '../../ui/modals/confirmer';
 
 const NIVEAU = {
   CRITIQUE: { label: 'Critique', ton: 'danger', rang: 3 },
@@ -244,7 +245,8 @@ export default function AlertesMachines({ isModal = false }) {
   const sourceAffichee = (a) => (agentDe(a) ? 'AGENT' : a.source);
 
   const supprimerAgent = async (ag) => {
-    if (!window.confirm(t('Retirer l’agent « {nom} » de la liste ? Il réapparaîtra s’il envoie de nouveau son signal.', { nom: ag.nom }))) return;
+    if (!(await confirmer(t('Retirer l’agent « {nom} » de la liste ? Il réapparaîtra s’il envoie de nouveau son signal.', { nom: ag.nom }),
+      { titre: t('Retirer l’agent'), confirmText: t('Retirer'), cancelText: t('Annuler'), type: 'danger' }))) return;
     try {
       await alerteMachineService.supprimerAgent(ag.id);
       setAgents((l) => (l || []).filter((x) => x.id !== ag.id));

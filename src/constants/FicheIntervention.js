@@ -24,7 +24,11 @@ export const SOURCES_INFORMATION = [
   { value: 4, label: 'Application GMAO' },
 ];
 
+/** Réclamation créée par le GMAO lui-même (alerte machine, maintenance conditionnelle) : jamais proposée à la saisie. */
+export const SOURCE_AUTOMATIQUE = 5;
+
 export const libelleSourceInformation = (code) => {
   if (code == null || code === '') return '';
+  if (Number(code) === SOURCE_AUTOMATIQUE) return 'Automatique (détection GMAO)';
   return SOURCES_INFORMATION.find((x) => x.value === Number(code))?.label || '';
 };

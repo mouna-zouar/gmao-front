@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Loader2, UserCheck, XCircle, RotateCcw, CheckCircle2, X, User, Users } from 'lucide-react';
+import { Loader2, UserCheck, XCircle, RotateCcw, CheckCircle2, X, User, Users, Sparkles } from 'lucide-react';
+import reclamationService from '../../../services/Reclamationservice';
 import AlerteFormation from '../Formations/AlerteFormation';
 import AssistantIntervenants from '../Formations/AssistantIntervenants';
 import authService from '../../../services/Authservice';
@@ -67,6 +68,20 @@ function FenetreAffecter({ reclamation, onClose, onValider }) {
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState(null);
   const reaffecter = estAffectee(reclamation);
+  // affectation automatique « Proposée » ou « Automatique » : technicien conseillé pré-sélectionné
+  const [conseil, setConseil] = useState(null);
+  useEffect(() => {
+    if (reaffecter || !reclamation.id) return undefined;
+    let annule = false;
+    reclamationService.technicienConseille(reclamation.id)
+      .then((d) => {
+        if (annule || !d || d.mode === 'DESACTIVE' || !d.choix) return;
+        setConseil(d.choix);
+        if (d.choix.personnelId != null) setTechnicienId((v) => v || String(d.choix.personnelId));
+      })
+      .catch(() => {});
+    return () => { annule = true; };
+  }, [reclamation.id, reaffecter]);
 
   useEffect(() => {
     let annule = false;
@@ -185,6 +200,17 @@ function FenetreAffecter({ reclamation, onClose, onValider }) {
                 getLabel={nomPersonnel}
                 getOptionHint={(p) => (p.fonction || null)}
               />
+              {conseil && (conseil.personnelId != null ? (
+                <p className="rec-affecter-conseil">
+                  <Sparkles size={14} aria-hidden="true" />
+                  <span><strong>{t('Conseillé : {nom}', { nom: conseil.nom })}</strong>{conseil.raisons?.length ? ` — ${conseil.raisons.join(', ')}` : ''}</span>
+                </p>
+              ) : (
+                <p className="rec-affecter-conseil rec-affecter-conseil--aucun">
+                  <Sparkles size={14} aria-hidden="true" />
+                  <span>{t('Aucun technicien disponible')}{conseil.raisonRefus ? ` : ${conseil.raisonRefus}` : ''}</span>
+                </p>
+              ))}
               <AlerteFormation personnelId={technicienId} lotArticleImmobilistationId={reclamation.lotArticleImmobilistationId} />
             </div>
             <div className="cf-champ cf-champ--pleine">
@@ -331,5 +357,6 @@ export const TYPES_HISTORIQUE = {
   CLOTURE: 'Clôturée',
   REOUVERTURE: 'Rouverte',
   ANNULATION: 'Annulée',
+  OCCURRENCE: 'Détectée à nouveau',
   LECTURE: 'Lue par le technicien',
 };

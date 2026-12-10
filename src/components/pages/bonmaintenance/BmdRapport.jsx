@@ -7,6 +7,8 @@ import bonMaintenanceRapportService from '../../../services/bonMaintenanceRappor
 import authService from '../../../services/Authservice';
 import { t, locale, langueActuelle } from '../../../i18n';
 import { imprimerFiche } from '../../../utils/imprimerListe';
+import { enteteImpression } from './circuitAchat';
+import { confirmer } from '../../ui/modals/confirmer';
 
 const ETAT_EFFECTUE = 4;
 const VIDE = {
@@ -72,8 +74,9 @@ export default function BmdRapport({ bon, equipementNom, onChange, onBonModifie 
     }
   };
 
-  const generer = () => {
-    if (rapport && !window.confirm(t('Régénérer le rapport ? Le texte actuel sera remplacé par un nouveau brouillon.'))) return;
+  const generer = async () => {
+    if (rapport && !(await confirmer(t('Régénérer le rapport ? Le texte actuel sera remplacé par un nouveau brouillon.'),
+      { titre: t('Régénérer le rapport'), confirmText: t('Régénérer'), cancelText: t('Annuler') }))) return;
     executer('generer', async () => {
       appliquer(await bonMaintenanceRapportService.generer(bon.id, langue));
       setEdition(null);
@@ -112,12 +115,14 @@ export default function BmdRapport({ bon, equipementNom, onChange, onBonModifie 
   };
   const changer = (e) => setEdition((x) => ({ ...x, [e.target.name]: e.target.value }));
 
-  const imprimerRapport = () => {
+  const imprimerRapport = async () => {
     if (!rapport) return;
+    const societe = await enteteImpression().catch(() => null);
     const r = { ...VIDE, ...(rapport.contenu || {}) };
     const puces = (l) => (l?.length ? l.map((x) => `• ${x}`).join('\n') : '');
     const estValide = rapport.statut === 1;
     imprimerFiche({
+      societe,
       titre: equipementNom || bon.titre || t("Rapport d'intervention"),
       sousTitre: estValide ? t("Rapport d'intervention") : t("Rapport d'intervention (brouillon)"),
       reference: bon.num || t('Bon #{id}', { id: bon.id }),
@@ -163,7 +168,16 @@ export default function BmdRapport({ bon, equipementNom, onChange, onBonModifie 
     });
   };
 
-  if (!chargement && !rapport && bon?.etat !== ETAT_EFFECTUE) return null;
+  if (!chargement && !rapport && bon?.etat !== ETAT_EFFECTUE) {
+    return (
+      <div className="bmr-vide">
+        <FileText size={20} aria-hidden="true" />
+        <span>{bon?.etat === 10
+          ? t('Ce bon est annulé : il n’a pas de rapport d’intervention.')
+          : t('Le rapport d’intervention sera rédigé à la fin de la réparation, à partir des tâches, des pièces et de la discussion.')}</span>
+      </div>
+    );
+  }
 
   const enCours = action != null;
   const c = { ...VIDE, ...(rapport?.contenu || {}) };

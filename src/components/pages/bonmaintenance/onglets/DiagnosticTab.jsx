@@ -30,6 +30,7 @@ import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../
 import lotArticleImmobilistationService from '../../../../services/Lotarticleimmobilistationservice';
 import lotArticleService from '../../../../services/lotArticleService';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
+import { equipementsAvec } from '../equipementsComplets';
 import { t } from '../../../../i18n';
 import { Modale } from '../../../commun';
 
@@ -132,9 +133,11 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
 
   useEffect(() => {
     obtenirPersonnelsMaintenance().then(commePage).then((p) => setPersonnels(p.content ?? [])).catch(console.error);
-    obtenirEquipements().then(setImmobilisations).catch(console.error);
+    obtenirEquipements()
+      .then((l) => equipementsAvec(l, [defaultLotArticleImmobilistationId]))
+      .then(setImmobilisations).catch(console.error);
     bonMaintenancePieceImmoService.findByBonMaintenanceId(bonMaintenanceId).then((data) => setPiecesImmo(data ?? [])).catch(console.error);
-  }, [bonMaintenanceId]);
+  }, [bonMaintenanceId, defaultLotArticleImmobilistationId]);
 
   const affecterTechnicien = async (personnelId, personnelNom) => {
     if (!personnelId) return;

@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Info, TriangleAlert } from 'lucide-react';
 import './ConfirmModal.css';
+import { enregistrerConfirmation } from './confirmer';
 
 const ConfirmModal = ({
     show,
@@ -77,5 +79,55 @@ const ConfirmModal = ({
         document.body,
     );
 };
+
+const estEchec = (m) => /^(échec|impossible|erreur)/i.test(m) || /ne peut plus|refus|interdit/i.test(m);
+
+export function AvertissementGlobal() {
+    const [file, setFile] = useState([]);
+
+    useEffect(() => {
+        const alerteNavigateur = window.alert;
+        window.alert = (message, options = {}) => setFile((f) => [...f, { message: String(message ?? ''), ...options }]);
+        // confirmer() (confirmer.js) : même file, avec Annuler et une réponse oui / non
+        const retirer = enregistrerConfirmation((demande) => setFile((f) => [...f, { ...demande, confirmation: true }]));
+        return () => { window.alert = alerteNavigateur; retirer(); };
+    }, []);
+
+    const courant = file[0];
+    if (!courant) return null;
+    const fermer = (reponse) => {
+        courant.resolve?.(reponse);
+        setFile((f) => f.slice(1));
+    };
+    const echec = estEchec(courant.message);
+
+    if (courant.confirmation) {
+        return (
+            <ConfirmModal
+                show
+                onClose={() => fermer(false)}
+                onConfirm={() => fermer(true)}
+                type={courant.type || 'warning'}
+                title={courant.titre || 'Confirmation'}
+                message={courant.message}
+                confirmText={courant.confirmText || 'Confirmer'}
+                cancelText={courant.cancelText || 'Annuler'}
+            />
+        );
+    }
+
+    return (
+        <ConfirmModal
+            show
+            onClose={() => fermer()}
+            onConfirm={() => fermer()}
+            type={courant.type || (echec ? 'danger' : 'warning')}
+            title={courant.titre || (echec ? 'Action impossible' : 'Attention')}
+            message={courant.message}
+            confirmText="OK"
+            cancelText={null}
+        />
+    );
+}
 
 export default ConfirmModal;

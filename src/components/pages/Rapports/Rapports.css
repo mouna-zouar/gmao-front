@@ -96,3 +96,30 @@
   .rp-resultat { border: 0; padding: 0; }
   .rp-table-zone { max-height: none; overflow: visible; }
 }
+
+/* Même style que les autres pages : barre d'actions, zone de filtres, cadre de tableau */
+.cl-page.rp-page { gap: 16px; padding: 24px; }
+.rp-actions .rp-select-rapport { min-width: 260px; height: 40px; padding: 0 10px; border: 1.5px solid var(--g-slate-300); border-radius: 10px;
+  background: var(--g-blanc); font: 600 0.84rem var(--g-police); color: var(--g-slate-700); }
+.rp-constructeur { padding: 14px 18px; border-radius: 16px; background: var(--g-slate-50); border: 1px solid var(--g-slate-200); box-shadow: none; }
+.rp-sources { border-bottom-color: var(--g-slate-200); }
+.rp-sources button { height: 38px; padding: 0 14px; border: 1.5px solid var(--g-slate-200); border-radius: 10px; background: var(--g-blanc);
+  color: var(--g-slate-600); font: 700 0.84rem var(--g-police); }
+.rp-sources button:hover { border-color: var(--g-brand-200); color: var(--g-brand-600); }
+.rp-sources button.is-actif { background: var(--g-brand-500); border-color: var(--g-brand-500); color: var(--g-blanc); box-shadow: 0 6px 16px -6px rgba(7, 148, 164, 0.55); }
+.rp-titre { font-size: 0.72rem; font-weight: 800; color: var(--g-slate-500); letter-spacing: 0.05em; }
+.rp-periode input, .rp-periode select { height: 40px; padding: 0 10px; border: 1.5px solid var(--g-slate-300); border-radius: 10px; font: 600 0.84rem var(--g-police); color: var(--g-slate-700); }
+.rp-periode input:focus, .rp-periode select:focus { outline: none; border-color: var(--g-brand-500); box-shadow: 0 0 0 4px rgba(7, 148, 164, 0.12); }
+.rp-puce { height: 34px; padding: 0 12px; border: 1.5px solid var(--g-slate-200); border-radius: 10px; font: 600 0.8rem var(--g-police); color: var(--g-slate-600); }
+.rp-puce:hover { border-color: var(--g-brand-200); color: var(--g-brand-600); }
+.rp-puce.is-actif { background: var(--g-brand-50); border-color: var(--g-brand-500); color: var(--g-brand-600); }
+.rp-bascule { border: 1.5px solid var(--g-slate-300); border-radius: 10px; }
+.rp-bascule button { height: 37px; font: 700 0.8rem var(--g-police); }
+.rp-bascule button.is-actif { background: var(--g-brand-500); }
+.rp-filtre { border-radius: 10px; }
+.rp-resultat { padding: 16px 18px; border-radius: 16px; border: 1px solid var(--g-slate-200); box-shadow: 0 4px 6px -1px rgba(15, 23, 42, 0.03); }
+.rp-resultat__tete .cl-icones { margin-inline-start: 0; }
+.rp-table-zone.cl-table-cadre { max-height: 560px; overflow: auto; box-shadow: none; }
+.rp-table.cl-table th { position: sticky; top: 0; z-index: 1; }
+.rp-table.cl-table td { white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+.rp-table.cl-table td:first-child { font-weight: 700; color: var(--g-slate-900); }

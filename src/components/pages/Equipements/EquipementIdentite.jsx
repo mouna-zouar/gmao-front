@@ -23,11 +23,15 @@ export default function EquipementIdentite({ equipementId, Bloc, Pastille }) {
   };
   useEffect(charger, [equipementId]);
 
+  const [surveillance, setSurveillance] = useState(null); // actions faites à la validation
   const agir = async (i, action) => {
     setEnvoi(i.id);
     setErreur('');
     try {
-      if (action === 'valider') await identiteAppareilService.valider(i.id, equipementId);
+      if (action === 'valider') {
+        const r = await identiteAppareilService.valider(i.id, equipementId);
+        setSurveillance(r?.surveillance?.length ? r.surveillance : null);
+      }
       else if (action === 'ignorer') await identiteAppareilService.ignorer(i.id);
       else await identiteAppareilService.remettre(i.id);
       charger();
@@ -88,6 +92,12 @@ export default function EquipementIdentite({ equipementId, Bloc, Pastille }) {
         </ul>
       )}
       {erreur && <p className="eq-erreur" role="alert">{erreur}</p>}
+      {surveillance && (
+        <div className="eq-identite-surveillance" role="status">
+          <strong>{t('Surveillance lancée :')}</strong>
+          <ul>{surveillance.map((s) => <li key={s}>{s}</li>)}</ul>
+        </div>
+      )}
     </Bloc>
   );
 }
