@@ -1,0 +1,5 @@
+.ntf-type { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.ntf-type .notif-dropdown__icon { width: 28px; height: 28px; border-radius: 8px; }
+.ntf-message { color: #334155; }
+.ntf-message.is-non-lue { font-weight: 700; color: #0f172a; }
+.ntf-date { white-space: nowrap; color: #64748b; }

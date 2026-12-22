@@ -58,7 +58,8 @@ export default function PrevisionStock({ onCommander }) {
         </label>
         {onCommander && urgents.length > 1 && (
           <button type="button" className="dec-prev__modifier" onClick={() => onCommander(urgents.map(versLigne))}>
-            <ShoppingCart size={14} aria-hidden="true" /> {t('Commander les urgents ({n})', { n: urgents.length })}
+            {/* <ShoppingCart size={14} aria-hidden="true" /> {t('Commander les urgents ({n})', { n: urgents.length })} */}
+            <ShoppingCart size={14} aria-hidden="true" /> {t('Exprimer les besoins urgents ({n})', { n: urgents.length })}
           </button>
         )}
         <button type="button" className="dec-top__btn" onClick={() => recharger(true)} title={t('Actualiser')} aria-label={t('Actualiser')}>
@@ -97,7 +98,8 @@ export default function PrevisionStock({ onCommander }) {
                 </div>
                 {onCommander && p.quantiteConseillee > 0 && (
                   <button type="button" className="dec-prev__modifier" onClick={() => onCommander([versLigne(p)])}>
-                    <ShoppingCart size={14} aria-hidden="true" /> {t('Commander')}
+                    {/* <ShoppingCart size={14} aria-hidden="true" /> {t('Commander')} */}
+                    <ShoppingCart size={14} aria-hidden="true" /> {t('Exprimer le besoin')}
                   </button>
                 )}
               </li>

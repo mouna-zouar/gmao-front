@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle, ArrowLeft, Ban, Building2, CalendarClock, Check, ClipboardCheck, ExternalLink, Eye, Hash, Layers,
-  ListChecks, Loader2, MapPin, MessageSquare, PackageCheck, Pencil, ShieldCheck, Truck, UserRound, XCircle,
+  ListChecks, Loader2, MapPin, MessageSquare, PackageCheck, Pencil, ShieldCheck, Truck, UserRound, Wrench, XCircle,
 } from 'lucide-react';
 import MenuPlus from '../../commun/MenuPlus';
 import parametreService from '../../../services/parametreService';
@@ -63,6 +63,18 @@ const CHAMPS = [
   { nom: 'familleNom', cache: true },
 ];
 
+const SECTION_DU_CHAMP_INSTALLATION = {
+  lotArticleImmobilistationId: 'equipement', designation: 'equipement', familleId: 'equipement', lieuId: 'equipement',
+  fournisseur: 'reception', datePrevue: 'reception', commentaire: 'reception',
+};
+
+const CHAMPS_ETAPES = CHAMPS.map((c) => (SECTION_DU_CHAMP_INSTALLATION[c.nom] ? { ...c, section: SECTION_DU_CHAMP_INSTALLATION[c.nom] } : c));
+
+const sectionsInstallation = () => [
+  { cle: 'equipement', label: t('Équipement'), icone: Wrench, description: t('L’équipement à installer et le lieu où il sera mis en service.') },
+  { cle: 'reception', label: t('Réception'), icone: Truck, description: t('Le fournisseur, la date de mise en service prévue et un commentaire.') },
+];
+
 function FormulaireInstallation({ objet, onFermer, onEnregistre }) {
   // création : lieu pré-rempli avec celui du service de l'utilisateur
   const lieuAuto = useLieuUtilisateur(!objet);
@@ -78,10 +90,13 @@ function FormulaireInstallation({ objet, onFermer, onEnregistre }) {
       icone={PackageCheck}
       titres={{ creation: t('Nouvelle installation'), modification: t('Modifier l’installation') }}
       sousTitre={objet?.num || null}
-      champs={CHAMPS}
+      // champs={CHAMPS}
+      champs={CHAMPS_ETAPES}
+      sections={sectionsInstallation()}
+      etapes
       objet={objet}
       initiales={initiales}
-      taille="md"
+      // taille="md"
       libelleEnregistrer={objet ? t('Enregistrer') : t('Créer l’installation')}
       onEnregistrer={async (payload) => {
         const corps = { ...payload, parNom: nomUtilisateur() };
@@ -164,9 +179,11 @@ export default function Installations() {
     const s = statutDe(ouverte);
     const tonPoint = { vert: 'ok', rouge: 'alerte', orange: 'attention' }[s.ton] || 'neutre';
     const etapes = ouverte.etapes || {};
+    const etapesVisibles = ETAPES_INSTALLATION.filter((e) => ouverte.obligatoires?.[e.cle] !== false);
     const valide = (cle) => etapes[cle]?.valide === true;
     const annulee = ouverte.statut === 'ANNULEE';
-    const indexCourant = ETAPES_INSTALLATION.findIndex((e) => !valide(e.cle));
+    // const indexCourant = ETAPES_INSTALLATION.findIndex((e) => !valide(e.cle));
+    const indexCourant = etapesVisibles.findIndex((e) => !valide(e.cle));
     const cleActive = cleEtape || etapeParDefaut(ouverte);
     const etapeActive = etapeDe(cleActive);
     const cochesDe = (cle) => {
@@ -246,8 +263,8 @@ export default function Installations() {
           </header>
 
           <section className="bmz-parcours" aria-label={t('Étapes de l’installation')}>
-            <ol className={`bmz-ligne${annulee ? ' is-annule' : ''}`} style={{ '--bmz-p': progression, '--bmz-nb': ETAPES_INSTALLATION.length }}>
-              {ETAPES_INSTALLATION.map((e, i) => {
+            <ol className={`bmz-ligne${annulee ? ' is-annule' : ''}`} style={{ '--bmz-p': progression, '--bmz-nb': etapesVisibles.length }}>
+              {etapesVisibles.map((e, i) => {
                 const st = statutEtape(e, i);
                 const Icone = st === 'fait' ? Check : st === 'probleme' ? AlertTriangle : e.icone;
                 const c = cochesDe(e.cle);
@@ -266,7 +283,7 @@ export default function Installations() {
             <span className="bmz-parcours-compte">
               {annulee ? <span className="bmz-parcours-annule"><XCircle size={13} aria-hidden="true" /> {t('Annulée')}</span>
                 : ouverte.statut === 'TERMINEE' ? t('Terminé')
-                  : t('Étape {n} sur {total}', { n: Math.min(indexCourant + 1, ETAPES_INSTALLATION.length), total: ETAPES_INSTALLATION.length })}
+                  : t('Étape {n} sur {total}', { n: Math.min(indexCourant + 1, etapesVisibles.length), total: etapesVisibles.length })}
             </span>
           </section>
         </div>
@@ -317,7 +334,7 @@ export default function Installations() {
 
           <section className="bmz-carte bmz-do" aria-label={t('Dossier d’installation')}>
             <div className="bmz-do-barre" role="tablist" aria-label={t('Étapes de l’installation')}>
-              {ETAPES_INSTALLATION.map((e) => {
+              {etapesVisibles.map((e) => {
                 const Icone = valide(e.cle) ? Check : e.icone;
                 const c = cochesDe(e.cle);
                 return (
@@ -419,11 +436,7 @@ export default function Installations() {
         nomExport="installations"
         triInitial={{ cle: 'creation', sens: 'desc' }}
         vide={{ aucun: t('Aucune installation. Créez-en une pour suivre un nouvel équipement de sa livraison à sa mise en service.') }}
-        avantTableau={(
-          <p className="ins-aide-page">
-            {t('Chaque installation suit {n} étapes : {liste}.', { n: ETAPES_INSTALLATION.length, liste: ETAPES_INSTALLATION.map((e) => t(e.label)).join(' → ') })}
-          </p>
-        )}
+        
       />
       {formulaireElement}
     </>

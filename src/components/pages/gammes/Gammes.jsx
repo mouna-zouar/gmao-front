@@ -3,7 +3,8 @@ import {
   Archive, ArrowDown, ArrowUp, CheckCircle2, Copy, GitBranchPlus, Loader2, Plus, Trash2, X,
 } from 'lucide-react';
 import gammeService from '../../../services/gammeService';
-import { obtenirArticles, obtenirFamilles, obtenirGammes } from '../../../store/referentiels';
+// import { obtenirArticles, obtenirFamilles, obtenirGammes } from '../../../store/referentiels';
+import { obtenirArticlesMaintenance, obtenirFamilles, obtenirGammes } from '../../../store/referentiels';
 import { ICONES_MODULES } from '../../../constants/modules';
 import { Badge, Modale, PageListe } from '../../commun';
 import ListeRecherche from '../../commun/ListeRecherche';
@@ -236,7 +237,8 @@ export default function Gammes() {
   useEffect(() => { charger(); }, [charger]);
   useEffect(() => {
     obtenirFamilles().then(setFamilles).catch(() => setFamilles([]));
-    obtenirArticles().then((l) => setArticles(Array.isArray(l) ? l : (l?.content ?? []))).catch(() => setArticles([]));
+    // obtenirArticles().then((l) => setArticles(Array.isArray(l) ? l : (l?.content ?? []))).catch(() => setArticles([]));
+    obtenirArticlesMaintenance().then(setArticles).catch(() => setArticles([]));
   }, []);
 
   const action = async (g, a, texte) => {

@@ -11,3 +11,29 @@
 .pre-statut--orange { background: #fff7ed; color: #c2410c; }
 .pre-statut--violet { background: #eef2ff; color: #3f3fa8; }
 .pre-statut--gris { background: var(--g-slate-100, #f1f5f9); color: var(--g-slate-600, #475569); }
+
+.pre-origine { display: inline-flex; padding: 3px; border: 1px solid #cbd5e1; border-radius: 10px; background: #f8fafc; gap: 3px; }
+.pre-origine button { padding: 7px 18px; border: 0; border-radius: 8px; background: none; font: inherit; font-weight: 600; color: #475569; cursor: pointer; }
+.pre-origine button.is-actif { background: #0e7490; color: #fff; }
+.pre-appareil { display: inline-flex; flex-direction: column; gap: 3px; }
+.pre-appareil small { color: #64748b; }
+.pre-externe { width: fit-content; padding: 1px 8px; border-radius: 999px; background: #ede9fe; color: #6d28d9; font-size: 11px; font-weight: 600; }
+
+.pre-commande-titre { display: flex; align-items: flex-start; gap: 10px; margin-top: 4px; padding: 10px 12px; border-radius: 10px;
+  background: #f0f9ff; border: 1px solid #bae6fd; color: #0c4a6e; }
+.pre-commande-titre svg { flex-shrink: 0; margin-top: 2px; }
+.pre-commande-titre span { display: grid; gap: 2px; }
+.pre-commande-titre strong { font-size: 13.5px; }
+.pre-commande-titre small { font-size: 12px; color: #0369a1; }
+.pre-commande { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 2px 4px; margin: -2px -4px;
+  border: 0; border-radius: 6px; background: none; font: inherit; cursor: pointer; text-align: start; }
+.pre-commande:hover { background: #f1f5f9; }
+.pre-commande-num { font-size: 12.5px; font-variant-numeric: tabular-nums; color: #0f172a; }
+.pre-commande-statut { padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.pre-commande-statut--gris, .pre-commande-statut--neutre { background: #f1f5f9; color: #475569; }
+.pre-commande-statut--ambre { background: #fffbeb; color: #b45309; }
+.pre-commande-statut--bleu { background: #eff6ff; color: #1d4ed8; }
+.pre-commande-statut--teal { background: #ecfeff; color: #0e7490; }
+.pre-commande-statut--orange { background: #fff7ed; color: #c2410c; }
+.pre-commande-statut--vert { background: #ecfdf5; color: #047857; }
+.pre-commandes { display: grid; gap: 6px; }

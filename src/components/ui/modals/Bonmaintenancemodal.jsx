@@ -1,16 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Brain, ClipboardList, FileText, MapPin, Users, Wrench } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+// import { Brain, ClipboardList, FileText, MapPin, Users, Wrench } from 'lucide-react';
+import { FileText, MapPin, Users, Wrench } from 'lucide-react';
 import ModaleFormulaire from '../../commun/ModaleFormulaire';
-import { commePage, obtenirArticles, obtenirEquipements, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
+// import { commePage, obtenirArticles, obtenirEquipements, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
+// import { commePage, obtenirArticlesMaintenance, obtenirEquipements, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
+import { commePage, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
 import authService from '../../../services/Authservice';
 import parametreService from '../../../services/parametreService';
 import { SOURCES_INFORMATION } from '../../../constants/FicheIntervention';
 import { t } from '../../../i18n';
 import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
-import ChoixGammeCreation, { etapesEnTaches } from './ChoixGammeCreation';
-import {
-  AssistantDiagnostic, ChoixTypeEntretien, ListeIntervenants, ListeTaches, StockEquipement,
-} from './BonMaintenanceSaisie';
+// import ChoixGammeCreation, { etapesEnTaches } from './ChoixGammeCreation';
+// import {
+//   AssistantDiagnostic, ChoixTypeEntretien, ListeIntervenants, ListeTaches, StockEquipement,
+// } from './BonMaintenanceSaisie';
+import { ChoixTypeEntretien, ListeIntervenants, StockEquipement } from './BonMaintenanceSaisie';
 
 const NIVEAUX = [
   { value: 1, label: 'Faible' },
@@ -27,16 +31,21 @@ function maintenant() {
 const SECTIONS = [
   { cle: 'affectation', label: 'Équipement', icone: MapPin, description: 'Lieu et équipement concernés' },
   { cle: 'general', label: 'Intervention', icone: FileText, description: "Titre, description, urgence, dates et type d'entretien" },
-  { cle: 'diagnostic', label: 'Diagnostic', icone: Brain, description: "Assistant basé sur l'historique des interventions, puis cause, effet et remède" },
+  // { cle: 'diagnostic', label: 'Diagnostic', icone: Brain, description: "Assistant basé sur l'historique des interventions, puis cause, effet et remède" },
   { cle: 'intervenants', label: 'Intervenants', icone: Users, creation: true, description: 'Techniciens et sous-traitants affectés' },
-  { cle: 'taches', label: 'Tâches', icone: ClipboardList, creation: true, description: 'Opérations prévues pour cette intervention' },
+  // { cle: 'taches', label: 'Tâches', icone: ClipboardList, creation: true, description: 'Opérations prévues pour cette intervention' },
 ];
 
 const nombre = (v) => (v === '' || v == null ? null : Number(v));
 const date = (v) => v || null;
 
-function champs(listes) {
-  const { personnels, techniciens, prestataires, articles, chargement } = listes;
+function DemanderListes({ onDemande }) {
+  useEffect(() => { onDemande(); }, [onDemande]);
+  return null;
+}
+
+function champs(listes, demanderListes) {
+  const { personnels, techniciens, prestataires, chargement } = listes;
   return [
     { nom: 'num', cache: true },
     { nom: 'n', cache: true },
@@ -69,26 +78,30 @@ function champs(listes) {
       rendu: ({ valeurs }) => <StockEquipement equipementId={valeurs.lotArticleImmobilistationId} /> },
     { nom: 'prestataireId', cache: true },
     { nom: 'personnelDemandantId', cache: true },
-    { nom: 'assistantDiagnostic', label: '', type: 'personnalise', section: 'diagnostic', largeur: 'pleine', envoyer: false,
-      rendu: ({ valeurs, changerChamp }) => <AssistantDiagnostic valeurs={valeurs} changerChamp={changerChamp} /> },
-    { nom: 'cause', label: 'Cause', section: 'diagnostic' },
-    { nom: 'effet', label: 'Effet', section: 'diagnostic' },
-    { nom: 'remede', label: 'Remède', section: 'diagnostic', largeur: 'pleine' },
+    // { nom: 'assistantDiagnostic', label: '', type: 'personnalise', section: 'diagnostic', largeur: 'pleine', envoyer: false,
+    //   rendu: ({ valeurs, changerChamp }) => <AssistantDiagnostic valeurs={valeurs} changerChamp={changerChamp} /> },
+    // { nom: 'cause', label: 'Cause', section: 'diagnostic' },
+    // { nom: 'effet', label: 'Effet', section: 'diagnostic' },
+    // { nom: 'remede', label: 'Remède', section: 'diagnostic', largeur: 'pleine' },
     { nom: 'intervenants', label: '', type: 'personnalise', section: 'intervenants', largeur: 'pleine', creation: true, envoyer: false, defaut: [],
       rendu: ({ valeur, changer, valeurs, changerChamp }) => (
-        <ListeIntervenants valeur={valeur} changer={changer} valeurs={valeurs} changerChamp={changerChamp}
-          techniciens={techniciens} personnels={personnels} prestataires={prestataires} chargement={chargement} />
-      ) },
-    { nom: 'taches', label: '', type: 'personnalise', section: 'taches', largeur: 'pleine', creation: true, envoyer: false, defaut: [],
-      rendu: ({ valeur, changer, valeurs, changerChamp }) => (
         <>
-          <ChoixGammeCreation equipementId={valeurs.lotArticleImmobilistationId} gammeId={valeurs.gammeId}
-            onAppliquer={(g) => { changer([...(valeur || []).filter((x) => !x._gamme), ...etapesEnTaches(g)]); changerChamp('gammeId', String(g.id)); }}
-            onRetirer={() => { changer((valeur || []).filter((x) => !x._gamme)); changerChamp('gammeId', ''); }} />
-          <ListeTaches valeur={valeur} changer={changer} intervenants={valeurs.intervenants} articles={articles} prestataires={prestataires} chargement={chargement}
-            personnels={personnels} techniciens={techniciens} />
+          <DemanderListes onDemande={demanderListes} />
+          <ListeIntervenants valeur={valeur} changer={changer} valeurs={valeurs} changerChamp={changerChamp}
+            techniciens={techniciens} personnels={personnels} prestataires={prestataires} chargement={chargement} />
         </>
       ) },
+    // { nom: 'taches', label: '', type: 'personnalise', section: 'taches', largeur: 'pleine', creation: true, envoyer: false, defaut: [],
+    //   rendu: ({ valeur, changer, valeurs, changerChamp }) => (
+    //     <>
+    //       <DemanderListes onDemande={demanderListes} />
+    //       <ChoixGammeCreation equipementId={valeurs.lotArticleImmobilistationId} gammeId={valeurs.gammeId}
+    //         onAppliquer={(g) => { changer([...(valeur || []).filter((x) => !x._gamme), ...etapesEnTaches(g)]); changerChamp('gammeId', String(g.id)); }}
+    //         onRetirer={() => { changer((valeur || []).filter((x) => !x._gamme)); changerChamp('gammeId', ''); }} />
+    //       <ListeTaches valeur={valeur} changer={changer} intervenants={valeurs.intervenants} articles={articles} prestataires={prestataires} chargement={chargement}
+    //         personnels={personnels} techniciens={techniciens} />
+    //     </>
+    //   ) },
     { nom: 'commentaire', type: 'personnalise', visible: () => false, rendu: () => null,
       transformer: (v) => (typeof v === 'string' ? v.trim() || null : v ?? null) },
   ];
@@ -119,30 +132,58 @@ function enfants(v) {
 
 const BonMaintenanceModal = ({ isOpen, onClose, onSave, bonMaintenance, isEditing, initialValues = null, titleOverride = null }) => {
   const [listes, setListes] = useState({ personnels: [], techniciens: [], prestataires: [], immobilisations: [], articles: [], chargement: false });
+  const [listesVoulues, setListesVoulues] = useState(false);
+  const demanderListes = useCallback(() => setListesVoulues(true), []);
+  const [ouvertPrecedent, setOuvertPrecedent] = useState(isOpen);
+  if (ouvertPrecedent !== isOpen) {
+    setOuvertPrecedent(isOpen);
+    if (!isOpen) setListesVoulues(false);
+  }
 
+  // useEffect(() => {
+  //   if (!isOpen) return undefined;
+  //   let annule = false;
+  //   setListes((l) => ({ ...l, chargement: true }));
+  //   Promise.all([
+  //     obtenirPersonnels().then(commePage),
+  //     obtenirPrestataires(),
+  //     obtenirEquipements().then(commePage),
+  //     // obtenirArticles(),
+  //     obtenirArticlesMaintenance(),
+  //     obtenirPersonnelsMaintenance().then(commePage),
+  //   ])
+  //     .then(([pers, prest, immo, art, tech]) => {
+  //       if (annule) return;
+  //       setListes({
+  //         personnels: pers?.content ?? [], techniciens: tech?.content ?? [], prestataires: prest ?? [],
+  //         immobilisations: immo?.content ?? [], articles: Array.isArray(art) ? art : [], chargement: false,
+  //       });
+  //     })
+  //     .catch((err) => { console.error('Erreur chargement :', err); if (!annule) setListes((l) => ({ ...l, chargement: false })); });
+  //   return () => { annule = true; };
+  // }, [isOpen]);
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen || !listesVoulues) return undefined;
     let annule = false;
     setListes((l) => ({ ...l, chargement: true }));
     Promise.all([
       obtenirPersonnels().then(commePage),
       obtenirPrestataires(),
-      obtenirEquipements().then(commePage),
-      obtenirArticles(),
       obtenirPersonnelsMaintenance().then(commePage),
     ])
-      .then(([pers, prest, immo, art, tech]) => {
+      .then(([pers, prest, tech]) => {
         if (annule) return;
         setListes({
           personnels: pers?.content ?? [], techniciens: tech?.content ?? [], prestataires: prest ?? [],
-          immobilisations: immo?.content ?? [], articles: Array.isArray(art) ? art : [], chargement: false,
+          immobilisations: [], articles: [], chargement: false,
         });
       })
       .catch((err) => { console.error('Erreur chargement :', err); if (!annule) setListes((l) => ({ ...l, chargement: false })); });
     return () => { annule = true; };
-  }, [isOpen]);
+  }, [isOpen, listesVoulues]);
 
-  const liste = useMemo(() => champs(listes), [listes]);
+  // const liste = useMemo(() => champs(listes), [listes]);
+  const liste = useMemo(() => champs(listes, demanderListes), [listes, demanderListes]);
   const objet = isEditing ? bonMaintenance : null;
 
   // lieu pré-rempli avec celui du service de l'utilisateur (sauf si on part d'un équipement ou d'un lieu précis)

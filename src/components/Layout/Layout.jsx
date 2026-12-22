@@ -181,6 +181,15 @@ export default function Layout({ children }) {
   const retirerRecent = (path) => setRecents({ cle, liste: listeRecents.filter((p) => p !== path) });
   const effacerRecents = () => setRecents({ cle, liste: pageActive && pageActive.path !== '/' ? [pageActive.path] : [] });
 
+  const [infobulle, setInfobulle] = useState(null);
+  const montrerInfobulle = (e, texte, id) => {
+    if (sidebarOpen) return;
+    const b = e.currentTarget.getBoundingClientRect();
+    const aDroite = b.left > window.innerWidth / 2;
+    setInfobulle({ texte, id, top: b.top + b.height / 2, ...(aDroite ? { right: window.innerWidth - b.left + 10 } : { left: b.right + 10 }) });
+  };
+  const cacherInfobulle = () => setInfobulle(null);
+
   const popupRef = useRef(null);
   useLayoutEffect(() => {
     const el = popupRef.current;
@@ -345,7 +354,7 @@ export default function Layout({ children }) {
           </div>
         )}
 
-        <nav className="sidebar__nav">
+        <nav className="sidebar__nav" onScroll={cacherInfobulle}>
           {sidebarOpen && recherche.trim() ? (
             <div className="menu-recherche">
               <span className="menu-groupe__titre">
@@ -415,7 +424,13 @@ export default function Layout({ children }) {
             <div key={item.id} className="nav-item-wrap">
               <button
                 className={`nav-item nav-item--${item.id} ${activeNavItem?.id === item.id ? 'nav-item--active' : ''} ${!sidebarOpen ? 'nav-item--icon-only' : ''}`}
+                aria-label={!sidebarOpen ? t(item.label) : undefined}
+                onMouseEnter={(e) => montrerInfobulle(e, t(item.label), item.id)}
+                onMouseLeave={cacherInfobulle}
+                onFocus={(e) => montrerInfobulle(e, t(item.label), item.id)}
+                onBlur={cacherInfobulle}
                 onClick={() => {
+                  cacherInfobulle();
                   if (!sidebarOpen) {
                     setActivePopup(p => p === item.id ? null : item.id);
                   } else {
@@ -424,7 +439,7 @@ export default function Layout({ children }) {
                 }}
               >
                 <span className="nav-item__icon">{item.icon}</span>
-                {!sidebarOpen && <span className="nav-item__mini-label">{t(item.label)}</span>}
+                {/* {!sidebarOpen && <span className="nav-item__mini-label">{t(item.label)}</span>} */}
                 {sidebarOpen && <span className="nav-item__label">{t(item.label)}</span>}
                 {sidebarOpen && item.badge && <span className="nav-item__badge">{item.badge}</span>}
                 {sidebarOpen && item.children && (
@@ -498,13 +513,22 @@ export default function Layout({ children }) {
         </nav>
 
         <div className="sidebar__footer">
-          <button className={`nav-item nav-item--logout ${!sidebarOpen ? 'nav-item--icon-only' : ''}`} onClick={handleLogout}>
+          <button className={`nav-item nav-item--logout ${!sidebarOpen ? 'nav-item--icon-only' : ''}`} onClick={handleLogout}
+            aria-label={!sidebarOpen ? t('Déconnexion') : undefined}
+            onMouseEnter={(e) => montrerInfobulle(e, t('Déconnexion'), 'deconnexion')} onMouseLeave={cacherInfobulle}
+            onFocus={(e) => montrerInfobulle(e, t('Déconnexion'), 'deconnexion')} onBlur={cacherInfobulle}>
             <span className="nav-item__icon">
               <LogOut strokeWidth={1.75} className="nav-icon-svg" aria-hidden="true" />
             </span>
             {sidebarOpen && <span className="nav-item__label">{t('Déconnexion')}</span>}
           </button>
         </div>
+        {!sidebarOpen && infobulle && activePopup !== infobulle.id && (
+          <span className="sidebar__infobulle" role="tooltip"
+            style={{ top: infobulle.top, left: infobulle.left ?? 'auto', right: infobulle.right ?? 'auto' }}>
+            {infobulle.texte}
+          </span>
+        )}
       </aside>
 
       <header className={`navbar ${sidebarOpen ? 'navbar--shifted' : ''}`}>
@@ -553,8 +577,10 @@ export default function Layout({ children }) {
         <form className="navbar__ia" onSubmit={demanderIa} role="search">
           <Sparkles strokeWidth={2} className="navbar__ia-icone" aria-hidden="true" />
           <input type="text" value={questionIa} onChange={(e) => setQuestionIa(e.target.value)}
-            placeholder={t('Demander à l’IA…')} aria-label={t('Demander à l’IA')} />
-          <button type="submit" className="navbar__ia-envoyer" aria-label={t('Demander à l’IA')} title={t('Demander à l’IA')}>
+            // placeholder={t('Demander à l’IA…')} aria-label={t('Demander à l’IA')} />
+            placeholder={t('Demander à l’assistant…')} aria-label={t('Demander à l’assistant')} />
+          {/* <button type="submit" className="navbar__ia-envoyer" aria-label={t('Demander à l’IA')} title={t('Demander à l’IA')}> */}
+          <button type="submit" className="navbar__ia-envoyer" aria-label={t('Demander à l’assistant')} title={t('Demander à l’assistant')}>
             <ChevronRight strokeWidth={2.4} className="rtl-miroir" aria-hidden="true" />
           </button>
         </form>
@@ -587,7 +613,8 @@ export default function Layout({ children }) {
             </Link>
           )}
           <button type="button" className="navbar__icon-btn navbar__icon-btn--ia" onClick={() => setAssistantOuvert(true)}
-            title={t('Demander à l’IA')} aria-label={t('Demander à l’IA')}>
+            // title={t('Demander à l’IA')} aria-label={t('Demander à l’IA')}>
+            title={t('Demander à l’assistant')} aria-label={t('Demander à l’assistant')}>
             <Sparkles strokeWidth={2} aria-hidden="true" />
           </button>
 
@@ -642,6 +669,9 @@ export default function Layout({ children }) {
                     })
                   )}
                 </div>
+                <button type="button" className="notif-dropdown__voir-tout" onClick={() => { setNotifDropOpen(false); navigate('/notifications'); }}>
+                  {t('Voir tout')}
+                </button>
               </div>
             )}
           </div>

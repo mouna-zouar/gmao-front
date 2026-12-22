@@ -20,10 +20,19 @@ export const TYPES_LIAISON = [
   { value: 'BACNET', label: 'BACnet/IP (GTB)' },
   { value: 'OPCUA', label: 'OPC UA (automate)' },
   { value: 'SNMP', label: 'SNMP – valeur (onduleur, clim…)', aide: 'L’agent lit un objet chiffré (OID) en SNMP v2c et le compare aux limites.' },
+  { value: 'API', label: 'API du logiciel fabricant', aide: 'L’agent interroge l’API web du logiciel du fabricant et transforme chaque nouvelle erreur en alerte.' },
 ];
 const RESEAU = ['MQTT', 'HL7', 'BACNET', 'OPCUA', 'SNMP'];
 const VALEURS = ['RS485', 'MQTT', 'BACNET', 'OPCUA', 'SNMP'];
 const PORTS_DEFAUT = { MQTT: 1883, HL7: 2575, BACNET: 47808, OPCUA: 4840, SNMP: 161 };
+const AVEC_PARAMETRES = [...RESEAU, 'API'];
+const hoteUrl = (url) => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url || '';
+  }
+};
 /** OID tout prêts : onduleurs (norme UPS-MIB, RFC 1628). */
 const OIDS_SNMP = [
   { oid: '1.3.6.1.2.1.33.1.2.4.0', label: 'Onduleur – charge de la batterie', unite: '%' },
@@ -96,6 +105,7 @@ export function resumeLiaison(l) {
   else if (l.type === 'HL7') parts.push([`${t('port')} ${l.portTcp ?? 2575}`, l.hote, p.idAppareil].filter(Boolean).join(' · '));
   else if (l.type === 'BACNET') parts.push(`${l.hote}:${l.portTcp ?? 47808} · ${(OBJETS_BACNET.find(([v]) => v === p.objetType) || [null, p.objetType])[1]} ${p.objetInstance ?? ''}`);
   else if (l.type === 'OPCUA') parts.push(`${l.hote}:${l.portTcp ?? 4840} · ${p.noeud || ''}`);
+  else if (l.type === 'API') parts.push(`${hoteUrl(p.url)} · ${t('toutes les {n} min', { n: Math.max(1, Math.round((l.intervalleSecondes || 300) / 60)) })}`);
   else if (l.type === 'SNMP') parts.push(`${l.hote}:${l.portTcp ?? 161} · ${t((OIDS_SNMP.find((o) => o.oid === p.oid) || {}).label || '') || `OID ${p.oid || ''}`}`);
   else if (l.transport === 'TCP') parts.push(`${l.hote}:${l.portTcp ?? 502}`);
   else if (l.port) parts.push(`${l.port}${l.baud ? ` · ${l.baud} ${t('bauds')}` : ''}`);
@@ -181,6 +191,10 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
         parametres: { communaute: 'public', ...f.parametres },
         intervalleSecondes: f.intervalleSecondes === vide.intervalleSecondes ? 60 : f.intervalleSecondes,
       } : {}),
+      ...(type === 'API' ? {
+        parametres: { authentification: 'AUCUNE', champId: 'id', champMessage: 'message', ...f.parametres },
+        intervalleSecondes: f.intervalleSecondes === vide.intervalleSecondes ? 300 : f.intervalleSecondes,
+      } : {}),
     };
   });
   // OID tout prêt : reprend aussi son unité si elle n'est pas déjà saisie
@@ -203,7 +217,7 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
       transport: f.transport, hote: f.hote, portTcp: nombre(f.portTcp), mode: f.mode,
       regles: f.regles.filter((r) => r.index !== '' && r.index != null).map((r) => ({ index: Number(r.index), message: r.message, niveau: r.niveau || 'ALERTE' })),
       zigbeeNom: f.zigbeeNom, batterieMin: nombre(f.batterieMin), temperatureMax: nombre(f.temperatureMax),
-      parametres: RESEAU.includes(f.type) ? f.parametres : null,
+      parametres: AVEC_PARAMETRES.includes(f.type) ? f.parametres : null,
       intervalleSecondes: nombre(f.intervalleSecondes), echecsAvantAlerte: nombre(f.echecsAvantAlerte),
     };
     try {
@@ -382,6 +396,24 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
           </>
         );
       }
+      case 'API':
+        return (
+          <>
+            <div className="eq-lia-grille">
+              {champ(`${t('Adresse de l’API')} *`, entreeP('url', { placeholder: 'http://192.168.1.40:8080/api/errors', type: 'url' }))}
+              {champ(t('Emplacement de la liste'), entreeP('cheminListe', { placeholder: t('vide si la réponse est une liste (ex. data.errors)') }))}
+            </div>
+            <div className="eq-lia-grille">
+              {champ(`${t('Champ identifiant')} *`, entreeP('champId', { placeholder: 'id' }))}
+              {champ(`${t('Champ message')} *`, entreeP('champMessage', { placeholder: 'message' }))}
+              {champ(t('Interroger toutes les (min)'), (
+                <input type="number" min={1} max={60}
+                  value={form.intervalleSecondes ? Math.max(1, Math.round(form.intervalleSecondes / 60)) : ''}
+                  onChange={(e) => maj('intervalleSecondes', e.target.value === '' ? '' : Number(e.target.value) * 60)} />
+              ))}
+            </div>
+          </>
+        );
       default:
         return null;
     }
@@ -479,6 +511,37 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
             {champIntervalle()}
           </div>
         );
+      case 'API': {
+        const auth = form.parametres.authentification || 'AUCUNE';
+        const secretDefini = form.parametres.motDePasseDefini ? '••••••' : '';
+        return (
+          <>
+            <div className="eq-lia-grille">
+              {champ(t('Authentification'), (
+                <select value={auth} onChange={(e) => majP('authentification', e.target.value)}>
+                  <option value="AUCUNE">{t('Aucune')}</option>
+                  <option value="ENTETE">{t('Clé dans un en-tête')}</option>
+                  <option value="BASIC">{t('Utilisateur et mot de passe')}</option>
+                </select>
+              ))}
+              {auth === 'ENTETE' && champ(`${t('Nom de l’en-tête')} *`, entreeP('nomEntete', { placeholder: 'X-API-Key', autoComplete: 'off' }))}
+              {auth === 'ENTETE' && champ(`${t('Valeur de la clé')} *`, entreeP('motDePasse', { type: 'password', autoComplete: 'new-password', placeholder: secretDefini }))}
+              {auth === 'BASIC' && champ(`${t('Utilisateur')} *`, entreeP('utilisateur', { autoComplete: 'off' }))}
+              {auth === 'BASIC' && champ(`${t('Mot de passe')} *`, entreeP('motDePasse', { type: 'password', autoComplete: 'new-password', placeholder: secretDefini }))}
+            </div>
+            <div className="eq-lia-grille">
+              {champ(t('Champ code'), entreeP('champCode', { placeholder: 'code', autoComplete: 'off' }))}
+              {champ(t('Champ gravité'), entreeP('champNiveau', { placeholder: 'severity', autoComplete: 'off' }))}
+              {champ(t('Niveau par défaut'), niveauSelect)}
+            </div>
+            <div className="eq-lia-grille">
+              {champ(t('Champ état'), entreeP('champEtat', { placeholder: 'status', autoComplete: 'off' }))}
+              {champ(t('Valeurs « résolue »'), entreeP('valeursResolues', { placeholder: 'resolved, closed, cleared, false' }))}
+              {champ(t('Échecs avant alerte'), entree('echecsAvantAlerte', { type: 'number', min: 1, max: 100 }))}
+            </div>
+          </>
+        );
+      }
       default:
         return null;
     }

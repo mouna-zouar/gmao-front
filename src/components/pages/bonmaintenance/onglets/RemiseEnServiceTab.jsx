@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { RotateCw, Building2, FileText, Activity, XCircle, Power, ShieldAlert, Lock } from 'lucide-react';
+// import { RotateCw, Building2, FileText, Activity, XCircle, Power, ShieldAlert, Lock } from 'lucide-react';
+import { RotateCw, Building2, FileText, Activity, XCircle, Power, ShieldAlert, Lock, Users, X } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
@@ -19,17 +20,21 @@ import {
   PanelHeader,
   FicheEquipement,
   EquipementDuBon,
+  nomPersonnel,
 } from '../BmdCommun';
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
 import bonMaintenanceRemiseEnServiceService from '../../../../services/bonMaintenanceRemiseEnServiceService';
 import authService from '../../../../services/Authservice';
 import bonMaintenanceService from '../../../../services/Bonmaintenanceservice';
+import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
+import { techniciensDuBon } from '../techniciensDuBon';
 // Styles des listes / décisions : nécessaires aussi quand l'onglet est ouvert
 // hors de la fiche du bon (ex. « Remise en service » depuis les réclamations).
 import '../Bonmaintenancedetails.css';
 import '../BmdEpure.css';
 import '../BmdRemise.css';
-import { obtenirEquipements } from '../../../../store/referentiels';
+// import { obtenirEquipements } from '../../../../store/referentiels';
+import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { equipementsAvec } from '../equipementsComplets';
 import { t } from '../../../../i18n';
@@ -39,8 +44,10 @@ const libelleEtatImmo = (v) => ETAT_IMMOBILISATION_OPTIONS.find((o) => o.value =
 
 const emptyRemiseForm = {
   lotArticleImmobilistationId: '', conforme: '', observations: '',
-  etatAvant: '', etatApres: '',
+  etatAvant: '', etatApres: '', techniciens: [],
 };
+
+const cleTech = (x) => (x.personnelId != null ? `p${x.personnelId}` : `n${x.nom}`);
 
 function utilisateurConnecte() {
   const u = authService.getCurrentUser();
@@ -63,6 +70,8 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
   const [demandeEnCours, setDemandeEnCours] = useState(false);
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
   const [controles, setControles] = useState(null);
+  const [intervenantsBon, setIntervenantsBon] = useState([]);
+  const [personnels, setPersonnels] = useState([]);
   const chargerControles = () => bonMaintenanceControleEquipementService.getByBonMaintenance(bonMaintenanceId)
     .then((l) => setControles([...(l ?? [])].sort((x, y) => String(y.dateControle || '').localeCompare(String(x.dateControle || '')))))
     .catch(() => setControles([]));
@@ -127,6 +136,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
     setForm({
       ...emptyRemiseForm,
       lotArticleImmobilistationId: defaultLotArticleImmobilistationId != null ? String(defaultLotArticleImmobilistationId) : '',
+      techniciens: techniciensDuBon(intervenantsBon),
     });
     setEditingId(null);
     setShowForm(true);
@@ -144,6 +154,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
       observations: d.observations || '',
       etatAvant: d.etatAvant != null ? String(d.etatAvant) : '',
       etatApres: d.etatApres != null ? String(d.etatApres) : '',
+      techniciens: Array.isArray(d.techniciens) ? d.techniciens : [],
     });
     setEditingId(d.id);
     setSelectedId(null);
@@ -163,6 +174,32 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
   };
 
   useEffect(() => { load(); }, [bonMaintenanceId]);
+
+  useEffect(() => {
+    let annule = false;
+    bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId)
+      .then((l) => {
+        if (annule) return;
+        const liste = Array.isArray(l) ? l : (l?.content ?? []);
+        setIntervenantsBon(liste);
+        const techs = techniciensDuBon(liste);
+        if (techs.length) {
+          setForm((f) => (f.conforme === '' && f.observations === '' && !(f.techniciens || []).length ? { ...f, techniciens: techs } : f));
+        }
+      })
+      .catch(() => {});
+    obtenirPersonnelsMaintenance().then(commePage).then((p) => { if (!annule) setPersonnels(p.content ?? []); }).catch(() => {});
+    return () => { annule = true; };
+  }, [bonMaintenanceId]);
+
+  const retirerTechnicien = (x) => setForm((f) => ({ ...f, techniciens: (f.techniciens || []).filter((y) => cleTech(y) !== cleTech(x)) }));
+  const ajouterTechnicien = (id) => {
+    const p = personnels.find((x) => String(x.id) === String(id));
+    if (!p) return;
+    setForm((f) => (((f.techniciens || []).some((y) => String(y.personnelId) === String(p.id)))
+      ? f : { ...f, techniciens: [...(f.techniciens || []), { personnelId: p.id, nom: nomPersonnel(p) }] }));
+  };
+  const nomsTechniciens = (liste) => (liste || []).map((x) => x.nom || `#${x.personnelId}`).join(', ');
   useEffect(() => { if (autoOpenForm) openForm(); }, []); 
 
   useEffect(() => {
@@ -201,6 +238,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         observations: form.observations.trim() || null,
         etatAvant: form.etatAvant === '' ? null : Number(form.etatAvant),
         etatApres: form.etatApres === '' ? null : Number(form.etatApres),
+        techniciens: form.techniciens || [],
       };
       const idModifie = editingId;
       const existant = idModifie ? (decisions.find((x) => x.id === idModifie) || {}) : null;
@@ -284,6 +322,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
           infos={[
             { label: t("Date"), value: formatDateTime(d.date) },
             { label: t("Autorisé par"), value: d.autoriseParNom },
+            { label: t("Techniciens"), value: nomsTechniciens(d.techniciens) || null },
             { label: t("Décision"), value: d.conforme == null ? t('En attente') : d.conforme ? t('Autorisée') : t('Refusée') },
             { label: t("Demandée par"), value: d.demandeParNom },
             { label: t("Date de la demande"), value: d.dateDemande ? formatDateTime(d.dateDemande) : null },
@@ -447,7 +486,36 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
             </BmfChamp>
           </BmfEtape>
 
-          <BmfEtape numero={3} titre={t("Observations")}>
+          <BmfEtape numero={3} titre={t("Techniciens")}>
+            <BmfChamp label={t("Techniciens de l'intervention")} aide={t("Repris automatiquement des intervenants du bon")} large htmlFor="rs-tech">
+              <div className="rs-techs">
+                {(form.techniciens || []).length === 0 && <span className="rs-techs-vide">{t("Aucun technicien")}</span>}
+                {(form.techniciens || []).map((x) => (
+                  <span key={cleTech(x)} className="rs-tech">
+                    <Users size={13} aria-hidden="true" /> {x.nom || `#${x.personnelId}`}
+                    <button type="button" className="rs-tech-retirer" onClick={() => retirerTechnicien(x)}
+                      aria-label={t('Retirer {nom}', { nom: x.nom || '' })} title={t('Retirer')}>
+                      <X size={12} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <SearchableSelect
+                id="rs-tech"
+                name="ajoutTechnicien"
+                value=""
+                onChange={(e) => ajouterTechnicien(e.target.value)}
+                options={personnels.filter((p) => !(form.techniciens || []).some((y) => String(y.personnelId) === String(p.id)))}
+                placeholder={t("Ajouter un technicien...")}
+                emptyMessage={t("Aucun technicien ne correspond")}
+                getValue={(p) => p.id}
+                getLabel={(p) => nomPersonnel(p)}
+              />
+            </BmfChamp>
+          </BmfEtape>
+
+          {/* <BmfEtape numero={3} titre={t("Observations")}> */}
+          <BmfEtape numero={4} titre={t("Observations")}>
             <BmfChamp label={t("Observations")} large htmlFor="rs-obs">
               <BmfTexte id="rs-obs" multiligne value={form.observations} onChange={(v) => setForm({ ...form, observations: v })} />
             </BmfChamp>

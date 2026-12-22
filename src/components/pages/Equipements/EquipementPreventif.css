@@ -1,0 +1,7 @@
+.eqp-modes { display: flex; gap: 6px; margin-bottom: 14px; padding: 4px; border-radius: 10px; background: #f1f5f9; }
+.eqp-modes button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: #475569; font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; }
+.eqp-modes button.is-actif { background: #fff; color: #0794a4; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
+.eqp-erreur { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 0.82rem; }
+.eqp-erreur-champ { color: #b91c1c; font-size: 0.75rem; }
+.eqp-portee { color: #64748b; font-size: 0.82rem; }
+.eqp-actions { text-align: end; white-space: nowrap; }

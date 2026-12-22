@@ -53,6 +53,11 @@ const bonMaintenanceDocumentAchatService = {
     }
   },
 
+  async piece(pieceId) {
+    const { data } = await api.get(`/piece-editor/${pieceId}`);
+    return data;
+  },
+
   async lignesPiece(pieceId) {
     const { data } = await api.get(`/piece-editor/${pieceId}/lignes`);
     return data;

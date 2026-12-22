@@ -37,6 +37,8 @@ export const CATEGORIES_DOCUMENT = {
   FACTURE: 'Facture',
   RAPPORT: 'Rapport',
   PHOTO: 'Photo',
+  DEVIS: 'Devis',
+  BON_LIVRAISON: 'Bon de livraison',
   AUTRE: 'Autre',
 };
 

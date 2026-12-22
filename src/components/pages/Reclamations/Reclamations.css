@@ -1121,3 +1121,19 @@
 .reclamations-ligne-actions { width: 44px; padding-inline: 4px !important; text-align: center; }
 .reclamations-row { cursor: pointer; }
 .reclamations-exporter { margin-inline-start: auto; }
+
+.rec-synchro-cubix { display: inline-flex; align-items: center; gap: 8px; }
+.reclamations-action-btn.synchro-cubix { color: #6d28d9; }
+.reclamations-action-btn.synchro-cubix:hover:not(:disabled) { background: #f5f3ff; }
+.reclamations-action-btn.synchro-cubix:disabled { opacity: 0.7; cursor: wait; }
+.rec-synchro-cubix__tourne { animation: rec-synchro-tourne 1s linear infinite; }
+@keyframes rec-synchro-tourne { to { transform: rotate(360deg); } }
+.rec-synchro-cubix__info { font-size: 0.78rem; color: #64748b; white-space: nowrap; }
+.rec-synchro-cubix__info--erreur { color: #b91c1c; font-weight: 600; white-space: normal; }
+
+@media (min-width: 761px) {
+  .main-content > .reclamations-container:has(> .reclamations-table-wrap) { height: calc(100vh - var(--navbar-height, 64px)); min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+  .main-content > .reclamations-container:has(> .reclamations-table-wrap) > * { flex-shrink: 0; }
+  .main-content > .reclamations-container > .reclamations-table-wrap { flex: 1 1 auto; min-height: 240px; overflow: auto; margin-bottom: 12px; }
+  .main-content > .reclamations-container > .reclamations-table-wrap .reclamations-table thead { position: sticky; top: -1px; z-index: 2; background: var(--slate-50); box-shadow: 0 1px 0 var(--slate-200); }
+}

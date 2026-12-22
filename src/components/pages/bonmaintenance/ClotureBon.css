@@ -1,0 +1,14 @@
+.clb { display: flex; flex-direction: column; gap: 14px; }
+.clb-ok { margin: 0; padding: 10px 12px; border-radius: 10px; background: #ecfdf5; color: #065f46; }
+.clb-alerte { display: flex; gap: 10px; padding: 12px; border: 1px solid #fecaca; border-radius: 12px; background: #fef2f2; color: #991b1b; }
+.clb-alerte svg { flex-shrink: 0; margin-top: 2px; }
+.clb-alerte strong { display: block; margin-bottom: 4px; }
+.clb-alerte ul { margin: 0 0 6px; padding-inline-start: 18px; }
+.clb-alerte span { font-size: 13px; color: #7f1d1d; }
+.clb-champ { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #334155; }
+.clb-champ b { color: #dc2626; }
+.clb-champ select, .clb-champ textarea { padding: 9px 10px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; font-weight: 400; font-size: 14px; background: #fff; }
+.clb-champ textarea { resize: vertical; }
+.clb-erreur { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fee2e2; color: #b91c1c; font-size: 13px; }
+.clb-tourne { animation: clb-tourne 1s linear infinite; }
+@keyframes clb-tourne { to { transform: rotate(360deg); } }

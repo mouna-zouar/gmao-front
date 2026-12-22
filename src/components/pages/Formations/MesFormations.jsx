@@ -22,7 +22,11 @@ export default function MesFormations({ liste = [], chargement = false }) {
         <tbody>
           {liste.map(({ formation: f, resultat }) => (
             <tr key={f.id}>
-              <td><strong>{f.intitule}</strong>{f.organisme && <small>{f.organisme}</small>}</td>
+              {/* <td><strong>{f.intitule}</strong>{f.organisme && <small>{f.organisme}</small>}</td> */}
+              <td>
+                <strong>{f.intitule}</strong>
+                {(f.organisme || f.formateur) && <small>{[f.organisme, f.formateur].filter(Boolean).join(' · ')}</small>}
+              </td>
               <td>{badge(TYPES_FORMATION, f.type)}</td>
               <td>{libelleCibles(f)}</td>
               <td>{periodeFormation(f) || '—'}</td>

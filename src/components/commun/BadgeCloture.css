@@ -1,0 +1,4 @@
+.badge-cloture { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; vertical-align: middle; }
+.badge-cloture--compact { margin-top: 4px; padding: 1px 7px; font-size: 11px; }
+.badge-cloture--rouge { background: #fee2e2; color: #b91c1c; }
+.badge-cloture--ambre { background: #fef3c7; color: #b45309; }

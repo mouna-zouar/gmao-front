@@ -567,7 +567,8 @@ export default function Arborescence() {
 export function PositionEquipement({ equipementId, peutModifier = true, onChange }) {
   const navigate = useNavigate();
   const [position, setPosition] = useState(null);
-  const [lieux, setLieux] = useState([]);
+  // const [lieux, setLieux] = useState([]);
+  const [lieux] = useState([]);
   const [erreur, setErreur] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [choixLieu, setChoixLieu] = useState(false);
@@ -597,9 +598,9 @@ export function PositionEquipement({ equipementId, peutModifier = true, onChange
     return () => { actif = false; clearTimeout(m); };
   }, [recherche, choixParent, equipementId]);
 
-  const ouvrirChoixLieu = async () => {
-    try { setLieux((await obtenirReferentiel('arbreLieux')).lieux); setChoixLieu(true); } catch { setErreur(t("L'arborescence est injoignable pour le moment.")); }
-  };
+  // const ouvrirChoixLieu = async () => {
+  //   try { setLieux((await obtenirReferentiel('arbreLieux')).lieux); setChoixLieu(true); } catch { setErreur(t("L'arborescence est injoignable pour le moment.")); }
+  // };
   const executer = async (fn) => {
     setOccupe(true);
     setErreur('');
@@ -652,16 +653,18 @@ export function PositionEquipement({ equipementId, peutModifier = true, onChange
       {position.parentArrete && <p className="arb-avis">{t('Impacté : l’équipement principal est à l’arrêt.')}</p>}
       {peutModifier && (
         <div className="arb-pos-actions">
-          <button type="button" className="eq-lien" onClick={ouvrirChoixLieu}><FolderInput size={14} /> {t('Changer de lieu')}</button>
-          {position.parent ? (
+          {/* <button type="button" className="eq-lien" onClick={ouvrirChoixLieu}><FolderInput size={14} /> {t('Changer de lieu')}</button> */}
+          {/* {position.parent ? ( */}
+          {position.parent && (
             <button type="button" className="eq-lien" disabled={occupe} onClick={() => executer(() => hierarchieService.definirParent(equipementId, null))}>
               <Unlink size={14} /> {t('Détacher de l’équipement principal')}
             </button>
-          ) : (
+          )}
+          {/* ) : (
             <button type="button" className="eq-lien" onClick={() => { setRecherche(''); setChoixParent(true); }}>
               <Link2 size={14} /> {t('Rattacher à un équipement principal')}
             </button>
-          )}
+          )} */}
         </div>
       )}
 

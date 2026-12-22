@@ -1,0 +1,11 @@
+.atg-intro { margin: 0 0 12px; color: var(--ink-soft, #475569); font-size: 0.9rem; }
+.atg-erreur { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 0.85rem; }
+.atg-tous { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 12px; border-radius: 10px; background: #f0fdfa; border: 1px solid #ccfbf1; }
+.atg-tous span { font-weight: 600; font-size: 0.88rem; color: #0f766e; white-space: nowrap; }
+.atg-tous select, .atg-liste select { flex: 1; min-width: 0; max-width: 320px; padding: 7px 10px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font: inherit; font-size: 0.88rem; }
+.atg-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+.atg-liste li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 10px; }
+.atg-num { flex-shrink: 0; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: #e2e8f0; font-size: 0.75rem; font-weight: 700; color: #334155; }
+.atg-nom { flex: 1; min-width: 0; font-size: 0.9rem; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.atg-tourne { animation: atg-tourne 1s linear infinite; vertical-align: middle; }
+@keyframes atg-tourne { to { transform: rotate(360deg); } }

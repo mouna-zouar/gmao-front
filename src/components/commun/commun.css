@@ -569,3 +569,10 @@ th:has(> .cl-th) { cursor: pointer; }
 .app-shell thead:has(.cl-filtre-th) th.selection-col, thead:has(.cl-filtre-th) th.selection-col { padding-top: 12px; }
 
 .cl-entete.cl-entete--sans-titre { padding: 0; min-height: 0; background: none; border: 0; box-shadow: none; justify-content: flex-start; }
+
+@media (min-width: 761px) {
+  .main-content > .cl-page:has(> .cl-table-cadre) { height: calc(100vh - var(--navbar-height, 64px)); min-height: 0; overflow-y: auto; }
+  .main-content > .cl-page:has(> .cl-table-cadre) > * { flex-shrink: 0; }
+  .main-content > .cl-page > .cl-table-cadre { flex: 1 1 auto; min-height: 240px; overflow: auto; }
+  .main-content > .cl-page > .cl-table-cadre .cl-table thead th { position: sticky; top: -1px; z-index: 2; }
+}

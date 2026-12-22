@@ -13,6 +13,11 @@ const notificationService = {
     return data;
   },
 
+  async lister(page = 0, size = 500) {
+    const { data } = await api.get('/notification', { params: { page, size }, ...entete() });
+    return data;
+  },
+
   async countNonLues() {
     const { data } = await api.get('/notification/count-non-lues', entete());
     return data.count;

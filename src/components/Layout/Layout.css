@@ -436,8 +436,10 @@ button {
 
 .sidebar--closed .nav-item--icon-only .nav-item__icon svg,
 .sidebar--closed .nav-item--icon-only .nav-icon-svg {
-  width: 24px;
-  height: 24px;
+  /* width: 24px; */
+  /* height: 24px; */
+  width: 27px;
+  height: 27px;
 }
 
 .nav-icon-svg {
@@ -2442,10 +2444,13 @@ button {
   background: var(--sb-bleu);
   box-shadow: 0 10px 30px rgba(18, 48, 58, .22);
 }
-.sidebar.sidebar--closed .sidebar__menu-btn { border-radius: 14px; width: 44px; height: 44px; }
+/* .sidebar.sidebar--closed .sidebar__menu-btn { border-radius: 14px; width: 44px; height: 44px; } */
+.sidebar.sidebar--closed .sidebar__menu-btn { border-radius: 14px; width: 50px; height: 50px; }
 .sidebar.sidebar--closed .nav-item.nav-item--icon-only {
-  width: 44px;
-  height: 44px;
+  /* width: 44px; */
+  /* height: 44px; */
+  width: 50px;
+  height: 50px;
   border-radius: 14px;
   border: 0;
   box-shadow: 0 2px 6px rgba(0, 0, 0, .14);
@@ -2593,7 +2598,7 @@ button {
 }
 
 /* Barre fermée : nom sous chaque icône */
-.sidebar--closed .nav-item-wrap { margin-bottom: 15px; }
+/* .sidebar--closed .nav-item-wrap { margin-bottom: 15px; } */
 .sidebar--closed .nav-item__mini-label {
   position: absolute; top: calc(100% + 3px); left: 50%; transform: translateX(-50%);
   width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
@@ -2667,3 +2672,14 @@ button {
 }
 .navbar__retour-tableau:hover { background: var(--g-teal-100, #ccfbf1); }
 .navbar__retour-tableau:focus-visible { outline: 2px solid var(--g-teal-600, #0d9488); outline-offset: 2px; }
+
+.notif-dropdown__voir-tout { display: block; width: 100%; padding: 11px 16px; border: 0; border-top: 1px solid var(--g-slate-200, #e2e8f0); background: var(--g-slate-50, #f8fafc); color: var(--g-brand-600, #066d79); font: inherit; font-size: 13px; font-weight: 700; text-align: center; cursor: pointer; border-radius: 0 0 14px 14px; }
+.notif-dropdown__voir-tout:hover { background: var(--g-brand-50, #e6f6f8); }
+.notif-dropdown__voir-tout:focus-visible { outline: 2px solid var(--g-brand-500, #0794a4); outline-offset: -2px; }
+.sidebar__infobulle {
+  position: fixed; z-index: 300; transform: translateY(-50%); pointer-events: none; white-space: nowrap;
+  padding: 6px 10px; border-radius: 8px; background: var(--g-slate-900, #0f172a); color: #fff;
+  font: 600 12.5px/1.2 var(--g-police, inherit); box-shadow: 0 6px 16px rgba(15, 23, 42, .25);
+  animation: sidebar-infobulle .12s ease-out;
+}
+@keyframes sidebar-infobulle { from { opacity: 0; } to { opacity: 1; } }

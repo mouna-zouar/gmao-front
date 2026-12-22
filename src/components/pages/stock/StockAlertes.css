@@ -10,3 +10,9 @@
   font-size: 0.8rem; font-weight: 600; }
 .stk-membres button { width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
   border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.stk-aide { margin: 6px 0 0; color: var(--g-slate-500, #64748b); font-size: 0.8rem; line-height: 1.4; }
+.stk-article { display: inline-flex; align-items: center; gap: 6px; }
+.stk-article__suivi { color: var(--g-teal-600, #0d9488); flex-shrink: 0; }
+.stk-groupe { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #b4e0e5; border-radius: 10px; background: var(--g-blanc, #fff); font: 700 0.8rem var(--g-police, inherit); color: var(--g-brand-750, #05606b); cursor: pointer; }
+.stk-groupe:hover:not(:disabled) { background: var(--g-brand-50, #effafb); border-color: var(--g-brand-300, #7fd0d8); }
+.stk-groupe:disabled { opacity: .5; cursor: not-allowed; }

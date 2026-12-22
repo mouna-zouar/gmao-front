@@ -5,13 +5,19 @@ import { ICONES_MODULES } from '../../../constants/modules';
 import ChampParticipants from './ChampParticipants';
 import ChampCibles from './ChampCibles';
 import {
-  RESULTATS_FORMATION, STATUTS_FORMATION, TYPES_FORMATION, options, periodeFormation,
+  // RESULTATS_FORMATION, STATUTS_FORMATION, TYPES_FORMATION, options, periodeFormation,
+  RESULTATS_FORMATION, STATUTS_FORMATION, TYPES_FORMATION, nomPersonnel, options, periodeFormation,
 } from './formationLibelles';
-import { obtenirEquipements, obtenirFamilles } from '../../../store/referentiels';
+// import { obtenirEquipements, obtenirFamilles } from '../../../store/referentiels';
+import { commePage, obtenirEquipements, obtenirFamilles, obtenirPersonnelsMaintenance } from '../../../store/referentiels';
 import { t, locale } from '../../../i18n';
 import './Formations.css';
 import { useExecuter, useModule } from '../../../store/hooks';
 import { formations as modFormations } from '../../../store/modules/planification';
+
+const formateurInterne = (v) => (v.type || 'INTERNE') === 'INTERNE';
+const chargerFormateurs = () => obtenirPersonnelsMaintenance().then(commePage)
+  .then((p) => (p?.content ?? p ?? []).map((x) => ({ value: x.id, label: nomPersonnel(x) })));
 
 const SECTIONS = [
   { cle: 'general', label: 'Formation', icone: GraduationCap, description: 'Le sujet de la formation, qui la donne et quand elle a lieu.' },
@@ -24,6 +30,15 @@ const CHAMPS = [
   { nom: 'type', label: 'Type', type: 'liste', options: options(TYPES_FORMATION), traduireOptions: true, defaut: 'INTERNE', numerique: false, requis: true },
   { nom: 'statut', label: 'Statut', type: 'liste', options: options(STATUTS_FORMATION), traduireOptions: true, defaut: 'PLANIFIEE', numerique: false, requis: true },
   { nom: 'organisme', label: 'Organisme', longueurMax: 255 },
+  {
+    nom: 'formateurId', label: 'Formateur', type: 'recherche', libelleVers: 'formateur', visible: formateurInterne,
+    chargerOptions: chargerFormateurs, placeholder: 'Rechercher un personnel...',
+  },
+  {
+    nom: 'formateur', label: 'Formateur', longueurMax: 255, visible: (v) => !formateurInterne(v),
+    placeholder: 'Nom du formateur',
+    transformer: (val, v) => (formateurInterne(v) ? (v.formateurId ? v.formateur || null : null) : String(val || '').trim() || null),
+  },
   { nom: 'dateDebut', label: 'Date de début', type: 'date' },
   {
     nom: 'dateFin', label: 'Date de fin', type: 'date',
@@ -180,8 +195,11 @@ export default function Formations() {
       rendu: (f) => (
         <span className="fo-intitule-bloc">
           <strong className="fo-intitule">{f.intitule}</strong>
-          {(f.organisme || f.dureeHeures != null) && (
+          {/* {(f.organisme || f.dureeHeures != null) && (
             <small>{[f.organisme, f.dureeHeures != null ? `${nombre(f.dureeHeures)} h` : null].filter(Boolean).join(' · ')}</small>
+          )} */}
+          {(f.organisme || f.formateur || f.dureeHeures != null) && (
+            <small>{[f.organisme, f.formateur, f.dureeHeures != null ? `${nombre(f.dureeHeures)} h` : null].filter(Boolean).join(' · ')}</small>
           )}
         </span>
       ),
@@ -196,6 +214,7 @@ export default function Formations() {
       rendu: (f) => <CelluleCibles familles={f.familles} equipements={f.equipements} nomFamille={nomFamille} nomEquipement={nomEquipement} />,
     },
     { cle: 'organisme', label: 'Organisme', visible: false, filtre: 'texte', valeur: (f) => f.organisme || '' },
+    { cle: 'formateur', label: 'Formateur', visible: false, filtre: 'texte', valeur: (f) => f.formateur || '' },
     { cle: 'periode', label: 'Dates', valeur: (f) => f.dateDebut || f.dateFin || '', texte: periodeFormation },
     { cle: 'duree', label: 'Durée', visible: false, valeur: (f) => f.dureeHeures ?? null, texte: (f) => (f.dureeHeures == null ? '' : `${nombre(f.dureeHeures)} h`) },
     {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import BadgeCloture from '../../commun/BadgeCloture';
 import {
   ArrowLeft,
   Edit,
@@ -35,6 +36,8 @@ import {
   ClipboardCheck,
   MapPin,
   MessageCircle,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { useCarteLieux } from '../../ui/FiltreLieu/FiltreLieu';
 import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
@@ -57,6 +60,7 @@ import '../bonmaintenance/BmdEpure.css';
 import './Reclamationdetails.css';
 
 const ETAT = ETAT_REC;
+const CLE_INFOS_FERMEES = 'gmao.reclamation.infosFermees';
 
 const ETAT_EN_CLAIR = {
   0: { texte: 'Nouveau', ton: 'alerte' },
@@ -108,14 +112,15 @@ function normaliser(data) {
   if (bons.length === 0 && reclamation.bonMaintenanceId != null) {
     bons = [{ id: reclamation.bonMaintenanceId }];
   }
-  return { reclamation, bons: bons.filter(Boolean) };
+  // return { reclamation, bons: bons.filter(Boolean) };
+  return { reclamation, bons: bons.filter(Boolean).sort((a, b) => (b.id ?? 0) - (a.id ?? 0)) };
 }
 
 const ETAPES_DEF = [
   { key: 'nouveau', label: 'Nouveau', aide: 'Le problème a été signalé', icon: Megaphone },
   { key: 'file', label: 'En file', aide: 'Affectée à un groupe ou un technicien', icon: UserCheck },
   { key: 'cours', label: 'En cours', aide: 'Prise en charge, bon de maintenance créé', icon: Wrench },
-  { key: 'resolue', label: 'Résolue', aide: 'Le problème est réglé', icon: CheckCircle },
+  // { key: 'resolue', label: 'Résolue', aide: 'Le problème est réglé', icon: CheckCircle },
   { key: 'cloturee', label: 'Clôturée', aide: 'La demande est fermée', icon: Lock },
 ];
 
@@ -124,10 +129,12 @@ function indexEtape(r) {
     case ETAT.NOUVEAU: return 0;
     case ETAT.EN_FILE: return 1;
     case ETAT.EN_COURS: return 2;
+    // case ETAT.RESOLUE: return 3;
+    // case ETAT.CLOTUREE: return 4;
     case ETAT.RESOLUE: return 3;
-    case ETAT.CLOTUREE: return 4;
+    case ETAT.CLOTUREE: return 3;
     default:
-      if (r.dateResolution) return 4;
+      if (r.dateResolution) return 3;
       if (r.datePriseEnCharge) return 3;
       if (r.dateAffectation || estAffectee(r)) return 2;
       return 1;
@@ -142,7 +149,7 @@ function construireParcours(reclamation, bons) {
     nouveau: formatDate(reclamation.date),
     file: affectation || null,
     cours: bons.length > 0 ? (bons[0].num || tp('bon', bons.length)) : (reclamation.datePriseEnCharge ? formatDate(reclamation.datePriseEnCharge) : null),
-    resolue: reclamation.dateResolution ? formatDate(reclamation.dateResolution) : null,
+    // resolue: reclamation.dateResolution ? formatDate(reclamation.dateResolution) : null,
     cloturee: reclamation.dateCloture ? formatDate(reclamation.dateCloture) : null,
   };
 
@@ -163,10 +170,12 @@ function prochaineAction(reclamation, bons) {
       return {
         ton: 'action',
         icon: Inbox,
-        titre: t('Personne n’est encore affecté'),
-        texte: t('Affectez la réclamation à un groupe et/ou un technicien. Vous pouvez aussi la prendre en charge directement : le bon de maintenance sera créé.'),
-        bouton: { label: t('Affecter'), action: 'affecter' },
-        secondaire: { label: t('Prendre en charge'), action: 'prendre' },
+        // titre: t('Personne n’est encore affecté'),
+        // texte: t('Affectez la réclamation à un groupe et/ou un technicien. Vous pouvez aussi la prendre en charge directement : le bon de maintenance sera créé.'),
+        // bouton: { label: t('Affecter'), action: 'affecter' },
+        // secondaire: { label: t('Prendre en charge'), action: 'prendre' },
+        texte: t('Prenez la réclamation en charge : le bon de maintenance sera créé.'),
+        bouton: { label: t('Prendre en charge'), action: 'prendre' },
       };
     case ETAT.EN_FILE:
       return {
@@ -177,7 +186,7 @@ function prochaineAction(reclamation, bons) {
           ? t('Affectée à {qui}. La prise en charge passe la réclamation « En cours » et crée le bon de maintenance.', { qui: affectation })
           : t('La prise en charge passe la réclamation « En cours » et crée le bon de maintenance.'),
         bouton: { label: t('Prendre en charge'), action: 'prendre' },
-        secondaire: { label: t('Réaffecter'), action: 'affecter' },
+        // secondaire: { label: t('Réaffecter'), action: 'affecter' },
       };
     case ETAT.EN_COURS:
       if (bons.length > 0) {
@@ -185,9 +194,11 @@ function prochaineAction(reclamation, bons) {
           ton: 'action',
           icon: Wrench,
           titre: t('La réparation est en cours'),
-          texte: t('Suivez l’avancement dans le bon de maintenance. La réclamation passe « Résolue » quand le bon est effectué ; vous pouvez aussi la marquer résolue vous-même.'),
+          // texte: t('Suivez l’avancement dans le bon de maintenance. La réclamation passe « Résolue » quand le bon est effectué ; vous pouvez aussi la marquer résolue vous-même.'),
+          texte: t('Suivez l’avancement dans le bon de maintenance. La réclamation est clôturée quand le bon est effectué ; vous pouvez aussi la clôturer vous-même.'),
           bouton: { label: t('Suivre le bon {num}', { num: bons[0].num || '' }).trim(), action: 'ouvrirBon', bon: bons[0] },
-          secondaire: { label: t('Marquer résolue'), action: 'resoudre' },
+          // secondaire: { label: t('Marquer résolue'), action: 'resoudre' },
+          secondaire: { label: t('Clôturer'), action: 'resoudre' },
         };
       }
       return {
@@ -214,6 +225,7 @@ function prochaineAction(reclamation, bons) {
         titre: t('Réclamation traitée'),
         texte: t('Le problème a été réparé et la demande est fermée.'),
         bouton: bons.length > 0 ? { label: t('Revoir le bon de maintenance'), action: 'ouvrirBon', bon: bons[0] } : null,
+        secondaire: { label: t('Rouvrir'), action: 'rouvrir' },
       };
     case ETAT.ANNULEE: {
       const motif = reclamation.motifAnnulation || reclamation.motifRejet;
@@ -278,6 +290,13 @@ export default function ReclamationDetails({
   const carteLieux = useCarteLieux();
   const [qrOuvert, setQrOuvert] = useState(false);
   const [onglet, setOnglet] = useState(ongletInitial || 'signalement');
+  const [infosFermees, setInfosFermees] = useState(() => {
+    try { return localStorage.getItem(CLE_INFOS_FERMEES) === '1'; } catch { return false; }
+  });
+  const basculerInfos = () => setInfosFermees((v) => {
+    try { localStorage.setItem(CLE_INFOS_FERMEES, v ? '0' : '1'); } catch {}
+    return !v;
+  });
   const [historique, setHistorique] = useState(null);
   const [lecture, setLecture] = useState(null);
   const titreRef = useRef(null);
@@ -486,27 +505,27 @@ export default function ReclamationDetails({
         { icon: MapPin, label: t("Lieu"), valeur: lieu || '—', large: true },
       ],
     },
-    {
-      titre: t("Affectation"),
-      lignes: [
-        { icon: User, label: t("Technicien"), valeur: personnel || t("Personne pour l’instant"), large: true,
-          rendu: personnel ? (
-            <span className="rcz-affecte">
-              <span className="rcz-puce rcz-puce--tech"><User size={12} aria-hidden="true" /> {personnel}</span>
-              {reclamation.dateAffectation && <small>{t('Affectée le {date}', { date: dateHeure(reclamation.dateAffectation) })}</small>}
-            </span>
-          ) : <span className="rcz-vide-txt">{t("Personne pour l’instant")}</span> },
-        { icon: Users, label: membresGroupe(reclamation).length > 0 ? t('Groupe ({n})', { n: membresGroupe(reclamation).length }) : t("Groupe"),
-          valeur: groupe || '—', large: true,
-          rendu: membresGroupe(reclamation).length > 0 ? (
-            <ul className="rcz-puces">
-              {membresGroupe(reclamation).map((m) => (
-                <li key={m.id} className="rcz-puce"><User size={12} aria-hidden="true" /> {m.nom || `#${m.id}`}</li>
-              ))}
-            </ul>
-          ) : groupe ? <span className="rcz-puce">{groupe}</span> : <span className="rcz-vide-txt">—</span> },
-      ],
-    },
+    // {
+    //   titre: t("Affectation"),
+    //   lignes: [
+    //     { icon: User, label: t("Technicien"), valeur: personnel || t("Personne pour l’instant"), large: true,
+    //       rendu: personnel ? (
+    //         <span className="rcz-affecte">
+    //           <span className="rcz-puce rcz-puce--tech"><User size={12} aria-hidden="true" /> {personnel}</span>
+    //           {reclamation.dateAffectation && <small>{t('Affectée le {date}', { date: dateHeure(reclamation.dateAffectation) })}</small>}
+    //         </span>
+    //       ) : <span className="rcz-vide-txt">{t("Personne pour l’instant")}</span> },
+    //     { icon: Users, label: membresGroupe(reclamation).length > 0 ? t('Groupe ({n})', { n: membresGroupe(reclamation).length }) : t("Groupe"),
+    //       valeur: groupe || '—', large: true,
+    //       rendu: membresGroupe(reclamation).length > 0 ? (
+    //         <ul className="rcz-puces">
+    //           {membresGroupe(reclamation).map((m) => (
+    //             <li key={m.id} className="rcz-puce"><User size={12} aria-hidden="true" /> {m.nom || `#${m.id}`}</li>
+    //           ))}
+    //         </ul>
+    //       ) : groupe ? <span className="rcz-puce">{groupe}</span> : <span className="rcz-vide-txt">—</span> },
+    //   ],
+    // },
   ];
   const ONGLETS = [
     { key: 'signalement', icon: FileText, label: t("Signalement") },
@@ -523,6 +542,11 @@ export default function ReclamationDetails({
             {bons.length > 0 && !verrouillee && (
               <div className="rcz-carte-tete">
                 <span />
+                {onCreerBon && (
+                  <button type="button" className="bmz-btn rcz-btn-petit" onClick={onCreerBon}>
+                    <FilePlus size={14} /> {t("Créer un autre bon")}
+                  </button>
+                )}
                 <button type="button" className="bmz-btn rcz-btn-petit" onClick={onAssocier}>
                   <LinkIcon size={14} /> {t("Associer un autre bon")}
                 </button>
@@ -666,6 +690,7 @@ export default function ReclamationDetails({
             <span className="bmz-num">{reclamation.num || t('Réclamation #{id}', { id: reclamation.id })}</span>
             <span className={`bmz-etat bmz-point--${pointTon(etatClair.ton)}`}>{t(etatClair.texte)}</span>
             <BadgeAuto reclamation={reclamation} />
+            <BadgeCloture type={reclamation.typeClotureBon} />
             {verrouillee && (
               <span className="bmz-lecture-seule" title={t('Cette réclamation est résolue, clôturée ou annulée : elle ne peut plus être modifiée.')}>
                 <Lock size={12} aria-hidden="true" /> {t('Lecture seule')}
@@ -742,13 +767,24 @@ export default function ReclamationDetails({
         />
       )}
 
-      <div className="bmz-plan">
-      <div className="bmz-corps bmz-corps--sans-rapport">
+      {/* <div className="bmz-plan"> */}
+      <div className={`bmz-plan${infosFermees ? ' is-infos-fermees' : ''}`}>
+      {infosFermees && (
+        <button type="button" className="bmz-rail-infos" onClick={basculerInfos}
+          title={t('Afficher les informations')} aria-label={t('Afficher les informations')} aria-expanded="false">
+          <PanelLeftOpen size={18} aria-hidden="true" />
+          {action && ActionIcon && <span className={`bmz-rail-infos__action bmz-rail-infos__action--${action.ton}`} title={action.titre ? t(action.titre) : t("À faire maintenant")}><ActionIcon size={14} aria-hidden="true" /></span>}
+          <span className="bmz-rail-infos__texte">{t('Informations')}</span>
+          {action && <span className="bmz-rail-infos__texte bmz-rail-infos__texte--doux">{t("À faire maintenant")}</span>}
+        </button>
+      )}
+      {/* <div className="bmz-corps bmz-corps--sans-rapport"> */}
+      <div className="bmz-corps bmz-corps--sans-rapport" hidden={infosFermees}>
         <div className="bmz-col">
           {action && (
             <section className={`bmz-carte bmz-maintenant bmz-maintenant--${action.ton} rcz-maintenant`} aria-label={t("À faire maintenant")}>
               <p className="bmz-surtitre"><ActionIcon size={15} /> {t("À faire maintenant")}</p>
-              <h2 className="bmz-maintenant-titre">{t(action.titre)}</h2>
+              {action.titre && <h2 className="bmz-maintenant-titre">{t(action.titre)}</h2>}
               {(action.bouton || action.secondaire) && (
                 <div className="bmz-maintenant-actions">
                   {action.bouton && (
@@ -768,7 +804,14 @@ export default function ReclamationDetails({
           )}
 
           <section className="bmz-carte bmz-infos" aria-label={t("Informations générales de la réclamation")}>
-            <h2 className="bmz-carte-titre">{t("Informations")}</h2>
+            {/* <h2 className="bmz-carte-titre">{t("Informations")}</h2> */}
+            <h2 className="bmz-carte-titre">
+              {t("Informations")}
+              <button type="button" className="bmz-replier-infos" onClick={basculerInfos}
+                title={t('Masquer les informations')} aria-label={t('Masquer les informations')} aria-expanded="true">
+                <PanelLeftClose size={16} aria-hidden="true" />
+              </button>
+            </h2>
 
             <div className="bmz-infos-bloc" aria-label={t("En un coup d'œil")}>
               <h3 className="bmz-sous-titre">{t("En un coup d'œil")}</h3>

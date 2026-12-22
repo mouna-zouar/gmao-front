@@ -1,0 +1,50 @@
+.eqf-grille > .eqa-bloc { grid-column: 1 / -1; height: auto; }
+.eqa-bloc { margin: 0; }
+.eqa-nb { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-inline-start: 8px; border-radius: 10px; background: #e6f6f8; color: #0b7f8c; font-size: 0.72rem; font-weight: 700; }
+.eqa-ajouter { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid #0794a4; border-radius: 8px; background: #fff; color: #0794a4; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.eqa-ajouter:hover { background: #f0fbfc; }
+.eqa-aide { margin: 0 0 10px; color: #64748b; font-size: 0.8rem; }
+.eqa-erreur { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #fef2f2; color: #b91c1c; font-size: 0.82rem; }
+.eqa-choix { margin-bottom: 12px; }
+.eqa-vide { display: flex; align-items: center; gap: 6px; margin: 0; padding: 14px 0; color: #94a3b8; font-size: 0.85rem; }
+.eqa-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.eqa-ligne { display: grid; grid-template-columns: minmax(0, 2fr) 96px minmax(250px, 1.6fr) minmax(0, 1.6fr) 56px; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+.eqa-ligne:last-child { border-bottom: 0; }
+.eqa-ligne.is-erreur { background: #fef2f2; }
+.eqa-ligne--tete { padding: 4px 0; color: #94a3b8; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.eqa-article { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.eqa-article strong { font-size: 0.88rem; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.eqa-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.74rem; color: #64748b; }
+.eqa-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.eqa-hors { display: inline-flex; align-items: center; gap: 3px; color: #b45309; }
+.eqa-qte, .eqa-note { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #e2e8f0; border-radius: 7px; font: inherit; font-size: 0.84rem; color: #0f172a; background: #fff; }
+.eqa-qte:focus, .eqa-note:focus { outline: none; border-color: #0794a4; box-shadow: 0 0 0 3px rgba(7, 148, 164, 0.12); }
+.eqa-qte-lecture { font-weight: 600; font-size: 0.86rem; }
+.eqa-note-lecture { color: #475569; font-size: 0.84rem; }
+.eqa-actions { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; color: #94a3b8; }
+.eqa-retirer { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: #94a3b8; cursor: pointer; }
+.eqa-retirer:hover { background: #fef2f2; color: #dc2626; }
+@media (max-width: 720px) {
+  .eqa-ligne { grid-template-columns: minmax(0, 1fr) 90px 40px; }
+  .eqa-ligne .eqa-garantie { grid-column: 1 / -1; grid-row: 2; }
+  .eqa-ligne .eqa-note, .eqa-ligne .eqa-note-lecture { grid-column: 1 / -1; grid-row: 3; }
+  .eqa-ligne--tete { display: none; }
+}
+.eqa-garantie { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; min-width: 0; }
+.eqa-garantie-case { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; color: #334155; cursor: pointer; }
+.eqa-garantie-case input { accent-color: #0794a4; }
+.eqa-garantie-champs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eqa-garantie-champs input { box-sizing: border-box; padding: 5px 7px; border: 1px solid #e2e8f0; border-radius: 7px; font: inherit; font-size: 0.8rem; color: #0f172a; background: #fff; }
+.eqa-garantie-champs input[type="date"] { width: 140px; }
+.eqa-garantie-mois { display: inline-flex; align-items: center; gap: 4px; font-size: 0.78rem; color: #64748b; }
+.eqa-garantie-mois input { width: 64px; }
+.eqa-garantie-champs input:focus { outline: none; border-color: #0794a4; box-shadow: 0 0 0 3px rgba(7, 148, 164, 0.12); }
+.eqa-garantie-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 600; }
+.eqa-garantie-badge.is-vert { background: #ecfdf5; color: #047857; }
+.eqa-garantie-badge.is-orange { background: #fffbeb; color: #b45309; }
+.eqa-garantie-badge.is-rouge { background: #fef2f2; color: #b91c1c; }
+.eqa-garantie-sans { font-size: 0.78rem; color: #94a3b8; }
+.eqa-garantie-equip { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: 0.78rem; color: #475569; }
+.eqa-lien { padding: 0; border: 0; background: none; color: #0794a4; font: inherit; font-size: 0.76rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.eqa-lien:hover { color: #056f7b; }
+.eqa-info { margin: 0 0 10px; padding: 8px 10px; border-radius: 8px; background: #ecfdf5; color: #047857; font-size: 0.82rem; }

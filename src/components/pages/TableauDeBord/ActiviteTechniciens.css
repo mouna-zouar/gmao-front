@@ -1,0 +1,45 @@
+.atc-totaux {
+  display: flex; align-items: center; gap: 6px;
+  margin: 0 0 10px; font-size: 0.8rem; font-weight: 600; color: var(--g-slate-500, #64748b);
+}
+.atc-liste { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.atc-ligne {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 10px 12px; border: 1px solid var(--g-slate-200, #e2e8f0); border-radius: 12px;
+  background: var(--g-blanc, #fff); font: inherit; text-align: start; cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+.atc-ligne:hover { border-color: var(--g-brand-500, #0794a4); box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06); transform: translateY(-1px); }
+.atc-ligne:focus-visible { outline: 2px solid var(--g-brand-500, #0794a4); outline-offset: 2px; }
+.atc-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 36px; height: 36px; border-radius: 50%;
+  background: var(--g-slate-100, #f1f5f9); color: var(--g-slate-700, #334155); font-weight: 800; font-size: 0.8rem;
+}
+.atc-nom {
+  flex: 1; min-width: 0; font-weight: 700; font-size: 0.9rem; color: var(--g-slate-900, #0f172a);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.atc-compteurs { display: flex; gap: 8px; flex-shrink: 0; }
+.atc-compteur {
+  --atc-couleur: #0794a4;
+  display: inline-flex; align-items: center; gap: 7px; min-width: 150px;
+  padding: 6px 10px; border-radius: 10px;
+  border: 1.5px solid color-mix(in srgb, var(--atc-couleur) 30%, transparent);
+  background: color-mix(in srgb, var(--atc-couleur) 7%, white);
+  color: color-mix(in srgb, var(--atc-couleur) 85%, black);
+}
+.atc-compteur--bleu { --atc-couleur: #287da8; }
+.atc-compteur b { font-size: 1.1rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.atc-compteur-texte { display: flex; flex-direction: column; gap: 1px; line-height: 1.15; }
+.atc-compteur-texte span { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.atc-compteur-texte small { font-size: 0.7rem; color: var(--g-slate-500, #64748b); white-space: nowrap; }
+
+.atc-detail { display: flex; flex-direction: column; gap: 14px; }
+.atc-detail .atc-filtres { border-top: 0; padding-top: 0; }
+
+@media (max-width: 720px) {
+  .atc-ligne { flex-wrap: wrap; }
+  .atc-compteurs { width: 100%; }
+  .atc-compteur { flex: 1; min-width: 0; }
+}

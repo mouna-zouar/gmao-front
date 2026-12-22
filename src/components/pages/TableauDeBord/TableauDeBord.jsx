@@ -12,7 +12,8 @@ import { Badge, Barres, Carte, ChargementTableau, Liste, Repartition, Stat, Vide
 import { Bulle, useLargeur } from '../Supervision/Supervision';
 import { ilYa } from '../../ui/Veille/Veille';
 import PerformanceEmployes from '../PerformanceEmployes/PerformanceEmployes';
-import AccesGmao from './AccesGmao';
+import ActiviteTechniciens from './ActiviteTechniciens';
+// import AccesGmao from './AccesGmao';
 import { t, locale } from '../../../i18n';
 import '../Supervision/Supervision.css';
 import './TableauDeBord.css';
@@ -328,6 +329,7 @@ export default function TableauDeBord() {
 
   const ouvrirEquipement = (id) => id && navigate(`/equipement/${id}`);
   const ouvrirBon = (id) => id && navigate(`/bons-maintenance?id=${id}`);
+  const ouvrirReclamation = (id) => id && navigate(`/reclamations?id=${id}`);
 
   const d = donnees || {};
   const rec = d.reclamations;
@@ -337,8 +339,8 @@ export default function TableauDeBord() {
   const eq = d.equipements;
   const dispo = d.disponibilite;
   const perf = d.performance;
-  const al = d.alertes;
-  const rv = d.renouvellement;
+//   const al = d.alertes;
+//   const rv = d.renouvellement;
   const pas = d.periode?.pas;
   const libellePeriode = t(PERIODES.find((p) => p.cle === jours)?.label || '');
 
@@ -347,15 +349,15 @@ export default function TableauDeBord() {
   const evolRec = rec ? evolution(rec.recuesPeriode, rec.recuesPeriodePrecedente) : null;
   const evolCout = couts ? evolution(couts.total, couts.totalPrecedent) : null;
   const indisponibles = useMemo(() => (d.indisponibles || []).filter((k) => !MASQUEES.has(k)).map((k) => t(PARTIES[k] || k)), [d.indisponibles]);
-  const compteurs = {
-    '/reclamations': rec && { valeur: recOuvertes, ton: rec.nonAffectees ? 'orange' : 'teal' },
-    '/bons-maintenance': bons && { valeur: bons.ouverts, ton: sla?.enRetard ? 'rouge' : 'teal' },
-    '/sla': sla && { valeur: sla.enRetard, ton: 'rouge' },
-    '/equipements': eq && { valeur: arretes, ton: eq.critiquesArretes ? 'rouge' : 'orange' },
-    '/alertes-machines': al && { valeur: al.ouvertes, ton: al.critiquesOuvertes ? 'rouge' : 'orange' },
-    '/supervision': al && { valeur: al.ouvertes, ton: al.critiquesOuvertes ? 'rouge' : 'orange' },
-    '/renouvellement': rv && { valeur: rv.remplacer, ton: 'ambre' },
-  };
+//   const compteurs = {
+//     '/reclamations': rec && { valeur: recOuvertes, ton: rec.nonAffectees ? 'orange' : 'teal' },
+//     '/bons-maintenance': bons && { valeur: bons.ouverts, ton: sla?.enRetard ? 'rouge' : 'teal' },
+//     '/sla': sla && { valeur: sla.enRetard, ton: 'rouge' },
+//     '/equipements': eq && { valeur: arretes, ton: eq.critiquesArretes ? 'rouge' : 'orange' },
+//     '/alertes-machines': al && { valeur: al.ouvertes, ton: al.critiquesOuvertes ? 'rouge' : 'orange' },
+//     '/supervision': al && { valeur: al.ouvertes, ton: al.critiquesOuvertes ? 'rouge' : 'orange' },
+//     '/renouvellement': rv && { valeur: rv.remplacer, ton: 'ambre' },
+//   };
   const indispo = (cle) => <Vide>{t('Données « {n} » indisponibles pour le moment.', { n: t(PARTIES[cle]) })}</Vide>;
 
   const statsRendus = {
@@ -527,6 +529,7 @@ export default function TableauDeBord() {
       </Carte>
     ),
     performance: <PerformanceEmployes jours={jours} onOuvrirChrono={() => navigate('/bons-maintenance?chrono=1')} />,
+    techniciens: <ActiviteTechniciens jours={jours} libellePeriode={libellePeriode} onOuvrirBon={ouvrirBon} onOuvrirReclamation={ouvrirReclamation} />,
   };
 
   return (
@@ -564,7 +567,7 @@ export default function TableauDeBord() {
       {indisponibles.length > 0 && (
         <p className="tb-message tb-message--attention">{t('Certaines données n’ont pas pu être chargées : {l}.', { l: indisponibles.join(', ') })}</p>
       )}
-      <AccesGmao compteurs={compteurs} />
+      {/* <AccesGmao compteurs={compteurs} /> */}
 
 
       {!donnees && !erreur && <ChargementTableau />}

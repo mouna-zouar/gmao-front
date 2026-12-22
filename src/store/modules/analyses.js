@@ -92,6 +92,12 @@ export const indicateursPerformance = creerRequete({
 export const performanceEmployes = creerRequete({
   nom: 'performanceEmployes', executer: ({ jours }) => performanceEmployesService.performance(jours), validiteMs: 2 * MIN, invalidePar: METIER,
 });
+export const activiteTechniciens = creerRequete({
+  nom: 'activiteTechniciens', executer: ({ jours }) => performanceEmployesService.techniciens(jours), validiteMs: 2 * MIN, invalidePar: METIER,
+});
+export const detailTechnicien = creerRequete({
+  nom: 'detailTechnicien', executer: ({ personnelId, jours }) => performanceEmployesService.detailTechnicien(personnelId, jours), validiteMs: 2 * MIN, invalidePar: METIER,
+});
 export const chronoEmployes = creerRequete({
   nom: 'chronoEmployes', executer: () => performanceEmployesService.chrono(), validiteMs: 15 * S, invalidePar: METIER,
 });

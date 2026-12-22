@@ -61,6 +61,7 @@ export default function BlocFormation({ dossier, nomEquipement, formationId, mod
               {STATUTS_FORMATION[liee.statut] && <Badge ton={STATUTS_FORMATION[liee.statut].ton}>{t(STATUTS_FORMATION[liee.statut].label)}</Badge>}
               {periodeFormation(liee) && <small>{periodeFormation(liee)}</small>}
               {liee.organisme && <small>{liee.organisme}</small>}
+              {liee.formateur && <small>{t('Formateur : {nom}', { nom: liee.formateur })}</small>}
             </span>
             {(liee.participants || []).length > 0 ? (
               <ul className="ins-formation__participants">

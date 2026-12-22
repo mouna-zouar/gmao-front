@@ -44,7 +44,8 @@ const PARTS = [
   { cle: 'cout', label: 'Coût', couleur: PLEIN.ambre },
   { cle: 'fiabilite', label: 'Pannes', couleur: PLEIN.bleu },
   { cle: 'criticite', label: 'Criticité', couleur: PLEIN.violet },
-  { cle: 'ia', label: 'Avis IA', couleur: '#5ba8c9' },
+  // { cle: 'ia', label: 'Avis IA', couleur: '#5ba8c9' },
+  { cle: 'ia', label: 'Avis de l’assistant', couleur: '#5ba8c9' },
 ];
 const COULEURS_SCENARIOS = [PLEIN.teal, PLEIN.ambre, PLEIN.bleu, PLEIN.violet];
 
@@ -511,7 +512,8 @@ export default function Renouvellement() {
               <div className="tb-stat-haut"><div className="tb-stat-icone"><Bot size={22} strokeWidth={2} aria-hidden="true" /></div></div>
               <div>
                 <div className="tb-stat-valeur">{nb(ind.avisIa)}</div>
-                <div className="tb-stat-label">{t('Avis de l’IA')}</div>
+                {/* <div className="tb-stat-label">{t('Avis de l’IA')}</div> */}
+                <div className="tb-stat-label">{t('Avis de l’assistant')}</div>
                 <div className="tb-stat-sous">{t('rapports qui conseillent un remplacement')}</div>
               </div>
             </div>
@@ -549,8 +551,21 @@ export default function Renouvellement() {
   );
 }
 
+const dateGarantie = (d) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(locale()) : '');
+
+function PastilleGarantie({ statut, fin }) {
+  if (statut === 'VALIDE') {
+    return <span className="rv-garantie rv-garantie--ok">{fin ? t('Sous garantie jusqu’au {date}', { date: dateGarantie(fin) }) : t('Sous garantie')}</span>;
+  }
+  if (statut === 'EXPIREE') {
+    return <span className="rv-garantie rv-garantie--ko">{fin ? t('Hors garantie depuis le {date}', { date: dateGarantie(fin) }) : t('Hors garantie')}</span>;
+  }
+  return null;
+}
+
 function Classement({ donnees, onMaj, onOuvrir, focus, filtreDemande }) {
   const [filtre, setFiltre] = useState('TOUS');
+  const [garantie, setGarantie] = useState('TOUS');
   const [famille, setFamille] = useState('');
   const [recherche, setRecherche] = useState('');
   const [page, setPage] = useState(0);
@@ -564,22 +579,25 @@ function Classement({ donnees, onMaj, onOuvrir, focus, filtreDemande }) {
   }, [donnees.lignes]);
 
   const compte = (r) => donnees.lignes.filter((l) => l.score.recommandation === r).length;
+  const statutGarantie = (l) => (l.garantieStatut === 'VALIDE' || l.garantieStatut === 'EXPIREE' ? l.garantieStatut : 'INCONNUE');
+  const compteGarantie = (g) => donnees.lignes.filter((l) => l.score.recommandation !== 'EXCLU' && statutGarantie(l) === g).length;
   const lignes = useMemo(() => {
     const mots = recherche.trim().toLowerCase();
     return donnees.lignes.filter((l) => (filtre === 'TOUS' ? l.score.recommandation !== 'EXCLU' : l.score.recommandation === filtre)
       && (!famille || String(l.familleId) === famille)
+      && (garantie === 'TOUS' || statutGarantie(l) === garantie)
       && (!mots || `${l.nom} ${l.marque || ''} ${l.modele || ''} ${l.familleNom || ''}`.toLowerCase().includes(mots)));
-  }, [donnees.lignes, filtre, famille, recherche]);
-  useEffect(() => { setPage(0); }, [filtre, famille, recherche]);
+  }, [donnees.lignes, filtre, famille, recherche, garantie]);
+  useEffect(() => { setPage(0); }, [filtre, famille, recherche, garantie]);
   const visibles = lignes.slice(page * taille, page * taille + taille);
 
   useEffect(() => {
     if (!filtreDemande) return;
-    setFamille(''); setRecherche(''); setFiltre(filtreDemande.r);
+    setFamille(''); setRecherche(''); setGarantie('TOUS'); setFiltre(filtreDemande.r);
   }, [filtreDemande]);
   useEffect(() => {
     if (!focus) return;
-    setFiltre('TOUS'); setFamille(''); setRecherche('');
+    setFiltre('TOUS'); setFamille(''); setRecherche(''); setGarantie('TOUS');
     const tous = donnees.lignes.filter((l) => l.score.recommandation !== 'EXCLU');
     const idx = tous.findIndex((l) => l.id === focus.id);
     setTimeout(() => { setPage(idx >= 0 ? Math.floor(idx / taille) : 0); setOuvert(focus.id); }, 0);
@@ -591,6 +609,12 @@ function Classement({ donnees, onMaj, onOuvrir, focus, filtreDemande }) {
         <VeilleSegments label={t('Recommandation')} valeur={filtre} onChange={setFiltre} options={[
           { cle: 'TOUS', label: t('Tous') },
           ...Object.entries(RECOS).map(([cle, r]) => ({ cle, label: t(r.label), n: compte(cle) })),
+        ]} />
+        <VeilleSegments label={t('Garantie')} valeur={garantie} onChange={setGarantie} options={[
+          { cle: 'TOUS', label: t('Tous') },
+          { cle: 'VALIDE', label: t('Sous garantie'), n: compteGarantie('VALIDE') },
+          { cle: 'EXPIREE', label: t('Hors garantie'), n: compteGarantie('EXPIREE') },
+          { cle: 'INCONNUE', label: t('Garantie inconnue'), n: compteGarantie('INCONNUE') },
         ]} />
         <div className="rv-filtres">
           <label className="vl-select">
@@ -658,6 +682,7 @@ function LigneEquipement({ l, ouvert, onBasculer, onMaj, onOuvrir, anneeCourante
         <td className="rv-eq">
           <button type="button" className="rv-lien" onClick={() => onOuvrir(l.id)}>{l.nom}</button>
           <small>{[l.familleNom, l.marque, l.criticite ? `${l.criticite} ${t(CRITICITES[l.criticite] || '')}` : null].filter(Boolean).join(' · ')}</small>
+          <PastilleGarantie statut={l.garantieStatut} fin={l.garantieFin} />
         </td>
         <td>
           {l.ageAnnees != null ? (
@@ -675,7 +700,8 @@ function LigneEquipement({ l, ouvert, onBasculer, onMaj, onOuvrir, anneeCourante
         <td>
           <div className="rv-score-cellule">
             <BarreScore score={l.score} />
-            {l.ia && <span className="rv-ia" title={l.ia.phrase}><Bot size={13} aria-hidden="true" /> {t('IA')}</span>}
+            {/* {l.ia && <span className="rv-ia" title={l.ia.phrase}><Bot size={13} aria-hidden="true" /> {t('IA')}</span>} */}
+            {l.ia && <span className="rv-ia" title={l.ia.phrase}><Bot size={13} aria-hidden="true" /> {t('Assistant')}</span>}
           </div>
         </td>
         <td><Badge ton={reco.ton}>{t(reco.label)}</Badge></td>

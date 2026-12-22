@@ -245,6 +245,8 @@ export default function EquipementMaintenanceConditionnelle({ equipementId, Bloc
     try {
       const resultat = await maintenanceConditionnelleService.tester(r.id);
       setTests((x) => ({ ...x, [r.id]: { resultat } }));
+      // l'état et la date d'évaluation de la règle sont enregistrés : on les relit
+      charger();
     } catch {
       setTests((x) => ({ ...x, [r.id]: { resultat: { etat: 'DONNEES_INSUFFISANTES', message: t('Test impossible.') } } }));
     }

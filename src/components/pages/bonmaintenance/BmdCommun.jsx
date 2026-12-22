@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -432,8 +433,13 @@ export const TexteOuVide = ({ texte, vide = 'Aucune information.' }) => (
     : <p className="bmd-flow-empty"><Inbox size={18} className="empty-icon" /> {t(vide)}</p>
 );
 
+const FicheCompacte = createContext(false);
+
 export function BmdFieldGrid({ fields }) {
-  const visibles = fields.filter((f) => !f.hidden);
+  const compacte = useContext(FicheCompacte);
+  // const visibles = fields.filter((f) => !f.hidden);
+  const visibles = fields.filter((f) => !f.hidden && !(compacte && estVide(f.value)));
+  if (compacte && visibles.length === 0) return <p className="bmd-fiche-vide">{t('Non renseigné')}</p>;
   return (
     <dl className="bmd-detail-grid">
       {visibles.map((f) => (
@@ -548,6 +554,78 @@ export function BmdDataTable({
   );
 }
 
+// export function BmdDetailView({
+//   onBack,
+//   backLabel = 'Retour à la liste',
+//   icon: Icon,
+//   surtitre,
+//   title,
+//   badges,
+//   extraActions,
+//   onEdit,
+//   onDelete,
+//   infos = [],
+//   sections = [],
+// }) {
+//   return (
+//     <div className="bmd-detail">
+//       <button type="button" className="bmd-detail-back" onClick={onBack}>
+//         <ArrowLeft size={16} />
+//         {t(backLabel)}
+//       </button>
+//
+//       <header className="bmd-detail-header">
+//         <div className="bmd-detail-header-left">
+//           {Icon && <div className="bmd-detail-icon"><Icon size={22} /></div>}
+//           <div className="bmd-detail-header-text">
+//             {surtitre && <span className="bmd-detail-surtitre">{tr(surtitre)}</span>}
+//             <h3 className="bmd-detail-title">{tr(title)}</h3>
+//             {badges && <div className="bmd-detail-badges">{badges}</div>}
+//           </div>
+//         </div>
+//         <div className="bmd-detail-header-actions">
+//           {extraActions}
+//           {onEdit && (
+//             <button type="button" className="bmd-edit-btn" onClick={onEdit}>
+//               <Edit size={14} /> {t('Modifier')}
+//             </button>
+//           )}
+//           {onDelete && (
+//             <button type="button" className="bmd-delete-btn" onClick={onDelete}>
+//               <Trash2 size={14} /> {t('Supprimer')}
+//             </button>
+//           )}
+//         </div>
+//       </header>
+//
+//       {infos.length > 0 && (
+//         <section className="bmd-detail-infos">
+//           <h4 className="bmd-detail-section-title">{t('Informations générales')}</h4>
+//           <BmdFieldGrid fields={infos} />
+//         </section>
+//       )}
+//
+//       {sections.length > 0 && (
+//         <div className="bmd-detail-cards">
+//           {sections.map((s) => {
+//             const SIcon = s.icon;
+//             return (
+//               <section key={s.key} className={`bmd-detail-card ${s.wide ? 'is-wide' : ''}`}>
+//                 <header className="bmd-detail-card-header">
+//                   {SIcon && <span className="bmd-detail-card-icon"><SIcon size={16} /></span>}
+//                   <h4 className="bmd-detail-card-title">{t(s.label)}</h4>
+//                   {s.count != null && <span className="bmd-detail-subtab-count">{s.count}</span>}
+//                 </header>
+//                 <div className="bmd-detail-card-body">{s.content}</div>
+//               </section>
+//             );
+//           })}
+//         </div>
+//       )}
+//     </div>
+//   );
+// }
+
 export function BmdDetailView({
   onBack,
   backLabel = 'Retour à la liste',
@@ -561,62 +639,69 @@ export function BmdDetailView({
   infos = [],
   sections = [],
 }) {
+  const chiffres = infos.filter((f) => f && !f.hidden && !estVide(f.value) && !(typeof f.value === 'string' && f.value === title) && !(badges && f.label === 'État'));
   return (
-    <div className="bmd-detail">
-      <button type="button" className="bmd-detail-back" onClick={onBack}>
-        <ArrowLeft size={16} />
-        {t(backLabel)}
-      </button>
+    <FicheCompacte.Provider value>
+      <div className="bmd-detail bmd-fiche">
+        <button type="button" className="bmd-detail-back" onClick={onBack}>
+          <ArrowLeft size={16} />
+          {t(backLabel)}
+        </button>
 
-      <header className="bmd-detail-header">
-        <div className="bmd-detail-header-left">
-          {Icon && <div className="bmd-detail-icon"><Icon size={22} /></div>}
-          <div className="bmd-detail-header-text">
-            {surtitre && <span className="bmd-detail-surtitre">{tr(surtitre)}</span>}
-            <h3 className="bmd-detail-title">{tr(title)}</h3>
-            {badges && <div className="bmd-detail-badges">{badges}</div>}
+        <header className="bmd-fiche-tete">
+          {Icon && <div className="bmd-fiche-icone"><Icon size={20} /></div>}
+          <div className="bmd-fiche-titres">
+            {surtitre && <span className="bmd-fiche-surtitre">{tr(surtitre)}</span>}
+            <div className="bmd-fiche-ligne-titre">
+              <h3 className="bmd-fiche-titre">{tr(title)}</h3>
+              {badges && <div className="bmd-fiche-badges">{badges}</div>}
+            </div>
           </div>
-        </div>
-        <div className="bmd-detail-header-actions">
-          {extraActions}
-          {onEdit && (
-            <button type="button" className="bmd-edit-btn" onClick={onEdit}>
-              <Edit size={14} /> {t('Modifier')}
-            </button>
-          )}
-          {onDelete && (
-            <button type="button" className="bmd-delete-btn" onClick={onDelete}>
-              <Trash2 size={14} /> {t('Supprimer')}
-            </button>
-          )}
-        </div>
-      </header>
+          <div className="bmd-fiche-actions">
+            {extraActions}
+            {onEdit && (
+              <button type="button" className="bmd-edit-btn" onClick={onEdit}>
+                <Edit size={14} /> {t('Modifier')}
+              </button>
+            )}
+            {onDelete && (
+              <button type="button" className="bmd-delete-btn" onClick={onDelete}>
+                <Trash2 size={14} /> {t('Supprimer')}
+              </button>
+            )}
+          </div>
+        </header>
 
-      {infos.length > 0 && (
-        <section className="bmd-detail-infos">
-          <h4 className="bmd-detail-section-title">{t('Informations générales')}</h4>
-          <BmdFieldGrid fields={infos} />
-        </section>
-      )}
+        {chiffres.length > 0 && (
+          <dl className="bmd-fiche-chiffres" aria-label={t('Informations générales')}>
+            {chiffres.map((f) => (
+              <div key={f.label} className={`bmd-fiche-chiffre${f.wide ? ' is-wide' : ''}`}>
+                <dt>{t(f.label)}</dt>
+                <dd>{tr(f.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
 
-      {sections.length > 0 && (
-        <div className="bmd-detail-cards">
-          {sections.map((s) => {
-            const SIcon = s.icon;
-            return (
-              <section key={s.key} className={`bmd-detail-card ${s.wide ? 'is-wide' : ''}`}>
-                <header className="bmd-detail-card-header">
-                  {SIcon && <span className="bmd-detail-card-icon"><SIcon size={16} /></span>}
-                  <h4 className="bmd-detail-card-title">{t(s.label)}</h4>
-                  {s.count != null && <span className="bmd-detail-subtab-count">{s.count}</span>}
-                </header>
-                <div className="bmd-detail-card-body">{s.content}</div>
-              </section>
-            );
-          })}
-        </div>
-      )}
-    </div>
+        {sections.length > 0 && (
+          <div className="bmd-fiche-sections">
+            {sections.map((s) => {
+              const SIcon = s.icon;
+              return (
+                <section key={s.key} className={`bmd-fiche-section${s.wide ? ' is-wide' : ''}`}>
+                  <h4 className="bmd-fiche-section-titre">
+                    {SIcon && <SIcon size={14} aria-hidden="true" />}
+                    {t(s.label)}
+                    {s.count != null && <span className="bmd-fiche-compte">{s.count}</span>}
+                  </h4>
+                  <div className="bmd-fiche-section-corps">{s.content}</div>
+                </section>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </FicheCompacte.Provider>
   );
 }
 

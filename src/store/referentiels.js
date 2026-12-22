@@ -48,6 +48,37 @@ export function lireRequeteEnCache(nom, params = {}) {
 export const obtenirDepots = (options) => obtenirReferentiel('depots', options);
 export const obtenirPrestataires = (options) => obtenirReferentiel('prestataires', options);
 export const obtenirArticles = (options) => obtenirReferentiel('articles', options);
+export const depotMaintenance = () => obtenirReferentiel('parametres')
+  .then((params) => Number((params || []).find((p) => p.cle === 'cubix.depot_maintenance')?.valeur) || 0)
+  .catch(() => 0);
+const cacheArticlesDepot = new Map();
+const articlesDuDepot = (depotId, forcer) => {
+  const entree = cacheArticlesDepot.get(depotId);
+  if (!forcer && entree && Date.now() - entree.date < 2 * 60 * 1000) return entree.promesse;
+  const promesse = import('../services/prestataireArticleService')
+    // .then((m) => m.default.getMaintenance({ categorie: 0, depotId }))
+    .then((m) => m.default.getMaintenance({ categorie: 15, depotId }))
+    .catch((e) => { cacheArticlesDepot.delete(depotId); throw e; });
+  cacheArticlesDepot.set(depotId, { date: Date.now(), promesse });
+  return promesse;
+};
+export const obtenirArticlesMaintenance = (options) => depotMaintenance()
+  .then((depotId) => {
+    console.info('[Articles dépôt] dépôt de maintenance =', depotId || 'aucun (tous les dépôts)', '— catégorie 15');
+    const charge = depotId > 0
+      ? articlesDuDepot(depotId, options?.forcer)
+      : obtenirArticles(options).then((articles) => (Array.isArray(articles) ? articles : (articles?.content ?? [])));
+    return charge
+      .then((liste) => {
+        console.info(`[Articles dépôt] ${liste?.length ?? 0} article(s) reçu(s)`, (liste || []).slice(0, 5));
+        return liste;
+      });
+  })
+  .catch((e) => {
+    console.error('[Articles dépôt] échec du chargement', e?.response?.status, e?.response?.data || e?.message);
+    throw e;
+  })
+  .then(cloner);
 export const obtenirVehicules = (options) => obtenirReferentiel('vehicules', options);
 export const obtenirEquipements = (options) => obtenirReferentiel('equipements', options);
 export const obtenirEmplacements = (options) => obtenirReferentiel('emplacements', options);

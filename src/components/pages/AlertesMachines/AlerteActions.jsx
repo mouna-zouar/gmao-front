@@ -20,7 +20,8 @@ export const DUREES_SOURDINE = [
 ];
 
 const ACTIONS = {
-  ACQUITTER: { titre: 'Acquitter', icone: CheckCheck, champ: 'Commentaire', bouton: 'Acquitter' },
+  // ACQUITTER: { titre: 'Acquitter', icone: CheckCheck, champ: 'Commentaire', bouton: 'Acquitter' },
+  ACQUITTER: { titre: 'Prendre en compte', icone: CheckCheck, champ: 'Commentaire', bouton: 'Prendre en compte' },
   SOURDINE: { titre: 'Mettre en sourdine', icone: BellOff, champ: 'Motif', bouton: 'Mettre en sourdine' },
   RESOLUE: { titre: 'Marquer résolue', icone: CircleCheck, champ: 'Commentaire', bouton: 'Résolue' },
   IGNOREE: { titre: 'Ignorer l’alerte', icone: Ban, champ: 'Motif', bouton: 'Ignorer', motifObligatoire: true },
@@ -112,7 +113,8 @@ export function FenetreActionAlerte({ action, alertes, onClose, onFait }) {
 
 const LIBELLES_JOURNAL = {
   RECUE: 'Reçue',
-  ACQUITTEE: 'Acquittée',
+  // ACQUITTEE: 'Acquittée',
+  ACQUITTEE: 'Prise en compte',
   ESCALADE: 'Escaladée',
   SOURDINE: 'Mise en sourdine',
   FIN_SOURDINE: 'Fin de la sourdine',

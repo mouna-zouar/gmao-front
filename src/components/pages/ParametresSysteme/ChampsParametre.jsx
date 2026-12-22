@@ -14,8 +14,29 @@ import prestataireService from '../../../services/prestataireService';
 import authService from '../../../services/Authservice';
 import { t, locale } from '../../../i18n';
 import { arbreFamilles } from '../../../utils/arbreFamilles';
+import { obtenirDepots } from '../../../store/referentiels';
 
 const nomPrestataire = (p) => (p ? (p.raisonSociale || `${p.nom || ''} ${p.prenom || ''}`.trim() || null) : null);
+
+function ChampDepot({ param, valeur, onChange }) {
+  const [depots, setDepots] = useState(null);
+  useEffect(() => {
+    let annule = false;
+    obtenirDepots()
+      .then((l) => { if (!annule) setDepots(Array.isArray(l) ? l : (l?.content ?? [])); })
+      .catch(() => { if (!annule) setDepots([]); });
+    return () => { annule = true; };
+  }, []);
+  const v = String(Number(valeur) || 0);
+  const libelle = (d) => d.nom || d.codeDepots || t('Dépôt #{id}', { id: d.id });
+  return (
+    <select id={`ps-${param.cle}`} value={v} onChange={(e) => onChange(e.target.value)} disabled={depots == null}>
+      <option value="0">{depots == null ? t('Chargement…') : t('Tous les dépôts')}</option>
+      {(depots || []).map((d) => <option key={d.id} value={String(d.id)}>{libelle(d)}</option>)}
+      {depots && v !== '0' && !depots.some((d) => String(d.id) === v) && <option value={v}>{t('Dépôt #{id}', { id: v })}</option>}
+    </select>
+  );
+}
 
 function ChampPrestataire({ param, valeur, onChange }) {
   const id = Number(valeur) || 0;
@@ -225,6 +246,8 @@ export function ChampValeur({ param, valeur, onChange, draft }) {
   switch (param.type) {
     case 'PRESTATAIRE':
       return <ChampPrestataire param={param} valeur={valeur} onChange={onChange} />;
+    case 'DEPOT':
+      return <ChampDepot param={param} valeur={valeur} onChange={onChange} />;
     case 'FAMILLES':
       return <ChampFamilles param={param} valeur={valeur} onChange={onChange} prestataireId={draft?.['cubix.prestataire_id']} />;
     case 'BOOLEEN':

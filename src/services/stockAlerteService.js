@@ -17,6 +17,14 @@ const stockAlerteService = {
     const { data } = await api.put('/stock/alertes/reglages', r);
     return data;
   },
+  async suivre(prestataireArticlesId, corps) {
+    const { data } = await api.put(`/stock/alertes/suivis/${prestataireArticlesId}`, corps);
+    return data;
+  },
+  async nePlusSuivre(prestataireArticlesId) {
+    const { data } = await api.delete(`/stock/alertes/suivis/${prestataireArticlesId}`);
+    return data;
+  },
 };
 
 export default stockAlerteService;

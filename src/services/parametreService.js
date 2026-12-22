@@ -59,6 +59,26 @@ const parametreService = {
     }
   },
 
+  async etapesBon() {
+    const oui = (v) => String(v ?? 'true').toLowerCase() !== 'false';
+    try {
+      const liste = await this.getAll();
+      const val = (cle) => (Array.isArray(liste) ? liste : []).find((x) => x.cle === cle)?.valeur;
+      const config = {
+        diagnostic: oui(val('bon.etape.diagnostic')),
+        intervenants: oui(val('bon.etape.intervenants')),
+        taches: oui(val('bon.etape.taches')),
+        controle: oui(val('bon.etape.controle')),
+      };
+      const avant = val('bon.etape.avant_taches');
+      config.avantTaches = avant === 'DIAGNOSTIC' && config.diagnostic ? 'diagnostic'
+        : avant === 'INTERVENANTS' && config.intervenants ? 'intervenants' : null;
+      return config;
+    } catch {
+      return { diagnostic: true, intervenants: true, taches: true, controle: true, avantTaches: null };
+    }
+  },
+
   async prestataireEquipements() {
     try {
       const liste = await this.getAll();

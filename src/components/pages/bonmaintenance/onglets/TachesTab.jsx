@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { ClipboardList, Package, Calendar, Activity, ListOrdered, Sparkles, Loader2 } from 'lucide-react';
+// import { ClipboardList, Package, Calendar, Activity, ListOrdered, Sparkles, Loader2 } from 'lucide-react';
+// import { ClipboardList, Package, Calendar, Activity, ListOrdered } from 'lucide-react';
+import { ClipboardList, Package, Calendar, Activity, ListOrdered, Stethoscope } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
@@ -8,7 +10,7 @@ import {
   BmfNombre,
   BmfTexte,
   BmfDate,
-  BmfStock,
+  // BmfStock,
   BmfActions,
   BmdDataTable,
   BmdDetailView,
@@ -34,27 +36,53 @@ import {
 import bonMaintenanceTacheService from '../../../../services/Bonmaintenancetacheservice';
 import api from '../../../../services/api';
 import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
+import bonMaintenanceDiagnosticService from '../../../../services/Bonmaintenancediagnosticservice';
 import AssistantTaches from '../AssistantTaches';
 import ChoixGamme from '../ChoixGamme';
-import { obtenirArticles, obtenirPrestataires } from '../../../../store/referentiels';
+import AffecterTachesGamme from '../AffecterTachesGamme';
+// import ChoixArticle, { ChampArticle, PastillesValidees } from '../ChoixArticle';
+import { PastillesValidees } from '../ChoixArticle';
+import PiecesTacheChamp from '../PiecesTacheChamp';
+// import { obtenirArticles, obtenirPrestataires } from '../../../../store/referentiels';
+import { obtenirArticlesMaintenance, obtenirPrestataires } from '../../../../store/referentiels';
 import lotArticleImmobilistationService from '../../../../services/Lotarticleimmobilistationservice';
 import bonMaintenanceServiceSimple from '../../../../services/Bonmaintenanceservice';
 import parametreService from '../../../../services/parametreService';
-import pieceLigneService from '../../../../services/PieceLigneService';
+// import pieceLigneService from '../../../../services/PieceLigneService';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
-import { t, tp } from '../../../../i18n';
+import { t, tp, locale } from '../../../../i18n';
 import { Modale } from '../../../commun';
 
 const finAvantDebut = (debut, fin) => !!(debut && fin && fin < debut);
 
 const TACHE_ETAT_TONE = { 1: 'blue', 2: 'amber', 3: 'teal', 4: 'green', 10: 'slate' };
 
+const periodePlanifiee = (debut, fin) => {
+  const d = debut ? new Date(debut) : null;
+  const f = fin ? new Date(fin) : null;
+  const okD = d && !isNaN(d.getTime());
+  const okF = f && !isNaN(f.getTime());
+  if (okD && okF) {
+    const memeJour = d.toDateString() === f.toDateString();
+    const finTexte = memeJour ? f.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) : formatDateTime(fin);
+    return `${formatDateTime(debut)} → ${finTexte}`;
+  }
+  if (okD) return t('Dès le {date}', { date: formatDateTime(debut) });
+  if (okF) return t('Jusqu’au {date}', { date: formatDateTime(fin) });
+  return null;
+};
+
+const piecesDe = (tache) => {
+  if (tache?.pieces?.length) return tache.pieces;
+  return tache?.prestataireArticlesId != null ? [{ prestataireArticlesId: tache.prestataireArticlesId, qte: tache.qte }] : [];
+};
+
 const emptyTacheForm = {
   designation: '', nom: '', ordre: '', etat: '1',
   dateDebut: '', dateFin: '',
   dateDebutIntervention: '', dateFinIntervention: '',
   intervenantId: '', sousTraitantId: '',
-  besoinArticle: 'false', prestataireArticlesId: '', qte: '',
+  besoinArticle: 'false', prestataireArticlesId: '', qte: '', pieces: [],
 };
 
 const maintenantLocal = () => {
@@ -63,7 +91,8 @@ const maintenantLocal = () => {
   return d.toISOString().slice(0, 16);
 };
 
-export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId = null, autoOpenForm = false }) {
+// export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId = null, autoOpenForm = false }) {
+export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId = null, autoOpenForm = false, etapesBon = null, nbDiagnostics = null }) {
   const [taches, setTaches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -75,16 +104,44 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const [form, setForm] = useState(emptyTacheForm);
   const [editingId, setEditingId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
-  const [repartition, setRepartition] = useState(false);
+  // const [repartition, setRepartition] = useState(false);
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
   const maintenantT = useMaintenant(taches.some((x) => tempsPasse(x, TACHE_EN_COURS)?.enCours));
   const tempsTotalTaches = totalTemps(taches, TACHE_EN_COURS, maintenantT);
 
-  const [tacheQteDisponible, setTacheQteDisponible] = useState(null);
+  // const [tacheQteDisponible, setTacheQteDisponible] = useState(null);
   const [choixGamme, setChoixGamme] = useState(false);
   const [messageGamme, setMessageGamme] = useState(null);
-  const [checkingTacheQte, setCheckingTacheQte] = useState(false);
+  const [tachesGamme, setTachesGamme] = useState([]);
+  // const [checkingTacheQte, setCheckingTacheQte] = useState(false);
   const [sansDepot, setSansDepot] = useState(false);
+  // const [depotBon, setDepotBon] = useState(null);
+  const [articlesConnus, setArticlesConnus] = useState({});
+  const [articlesDiagnostic, setArticlesDiagnostic] = useState([]);
+  useEffect(() => {
+    let annule = false;
+    bonMaintenanceDiagnosticService.getByBonMaintenance(bonMaintenanceId)
+      .then((l) => {
+        if (annule) return;
+        const parArticle = new Map();
+        (Array.isArray(l) ? l : []).forEach((d) => (d.articles || []).forEach((a) => {
+          if (a?.prestataireArticlesId == null) return;
+          const cle = String(a.prestataireArticlesId);
+          const q = Number(a.qte) || 0;
+          if (!parArticle.has(cle) || q > parArticle.get(cle)) parArticle.set(cle, q);
+        }));
+        setArticlesDiagnostic([...parArticle.entries()].map(([id, q]) => ({ prestataireArticlesId: id, qte: q ? String(q) : '' })));
+      })
+      .catch(() => {});
+    return () => { annule = true; };
+  }, [bonMaintenanceId]);
+  const reprendreArticlesDiagnostic = () => setForm((f) => {
+    const pieces = [...(f.pieces || [])];
+    articlesDiagnostic.forEach((a) => {
+      if (!pieces.some((p) => String(p.prestataireArticlesId) === a.prestataireArticlesId)) pieces.push({ ...a });
+    });
+    return { ...f, besoinArticle: 'true', pieces };
+  });
   useEffect(() => {
     let annule = false;
     (async () => {
@@ -102,6 +159,14 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     })();
     return () => { annule = true; };
   }, [bonMaintenanceId]);
+
+  // useEffect(() => {
+  //   let annule = false;
+  //   bonMaintenanceServiceSimple.getById(bonMaintenanceId)
+  //     .then((b) => { if (!annule) setDepotBon(b?.depotId ?? null); })
+  //     .catch(() => { });
+  //   return () => { annule = true; };
+  // }, [bonMaintenanceId]);
 
   const chargerIntervenants = () => bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId)
     .then((data) => setIntervenants(data ?? []))
@@ -151,23 +216,24 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   useEffect(() => { if (autoOpenForm) ouvrirNouvelle(); }, []); 
 
   useEffect(() => {
-    obtenirArticles().then(setArticles).catch(console.error);
+    // obtenirArticles().then(setArticles).catch(console.error);
+    obtenirArticlesMaintenance().then(setArticles).catch(console.error);
     obtenirPrestataires().then(setPrestataires).catch(console.error);
   }, [bonMaintenanceId]);
 
-  useEffect(() => {
-    if (!form.prestataireArticlesId) {
-      setTacheQteDisponible(null);
-      return;
-    }
-    let cancelled = false;
-    setCheckingTacheQte(true);
-    pieceLigneService.getQuantiteDisponible(form.prestataireArticlesId)
-      .then((qte) => { if (!cancelled) setTacheQteDisponible(qte); })
-      .catch(() => { if (!cancelled) setTacheQteDisponible(null); })
-      .finally(() => { if (!cancelled) setCheckingTacheQte(false); });
-    return () => { cancelled = true; };
-  }, [form.prestataireArticlesId]);
+  // useEffect(() => {
+  //   if (!form.prestataireArticlesId) {
+  //     setTacheQteDisponible(null);
+  //     return;
+  //   }
+  //   let cancelled = false;
+  //   setCheckingTacheQte(true);
+  //   pieceLigneService.getQuantiteDisponible(form.prestataireArticlesId)
+  //     .then((qte) => { if (!cancelled) setTacheQteDisponible(qte); })
+  //     .catch(() => { if (!cancelled) setTacheQteDisponible(null); })
+  //     .finally(() => { if (!cancelled) setCheckingTacheQte(false); });
+  //   return () => { cancelled = true; };
+  // }, [form.prestataireArticlesId]);
 
   const resetForm = () => {
     setForm(emptyTacheForm);
@@ -175,7 +241,14 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     setShowForm(false);
     setEssaiEnvoi(false);
   };
-  const sansResponsable = form.intervenantId === '' && form.sousTraitantId === '';
+  // const sansResponsable = form.intervenantId === '' && form.sousTraitantId === '';
+  const avecIntervenants = etapesBon?.intervenants !== false;
+  const sansResponsable = avecIntervenants && form.intervenantId === '' && form.sousTraitantId === '';
+  const blocageAvantTaches = etapesBon?.avantTaches === 'diagnostic' && nbDiagnostics != null && nbDiagnostics === 0
+    ? t('Faites d’abord le diagnostic : les tâches ne peuvent être ajoutées qu’après.')
+    : etapesBon?.avantTaches === 'intervenants' && intervenants.filter((i) => i.etat !== 10).length === 0
+      ? t('Ajoutez d’abord un intervenant : les tâches ne peuvent être ajoutées qu’après.')
+      : null;
 
   const sousTraitantsDuBon = prestataires.filter((p) =>
     intervenants.some((i) => i.sousTraitantId != null && String(i.sousTraitantId) === String(p.id))
@@ -193,14 +266,20 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
       dateFinIntervention: tache.dateFinIntervention ? tache.dateFinIntervention.slice(0, 16) : '',
       intervenantId: tache.intervenantId ?? '',
       sousTraitantId: tache.sousTraitantId ?? '',
-      besoinArticle: tache.prestataireArticlesId != null ? 'true' : 'false',
+      besoinArticle: piecesDe(tache).length > 0 ? 'true' : 'false',
       prestataireArticlesId: tache.prestataireArticlesId ?? '',
       qte: tache.qte ?? '',
+      pieces: piecesDe(tache).map((p) => ({ prestataireArticlesId: String(p.prestataireArticlesId), qte: p.qte != null ? String(p.qte) : '' })),
     });
     setEditingId(tache.id);
     setSelectedId(null);
     setShowForm(true);
   };
+
+  const tacheEditee = editingId ? taches.find((x) => String(x.id) === String(editingId)) : null;
+  const verrous = Object.fromEntries(piecesDe(tacheEditee).filter((p) => p.documentsValides?.length)
+    .map((p) => [String(p.prestataireArticlesId), p]));
+  const avecVerrou = Object.keys(verrous).length > 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -209,7 +288,11 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     if (sansResponsable) return;
     if (finAvantDebut(form.dateDebut, form.dateFin) || finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention)) return;
     const avecArticle = !sansDepot && form.besoinArticle === 'true';
-    if (avecArticle) warnIfQuantiteInvalide(articles, form.prestataireArticlesId, form.qte, 'quantité');
+    // if (avecArticle) warnIfQuantiteInvalide(articles, form.prestataireArticlesId, form.qte, 'quantité');
+    if (avecArticle) form.pieces.forEach((p) => warnIfQuantiteInvalide(articles, p.prestataireArticlesId, p.qte, 'quantité'));
+    const pieces = avecArticle
+      ? form.pieces.map((p) => ({ prestataireArticlesId: Number(p.prestataireArticlesId), qte: p.qte === '' ? null : Number(p.qte) }))
+      : [];
 
     setSaving(true);
     try {
@@ -225,8 +308,11 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
         dateFinIntervention: form.dateFinIntervention || null,
         intervenantId: form.intervenantId === '' ? null : Number(form.intervenantId),
         sousTraitantId: form.sousTraitantId === '' ? null : Number(form.sousTraitantId),
-        prestataireArticlesId: !avecArticle || form.prestataireArticlesId === '' ? null : Number(form.prestataireArticlesId),
-        qte: !avecArticle || form.qte === '' ? null : Number(form.qte),
+        // prestataireArticlesId: !avecArticle || form.prestataireArticlesId === '' ? null : Number(form.prestataireArticlesId),
+        // qte: !avecArticle || form.qte === '' ? null : Number(form.qte),
+        prestataireArticlesId: pieces[0]?.prestataireArticlesId ?? null,
+        qte: pieces[0]?.qte ?? null,
+        pieces,
       };
 
       const idModifie = editingId;
@@ -240,7 +326,8 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
       if (idModifie) setSelectedId(idModifie);
     } catch (err) {
       console.error(err);
-      alert(editingId ? 'Échec de la modification de la tâche.' : "Échec de l'ajout de la tâche.");
+      const message = err?.response?.data?.message;
+      alert(message || (editingId ? 'Échec de la modification de la tâche.' : "Échec de l'ajout de la tâche."));
     } finally {
       setSaving(false);
     }
@@ -269,53 +356,53 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const nomResponsable = (tache) => (tache.intervenantId == null ? null
     : nomIntervenantAffiche(findIntervenant(tache.intervenantId)) || tache.intervenantNom || t('Intervenant retiré du bon'));
 
-  const personnesDuBon = intervenants.filter((i) => i.sousTraitantId == null);
-  const tacheOuverte = (tache) => ![4, 10].includes(Number(tache.etat));
-  const tachesSansResponsable = taches.filter((tache) => tacheOuverte(tache) && tache.intervenantId == null && tache.sousTraitantId == null);
+  // const personnesDuBon = intervenants.filter((i) => i.sousTraitantId == null);
+  // const tacheOuverte = (tache) => ![4, 10].includes(Number(tache.etat));
+  // const tachesSansResponsable = taches.filter((tache) => tacheOuverte(tache) && tache.intervenantId == null && tache.sousTraitantId == null);
 
-  const repartirTaches = async () => {
-    if (!personnesDuBon.length || !tachesSansResponsable.length) return;
-    setRepartition(true);
-    setMessageGamme(null);
-    const charge = new Map(personnesDuBon.map((i) => [String(i.id), 0]));
-    taches.forEach((tache) => {
-      if (tacheOuverte(tache) && charge.has(String(tache.intervenantId))) charge.set(String(tache.intervenantId), charge.get(String(tache.intervenantId)) + 1);
-    });
-    const aRepartir = [...tachesSansResponsable].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
-    let ok = 0;
-    let echecs = 0;
-    for (const tache of aRepartir) {
-      const [id, n] = [...charge.entries()].sort((a, b) => a[1] - b[1])[0];
-      try {
-        await bonMaintenanceTacheService.update(tache.id, {
-          bonMaintenanceId,
-          designation: tache.designation,
-          nom: tache.nom ?? null,
-          ordre: tache.ordre ?? null,
-          etat: tache.etat ?? null,
-          dateDebut: tache.dateDebut ?? null,
-          dateFin: tache.dateFin ?? null,
-          dateDebutIntervention: tache.dateDebutIntervention ?? null,
-          dateFinIntervention: tache.dateFinIntervention ?? null,
-          intervenantId: Number(id),
-          sousTraitantId: null,
-          prestataireArticlesId: tache.prestataireArticlesId ?? null,
-          qte: tache.qte ?? null,
-        });
-        charge.set(id, n + 1);
-        ok += 1;
-      } catch (err) {
-        console.error(err);
-        echecs += 1;
-      }
-    }
-    await load();
-    setRepartition(false);
-    setMessageGamme([
-      ok ? t('{n} tâche(s) répartie(s) entre {p} intervenant(s).', { n: ok, p: personnesDuBon.length }) : null,
-      echecs ? t('{n} tâche(s) refusée(s).', { n: echecs }) : null,
-    ].filter(Boolean).join(' '));
-  };
+  // const repartirTaches = async () => {
+  //   if (!personnesDuBon.length || !tachesSansResponsable.length) return;
+  //   setRepartition(true);
+  //   setMessageGamme(null);
+  //   const charge = new Map(personnesDuBon.map((i) => [String(i.id), 0]));
+  //   taches.forEach((tache) => {
+  //     if (tacheOuverte(tache) && charge.has(String(tache.intervenantId))) charge.set(String(tache.intervenantId), charge.get(String(tache.intervenantId)) + 1);
+  //   });
+  //   const aRepartir = [...tachesSansResponsable].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
+  //   let ok = 0;
+  //   let echecs = 0;
+  //   for (const tache of aRepartir) {
+  //     const [id, n] = [...charge.entries()].sort((a, b) => a[1] - b[1])[0];
+  //     try {
+  //       await bonMaintenanceTacheService.update(tache.id, {
+  //         bonMaintenanceId,
+  //         designation: tache.designation,
+  //         nom: tache.nom ?? null,
+  //         ordre: tache.ordre ?? null,
+  //         etat: tache.etat ?? null,
+  //         dateDebut: tache.dateDebut ?? null,
+  //         dateFin: tache.dateFin ?? null,
+  //         dateDebutIntervention: tache.dateDebutIntervention ?? null,
+  //         dateFinIntervention: tache.dateFinIntervention ?? null,
+  //         intervenantId: Number(id),
+  //         sousTraitantId: null,
+  //         prestataireArticlesId: tache.prestataireArticlesId ?? null,
+  //         qte: tache.qte ?? null,
+  //       });
+  //       charge.set(id, n + 1);
+  //       ok += 1;
+  //     } catch (err) {
+  //       console.error(err);
+  //       echecs += 1;
+  //     }
+  //   }
+  //   await load();
+  //   setRepartition(false);
+  //   setMessageGamme([
+  //     ok ? t('{n} tâche(s) répartie(s) entre {p} intervenant(s).', { n: ok, p: personnesDuBon.length }) : null,
+  //     echecs ? t('{n} tâche(s) refusée(s).', { n: echecs }) : null,
+  //   ].filter(Boolean).join(' '));
+  // };
   const findArticle = (id) => articles.find((a) => String(a.id) === String(id));
   const libelleSousTraitant = (tache) => {
     if (tache.sousTraitant?.raisonSociale) return tache.sousTraitant.raisonSociale;
@@ -338,7 +425,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const selected = taches.find((tache) => tache.id === selectedId);
   const detailJsx = selected ? (() => {
     const tache = selected;
-    const article = findArticle(tache.prestataireArticlesId);
+    // const article = findArticle(tache.prestataireArticlesId);
 
     return (
       <>
@@ -399,13 +486,29 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
               label: t("Article"),
               icon: Package,
               content: tache.prestataireArticlesId != null ? (
-                <BmdFieldGrid
-                  fields={[
-                    { label: t("Article"), value: article?.designation || t('Article #{id}', { id: tache.prestataireArticlesId }) },
-                    { label: t("Code"), value: article?.code },
-                    { label: t("Quantité"), value: tache.qte },
-                  ]}
-                />
+                <>
+                  {/* <BmdFieldGrid
+                    fields={[
+                      { label: t("Article"), value: article?.designation || t('Article #{id}', { id: tache.prestataireArticlesId }) },
+                      { label: t("Code"), value: article?.code },
+                      { label: t("Quantité"), value: tache.qte },
+                    ]}
+                  /> */}
+                  {piecesDe(tache).map((p, i) => {
+                    const a = findArticle(p.prestataireArticlesId);
+                    return (
+                      <BmdFieldGrid
+                        key={`${p.prestataireArticlesId}-${i}`}
+                        fields={[
+                          { label: t("Article"), value: a?.designation || t('Article #{id}', { id: p.prestataireArticlesId }) },
+                          { label: t("Code"), value: a?.code },
+                          { label: t("Quantité"), value: p.qte },
+                          p.documentsValides?.length > 0 && { label: t("Validé"), value: <PastillesValidees documents={p.documentsValides} unite={a?.uniteStock} /> },
+                        ].filter(Boolean)}
+                      />
+                    );
+                  })}
+                </>
               ) : (
                 <TexteOuVide vide="Aucun article lié à cette tâche." />
               ),
@@ -444,9 +547,13 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     {
       key: 'planifie',
       label: t("Planifié"),
-      render: (tache) => ((tache.dateDebut || tache.dateFin)
-        ? <span className="bmd-cell-nowrap">{formatDateTime(tache.dateDebut)} → {formatDateTime(tache.dateFin)}</span>
-        : null),
+      // render: (tache) => ((tache.dateDebut || tache.dateFin)
+      //   ? <span className="bmd-cell-nowrap">{formatDateTime(tache.dateDebut)} → {formatDateTime(tache.dateFin)}</span>
+      //   : null),
+      render: (tache) => {
+        const texte = periodePlanifiee(tache.dateDebut, tache.dateFin);
+        return texte ? <span className="bmd-cell-nowrap">{texte}</span> : null;
+      },
     },
     {
       key: 'intervenant',
@@ -456,9 +563,16 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     !sansDepot && {
       key: 'article',
       label: t("Article"),
-      render: (tache) => (tache.prestataireArticlesId != null
-        ? `${findArticle(tache.prestataireArticlesId)?.designation || `#${tache.prestataireArticlesId}`}${tache.qte != null ? ` (×${tache.qte})` : ''}`
-        : null),
+      render: (tache) => (piecesDe(tache).length ? (
+        <span className="cha-article-liste">
+          {piecesDe(tache).map((p, i) => (
+            <span key={`${p.prestataireArticlesId}-${i}`} className="cha-article-liste__ligne">
+              <span>{`${findArticle(p.prestataireArticlesId)?.designation || `#${p.prestataireArticlesId}`}${p.qte != null ? ` (×${p.qte})` : ''}`}</span>
+              <PastillesValidees documents={p.documentsValides} unite={findArticle(p.prestataireArticlesId)?.uniteStock} />
+            </span>
+          ))}
+        </span>
+      ) : null),
     },
   ].filter(Boolean);
 
@@ -473,28 +587,44 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
           </span>
         )}
         showForm={showForm}
-        onToggle={() => (showForm ? resetForm() : ouvrirNouvelle())}
+        onToggle={() => (showForm ? resetForm() : (blocageAvantTaches ? setMessageGamme(blocageAvantTaches) : ouvrirNouvelle()))}
         labelAjout="Ajouter une tâche"
         actions={(
           <>
-            <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={repartirTaches}
+            {/* <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={repartirTaches}
               disabled={repartition || !personnesDuBon.length || !tachesSansResponsable.length}
               title={!personnesDuBon.length ? t('Ajoutez d’abord des intervenants au bon')
                 : !tachesSansResponsable.length ? t('Toutes les tâches ont déjà un responsable')
                   : t('Affecte les tâches sans responsable aux intervenants du bon, en équilibrant la charge')}>
               {repartition ? <Loader2 size={16} className="bmr-tourne" /> : <Sparkles size={16} />} {t('Répartir automatiquement')}
-            </button>
-            <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={() => { setMessageGamme(null); setChoixGamme(true); }}>
+            </button> */}
+            <button type="button" className="bmd-add-btn bmd-add-btn--clair" disabled={Boolean(blocageAvantTaches)} title={blocageAvantTaches || undefined}
+              onClick={() => { setMessageGamme(null); setChoixGamme(true); }}>
               <ListOrdered size={16} /> {t('Appliquer une gamme')}
             </button>
           </>
         )}
       />
+      {blocageAvantTaches && !showForm && messageGamme !== blocageAvantTaches && <p className="bmd-gamme-message" role="status">{blocageAvantTaches}</p>}
       {messageGamme && <p className="bmd-gamme-message" role="status">{messageGamme}</p>}
       <ChoixGamme ouvert={choixGamme} bonMaintenanceId={bonMaintenanceId} onFermer={() => setChoixGamme(false)}
         onApplique={async (g, n) => {
+          const avant = new Set(taches.map((x) => String(x.id)));
           setChoixGamme(false);
           setMessageGamme(t('Gamme {code} appliquée : {n}', { code: `${g.code} v${g.version}`, n: tp('tâche ajoutée', n) }));
+          await load();
+          try {
+            const apres = await bonMaintenanceTacheService.getByBonMaintenance(bonMaintenanceId);
+            const nouvelles = (apres ?? []).filter((x) => !avant.has(String(x.id)));
+            if (nouvelles.length) setTachesGamme(nouvelles);
+          } catch (err) {
+            console.error('[GMAO gamme] Tâches ajoutées :', err);
+          }
+        }} />
+      <AffecterTachesGamme key={tachesGamme.map((x) => x.id).join('-')} ouvert={tachesGamme.length > 0} bonMaintenanceId={bonMaintenanceId} taches={tachesGamme} intervenants={intervenants}
+        onFermer={() => setTachesGamme([])}
+        onEnregistre={async (ok) => {
+          if (ok) setTachesGamme([]);
           await load();
         }} />
 
@@ -502,7 +632,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
         titre={editingId ? t("Modifier : tâche") : t("Ajouter : tâche")}>
       {showForm && (
         <BmfFormulaire
-          titre={editingId ? t("Modifier la tâche") : t("Nouvelle tâche")}
+          // titre={editingId ? t("Modifier la tâche") : t("Nouvelle tâche")}
           intro={t("Une tâche, c'est un travail précis à faire sur l'équipement.")}
           onSubmit={handleSubmit}
         >
@@ -521,7 +651,14 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                     designation: s.designation,
                     nom: f.nom || s.nom || '',
                     ...(!sansDepot && s.prestataireArticlesId
-                      ? { besoinArticle: 'true', prestataireArticlesId: String(s.prestataireArticlesId), qte: s.qte != null ? String(s.qte) : f.qte }
+                      ? {
+                        besoinArticle: 'true',
+                        prestataireArticlesId: String(s.prestataireArticlesId),
+                        qte: s.qte != null ? String(s.qte) : f.qte,
+                        pieces: f.pieces.some((p) => String(p.prestataireArticlesId) === String(s.prestataireArticlesId))
+                          ? f.pieces
+                          : [...f.pieces, { prestataireArticlesId: String(s.prestataireArticlesId), qte: s.qte != null ? String(s.qte) : '1' }],
+                      }
                       : {}),
                   }))}
                 />
@@ -551,7 +688,11 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                 nom={t("État de la tâche")}
                 effacable={false}
                 value={form.etat}
-                onChange={(v) => setForm({ ...form, etat: v })}
+                onChange={(v) => setForm({
+                  ...form,
+                  etat: v,
+                  ...(String(v) === '4' && !form.dateFinIntervention ? { dateFinIntervention: maintenantLocal() } : {}),
+                })}
                 options={Object.entries(TACHE_ETAT_LABELS).map(([val, label]) => ({
                   value: val, label, ton: { 1: 'info', 2: 'now', 3: 'brand', 4: 'ok', 10: 'calme' }[val],
                 }))}
@@ -575,6 +716,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
           </BmfEtape>
 
           <BmfEtape numero={3} titre={sansDepot ? t("Qui ?") : t("Qui, et avec quoi ?")}>
+            {avecIntervenants && (
             <BmfChamp label={t("Intervenant")} requis aide={t("Seuls les intervenants déjà ajoutés au bon apparaissent")} htmlFor="tache-int"
               alerte={essaiEnvoi && sansResponsable ? t('Choisissez un intervenant ou un sous-traitant.') : undefined}>
               <SearchableSelect
@@ -591,6 +733,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                 getLabel={(i) => nomIntervenantAffiche(i)}
               />
             </BmfChamp>
+            )}
 
             <BmfChamp label={t("Sous-traitant")} requis htmlFor="tache-st">
               <SearchableSelect
@@ -608,18 +751,18 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
               />
             </BmfChamp>
 
-            {!sansDepot && (
+            {!sansDepot && !avecVerrou && (
             <BmfChamp label={t("Besoin d'un article ?")} large>
               <BmfChoix
                 nom={t("Besoin d'un article ?")}
                 effacable={false}
                 value={form.besoinArticle}
-                onChange={(v) => setForm({ ...form, besoinArticle: v, ...(v === 'true' ? {} : { prestataireArticlesId: '', qte: '' }) })}
+                onChange={(v) => setForm({ ...form, besoinArticle: v, ...(v === 'true' ? {} : { prestataireArticlesId: '', qte: '', pieces: [] }) })}
                 options={[{ value: 'false', label: t('Non'), ton: 'calme' }, { value: 'true', label: t('Oui'), ton: 'brand' }]}
               />
             </BmfChamp>
             )}
-            {!sansDepot && form.besoinArticle === 'true' && (<>
+            {/* {!sansDepot && form.besoinArticle === 'true' && (<>
             <BmfChamp label={t("Article utilisé")} htmlFor="tache-article">
               <SearchableSelect
                 id="tache-article"
@@ -650,7 +793,30 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                 onBlur={() => warnIfQuantiteInvalide(articles, form.prestataireArticlesId, form.qte, 'quantité')}
               />
             </BmfChamp>
-            </>)}
+            </>)} */}
+            {!sansDepot && articlesDiagnostic.length > 0
+              && articlesDiagnostic.some((a) => !(form.pieces || []).some((p) => String(p.prestataireArticlesId) === a.prestataireArticlesId)) && (
+            <BmfChamp label={t("Articles du diagnostic")} large aide={t("Articles prévus lors du diagnostic de ce bon.")}>
+              <button type="button" className="ptc-reprendre" onClick={reprendreArticlesDiagnostic}>
+                <Stethoscope size={15} /> {t('Reprendre les articles du diagnostic ({n})', { n: articlesDiagnostic.length })}
+              </button>
+            </BmfChamp>
+            )}
+            {!sansDepot && form.besoinArticle === 'true' && (
+            <BmfChamp label={t("Pièces utilisées")} large>
+              <PiecesTacheChamp
+                pieces={form.pieces}
+                articles={articles}
+                articlesConnus={articlesConnus}
+                bonId={bonMaintenanceId}
+                verrous={verrous}
+                onChange={(pieces, article) => {
+                  if (article) setArticlesConnus((m) => ({ ...m, [String(article.id)]: article }));
+                  setForm((f) => ({ ...f, pieces }));
+                }}
+              />
+            </BmfChamp>
+            )}
           </BmfEtape>
 
           <BmfActions

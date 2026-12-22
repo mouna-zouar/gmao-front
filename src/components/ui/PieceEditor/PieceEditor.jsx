@@ -1,20 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Check, CheckCircle2, Download, FileText, Loader2, Package, Plus, Search, ShoppingCart, Shuffle, X } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Check, CheckCircle2, ClipboardList, Download, FileText, Loader2, Package, Plus, Search, ShoppingCart, Shuffle, X } from 'lucide-react';
 import { Modale } from '../../commun';
 import api from '../../../services/api';
 import authService from '../../../services/Authservice';
 import bonMaintenanceCommandeService from '../../../services/Bonmaintenancecommandeservice';
-import { commePage, obtenirArticles, obtenirPrestataires, obtenirServices } from '../../../store/referentiels';
+// import { commePage, obtenirArticles, obtenirPrestataires, obtenirServices } from '../../../store/referentiels';
+import { commePage, depotMaintenance, obtenirArticles, obtenirArticlesMaintenance, obtenirPrestataires, obtenirServices } from '../../../store/referentiels';
 import { useAppDispatch } from '../../../store/hooks';
 import { chargerDepots } from '../../../store/depotsSlice';
 import pieceLigneService from '../../../services/PieceLigneService';
+import prestataireArticleService from '../../../services/prestataireArticleService';
 import { validerEtEnvoyer } from '../../pages/bonmaintenance/circuitAchat';
+import EditeurRiche from '../../pages/bonmaintenance/EditeurRiche';
+import { htmlUtile } from '../../pages/bonmaintenance/editeurHtml';
 import { t, locale } from '../../../i18n';
 import './PieceEditor.css';
 
 const TYPES = {
   DEMANDE: { titre: 'Demande de fourniture', icone: Package, aide: 'Pièces à sortir du magasin pour ce bon' },
   COMMANDE: { titre: 'Commande fournisseur', icone: ShoppingCart, aide: 'Pièces à acheter chez un fournisseur pour ce bon' },
+  BESOIN: { titre: 'Expression des besoins', icone: ClipboardList, aide: 'Besoins de ce bon, envoyés à MEDSYS pour validation' },
 };
 const CLE_DEPOT = 'gmao.pieceEditor.depot';
 
@@ -23,6 +28,8 @@ const nz = (v) => (v === '' || v == null || Number.isNaN(Number(v)) ? 0 : Number
 const aujourdhui = () => new Date().toISOString().slice(0, 10);
 let compteurLigne = 0;
 const nouvelleCle = () => `l${++compteurLigne}`;
+
+const estDemande = (type) => type === 'DEMANDE' || type === 'BESOIN';
 
 function ligneDepuisArticle(type, article, extra = {}) {
   return {
@@ -61,10 +68,14 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   const [fournisseurs, setFournisseurs] = useState([]);
   const [services, setServices] = useState([]);
   const [besoins, setBesoins] = useState([]);
+  const [depotParametre, setDepotParametre] = useState(null);
   const [entete, setEntete] = useState({ date: aujourdhui(), depotId: '', depotDestinationId: '', serviceId: '', cibleId: '', note: '' });
   const [numero, setNumero] = useState(null);
   const [lignes, setLignes] = useState([]);
+  const [autresBesoins, setAutresBesoins] = useState('');
   const [recherche, setRecherche] = useState('');
+  const [horsDepotActif, setHorsDepotActif] = useState(false);
+  const [tousArticles, setTousArticles] = useState(null);
   const [suggestionsOuvertes, setSuggestionsOuvertes] = useState(false);
   const [envoi, setEnvoi] = useState(false);
   const [resultat, setResultat] = useState(null);
@@ -77,7 +88,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   const dispatch = useAppDispatch();
 
   useEffect(() => {
-    if (!ouvert || (!bonMaintenance?.id && type !== 'COMMANDE')) return undefined;
+    // if (!ouvert || (!bonMaintenance?.id && type !== 'COMMANDE')) return undefined;
+    if (!ouvert || (!bonMaintenance?.id && type !== 'COMMANDE' && type !== 'BESOIN')) return undefined;
     let annule = false;
     reapproPreRempli.current = false;
     if (!bonMaintenance?.id) setLignes([]);
@@ -87,22 +99,27 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     setValidation(null);
     setExpress(null);
     setDialogue(null);
+    setAutresBesoins('');
     setRecherche('');
     let depotMemorise = '';
     try { depotMemorise = localStorage.getItem(CLE_DEPOT) || ''; } catch {}
     (async () => {
       try {
+        const depotFixe = estDemande(type) ? await depotMaintenance() : 0;
+        if (annule) return;
+        // const [arts, deps, besoinsBon, presta, servs] = await Promise.all([
+        //   obtenirArticles().catch(() => []),
         const [arts, deps, besoinsBon, presta, servs] = await Promise.all([
-          obtenirArticles().catch(() => []),
+          (estDemande(type) ? (depotFixe > 0 ? obtenirArticlesMaintenance() : Promise.resolve([])) : obtenirArticles()).catch(() => []),
           dispatch(chargerDepots()).unwrap().catch(() => []),
           !bonMaintenance?.id ? Promise.resolve([]) : (type === 'COMMANDE'
             ? bonMaintenanceCommandeService.getArticlesDisponibles(bonMaintenance.id)
             : bonMaintenanceCommandeService.getArticlesADemander(bonMaintenance.id)).catch(() => []),
           type === 'COMMANDE' ? obtenirPrestataires().catch(() => []) : Promise.resolve([]),
-          type === 'DEMANDE' ? obtenirServices().then(commePage).then((d) => d?.content ?? d ?? []).catch(() => []) : Promise.resolve([]),
+          estDemande(type) ? obtenirServices().then(commePage).then((d) => d?.content ?? d ?? []).catch(() => []) : Promise.resolve([]),
         ]);
         if (annule) return;
-        if (bonMaintenance?.id && (besoinsBon ?? []).length === 0) {
+        if (bonMaintenance?.id && type !== 'BESOIN' && (besoinsBon ?? []).length === 0) {
           const { data } = await api.get('/bon-maintenance/besoins-pieces', { params: { ids: bonMaintenance.id } }).catch(() => ({ data: [] }));
           const documents = (data || []).find((x) => String(x.bonId) === String(bonMaintenance.id))?.documents ?? [];
           if (annule) return;
@@ -119,8 +136,12 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
         setFournisseurs(Array.isArray(presta) ? presta : []);
         setServices(Array.isArray(servs) ? servs : []);
         setBesoins(besoinsBon ?? []);
-        const depotDefaut = listeDepots.some((d) => String(d.id) === depotMemorise) ? depotMemorise
-          : String(listeDepots.find((d) => d.estPrincipal)?.id ?? listeDepots[0]?.id ?? '');
+        // const depotDefaut = listeDepots.some((d) => String(d.id) === depotMemorise) ? depotMemorise
+        //   : String(listeDepots.find((d) => d.estPrincipal)?.id ?? listeDepots[0]?.id ?? '');
+        setDepotParametre(estDemande(type) ? depotFixe : null);
+        const depotDefaut = estDemande(type) ? (depotFixe > 0 ? String(depotFixe) : '')
+          : listeDepots.some((d) => String(d.id) === depotMemorise) ? depotMemorise
+            : String(listeDepots.find((d) => d.estPrincipal)?.id ?? listeDepots[0]?.id ?? '');
         const cibleDefaut = type === 'COMMANDE' ? String((besoinsBon ?? []).find((b) => b.sousTraitantId)?.sousTraitantId ?? '') : '';
         const serviceBon = bonMaintenance?.serviceId ?? bonMaintenance?.service?.id ?? '';
         setEntete({ date: aujourdhui(), depotId: depotDefaut, depotDestinationId: '', serviceId: serviceBon ? String(serviceBon) : '', cibleId: cibleDefaut, note: '' });
@@ -140,23 +161,61 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     const retenus = type === 'COMMANDE'
       ? besoins.filter((b) => !entete.cibleId || !b.sousTraitantId || String(b.sousTraitantId) === String(entete.cibleId))
       : besoins;
+    // setLignes((avant) => [
+    //   ...retenus.map((b) => ligneDepuisArticle(type, articleParId[b.prestataireArticlesId] || { prestataireArticlesId: b.prestataireArticlesId, designation: b.designation }, {
+    //     qte: b.qteRestante ?? 1,
+    //     bonMaintenanceTacheId: b.bonMaintenanceTacheId ?? null,
+    //     sousTraitantId: b.sousTraitantId ?? null,
+    //     besoin: true,
+    //     tache: b.designation,
+    //   })),
+    //   ...avant.filter((l) => !l.besoin),
+    // ]);
     setLignes((avant) => [
-      ...retenus.map((b) => ligneDepuisArticle(type, articleParId[b.prestataireArticlesId] || { prestataireArticlesId: b.prestataireArticlesId, designation: b.designation }, {
-        qte: b.qteRestante ?? 1,
-        bonMaintenanceTacheId: b.bonMaintenanceTacheId ?? null,
-        sousTraitantId: b.sousTraitantId ?? null,
-        besoin: true,
-        tache: b.designation,
-      })),
+      ...retenus.map((b) => {
+        const article = articleParId[b.prestataireArticlesId];
+        const horsDepot = !article && estDemande(type) && depotParametre > 0;
+        return ligneDepuisArticle(type, article || { prestataireArticlesId: b.prestataireArticlesId }, {
+          qte: b.qteRestante ?? 1,
+          bonMaintenanceTacheId: b.bonMaintenanceTacheId ?? null,
+          sousTraitantId: b.sousTraitantId ?? null,
+          besoin: true,
+          tache: b.designation,
+          diagnosticId: b.diagnosticId ?? null,
+          horsDepot,
+          nomACharger: !article,
+          ...(horsDepot ? { disponible: 0 } : {}),
+        });
+      }),
       ...avant.filter((l) => !l.besoin),
     ]);
-  }, [chargement, besoins, entete.cibleId, type, articleParId]);
+  }, [chargement, besoins, entete.cibleId, type, articleParId, depotParametre]);
+
+  const nomsDemandes = useRef(new Set());
+  useEffect(() => {
+    const aNommer = lignes.filter((l) => l.nomACharger && !nomsDemandes.current.has(l.cle));
+    if (aNommer.length === 0) return;
+    aNommer.forEach((m) => {
+      nomsDemandes.current.add(m.cle);
+      prestataireArticleService.getById(m.prestataireArticlesId)
+        .then((a) => setLignes((ls) => ls.map((l) => (l.cle === m.cle ? {
+          ...l,
+          nomACharger: false,
+          designation: a?.designation || l.designation,
+          code: a?.code || l.code,
+          unite: l.unite || a?.uniteStock || '',
+          prixUnitaire: l.prixUnitaire || a?.prixAchat || 0,
+        } : l))))
+        .catch(() => {});
+    });
+  }, [lignes]);
 
   useEffect(() => {
     if (!reappro || chargement || reapproPreRempli.current) return;
     reapproPreRempli.current = true;
     const depotsArticles = [...new Set((lignesInitiales || []).map((li) => li.depotId).filter((d) => d != null).map(String))];
-    if (depotsArticles.length === 1 && depots.some((d) => String(d.id) === depotsArticles[0])) {
+    // if (depotsArticles.length === 1 && depots.some((d) => String(d.id) === depotsArticles[0])) {
+    if (type !== 'DEMANDE' && depotsArticles.length === 1 && depots.some((d) => String(d.id) === depotsArticles[0])) {
       setEntete((e) => ({ ...e, depotId: depotsArticles[0] }));
     }
     setLignes((lignesInitiales || []).map((li) => ligneDepuisArticle(type,
@@ -189,7 +248,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   )], [lignes]);
   const cleDepotsArticles = depotsDesArticles.join(',');
   useEffect(() => {
-    if (type !== 'DEMANDE' || depotsDesArticles.length !== 1) return;
+    // if (type !== 'DEMANDE' || depotsDesArticles.length !== 1) return;
+    if (!estDemande(type) || depotsDesArticles.length !== 1 || depotParametre != null) return;
     const depotArticle = depotsDesArticles[0];
     if (!depots.some((d) => String(d.id) === depotArticle)) return;
     setEntete((e) => (String(e.depotId) === depotArticle ? e : {
@@ -197,8 +257,12 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       depotId: depotArticle,
       depotDestinationId: String(e.depotDestinationId) === depotArticle ? '' : e.depotDestinationId,
     }));
-  }, [type, cleDepotsArticles, depots]); // eslint-disable-line react-hooks/exhaustive-deps
-  const depotSourceDesArticles = type === 'DEMANDE' && depotsDesArticles.length === 1
+  }, [type, cleDepotsArticles, depots, depotParametre]); // eslint-disable-line react-hooks/exhaustive-deps
+  const depotFixe = estDemande(type) && depotParametre != null;
+  const nomDepotFixe = depotFixe && depotParametre > 0
+    ? (depots.find((d) => String(d.id) === String(depotParametre))?.nom || depots.find((d) => String(d.id) === String(depotParametre))?.codeDepots || `#${depotParametre}`)
+    : '';
+  const depotSourceDesArticles = estDemande(type) && depotsDesArticles.length === 1
     && String(entete.depotId) === depotsDesArticles[0];
 
   const changerEntete = (champ, valeur) => {
@@ -215,8 +279,27 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       .filter((a) => [a.designation, a.code].filter(Boolean).some((v) => String(v).toLowerCase().includes(q)))
       .slice(0, 10);
   }, [recherche, articles]);
-  const ajouterArticle = useCallback((a) => {
-    setLignes((ls) => [...ls, ligneDepuisArticle(type, a)]);
+  const peutHorsDepot = type === 'BESOIN' && depotParametre > 0;
+  const suggestionsHorsDepot = useMemo(() => {
+    const q = recherche.trim().toLowerCase();
+    if (!horsDepotActif || !Array.isArray(tousArticles) || q.length < 1) return [];
+    const dansDepot = new Set(articles.map((a) => String(a.id)));
+    return tousArticles
+      .filter((a) => !dansDepot.has(String(a.id)))
+      .filter((a) => [a.designation, a.code].filter(Boolean).some((v) => String(v).toLowerCase().includes(q)))
+      .slice(0, 10);
+  }, [horsDepotActif, tousArticles, recherche, articles]);
+  const activerHorsDepot = () => {
+    setHorsDepotActif(true);
+    if (tousArticles == null) {
+      setTousArticles('chargement');
+      prestataireArticleService.getMaintenance({ categorie: 15 })
+        .then((l) => setTousArticles(Array.isArray(l) ? l : []))
+        .catch(() => setTousArticles([]));
+    }
+  };
+  const ajouterArticle = useCallback((a, extra = {}) => {
+    setLignes((ls) => [...ls, ligneDepuisArticle(type, a, extra)]);
     setRecherche('');
     setSuggestionsOuvertes(false);
     rechercheRef.current?.focus();
@@ -228,9 +311,14 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   }, { brut: 0, net: 0, tva: 0 }), [lignes]);
 
   const problemes = [];
-  if (lignes.length === 0) problemes.push(t('Ajoutez au moins un article.'));
-  if (!entete.depotId) problemes.push(type === 'DEMANDE' ? t('Choisissez le dépôt source.') : t('Choisissez le dépôt.'));
-  if (type === 'DEMANDE' && !entete.depotDestinationId) problemes.push(t('Choisissez le dépôt destinataire.'));
+  // if (lignes.length === 0) problemes.push(t('Ajoutez au moins un article.'));
+  const autresBesoinsRemplis = type === 'BESOIN' && htmlUtile(autresBesoins);
+  if (lignes.length === 0 && !autresBesoinsRemplis) problemes.push(type === 'BESOIN' ? t('Ajoutez au moins un article ou décrivez les autres besoins.') : t('Ajoutez au moins un article.'));
+  // if (!entete.depotId) problemes.push(type === 'DEMANDE' ? t('Choisissez le dépôt source.') : t('Choisissez le dépôt.'));
+  // if (type === 'DEMANDE' && !entete.depotDestinationId) problemes.push(t('Choisissez le dépôt destinataire.'));
+  if (depotFixe && !(depotParametre > 0)) problemes.push(t('Choisissez le dépôt de maintenance dans Paramètres.'));
+  else if (!entete.depotId) problemes.push(type === 'DEMANDE' ? t('Choisissez le dépôt source.') : t('Choisissez le dépôt.'));
+  if (type === 'DEMANDE' && !depotFixe && !entete.depotDestinationId) problemes.push(t('Choisissez le dépôt destinataire.'));
   if (type === 'COMMANDE' && !entete.cibleId) problemes.push(t('Choisissez le fournisseur.'));
   if (lignes.some((l) => nz(l.qte) <= 0)) problemes.push(t('Chaque quantité doit être supérieure à zéro.'));
 
@@ -240,9 +328,10 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     cibleId: cibleId ? Number(cibleId) : null,
     depotId: entete.depotId ? Number(entete.depotId) : null,
     depotDestinationId: type === 'DEMANDE' && entete.depotDestinationId ? Number(entete.depotDestinationId) : null,
-    serviceId: type === 'DEMANDE' && entete.serviceId ? Number(entete.serviceId) : null,
+    serviceId: estDemande(type) && entete.serviceId ? Number(entete.serviceId) : null,
     date: entete.date || null,
     note: entete.note || null,
+    autresBesoins: autresBesoinsRemplis ? autresBesoins : null,
     personnelId: authService.getUserId?.() ?? null,
     personnelNom: authService.getCurrentUser?.()?.userNom ?? null,
     lignes: lignesPiece.map((l) => ({
@@ -338,15 +427,19 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     for (const id of ids) {
       const r = await validerEtEnvoyer(id);
       if (r?.succes === true || r?.enAttente === true) messages.push(r.message);
-      else echecs.push(r?.message || t('Cubix est injoignable pour le moment.'));
+      // else echecs.push(r?.message || t('Cubix est injoignable pour le moment.'));
+      else echecs.push(r?.message || t('MEDSYS est injoignable pour le moment.'));
     }
     setValidation(echecs.length
-      ? { etat: 'erreur', message: `${echecs.join(' ')} ${t('La pièce est validée : renvoyez-la à Cubix depuis « Documents d’achat ».')}` }
-      : { etat: 'ok', message: messages.filter(Boolean).join(' ') || t('Document validé et envoyé à Cubix.') });
+      // ? { etat: 'erreur', message: `${echecs.join(' ')} ${t('La pièce est validée : renvoyez-la à Cubix depuis « Documents d’achat ».')}` }
+      ? { etat: 'erreur', message: `${echecs.join(' ')} ${t('La pièce est validée : renvoyez-la à MEDSYS depuis « Documents d’achat ».')}` }
+      // : { etat: 'ok', message: messages.filter(Boolean).join(' ') || t('Document validé et envoyé à Cubix.') });
+      : { etat: 'ok', message: messages.filter(Boolean).join(' ') || t('Document validé et envoyé à MEDSYS.') });
   };
   const boutonValider = (pieces) => (validation?.etat === 'ok' || validation?.etat === 'erreur' ? null : (
     <button type="button" className="cm-btn cm-btn--principal" onClick={() => validerCreees(pieces)} disabled={validation?.etat === 'envoi'}>
-      {validation?.etat === 'envoi' ? <Loader2 size={16} className="pe-tourne" /> : <Check size={16} />} {t('Valider et envoyer à Cubix')}
+      {/* {validation?.etat === 'envoi' ? <Loader2 size={16} className="pe-tourne" /> : <Check size={16} />} {t('Valider et envoyer à Cubix')} */}
+      {validation?.etat === 'envoi' ? <Loader2 size={16} className="pe-tourne" /> : <Check size={16} />} {t('Valider et envoyer à MEDSYS')}
     </button>
   ));
   const messageValidation = validation?.message && (
@@ -464,7 +557,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
           <h3>{t('{type} {num} créée', { type: t(resultat.description), num: resultat.numPiece })}</h3>
           <p>{t('{n} article(s) · HT {ht} DT · TVA {tva} DT · TTC {ttc} DT', { n: resultat.nbLignes, ht: nombre(resultat.tht), tva: nombre(resultat.ttva), ttc: nombre(resultat.ttc) })}</p>
           <p className="pe-succes__aide">{reappro
-            ? t('Retrouvez-la dans « Alertes de stock », rubrique « Commandes de réapprovisionnement ».')
+            // ? t('Retrouvez-la dans « Alertes de stock », rubrique « Commandes de réapprovisionnement ».')
+            ? t('Retrouvez-la dans « Alertes de stock », vue « Réapprovisionnements ».')
             : t('La pièce est rattachée au bon : retrouvez-la dans « Documents d’achat ».')}</p>
           {(resultat.avertissements || []).map((a) => (
             <p key={a} className="pe-alerte pe-alerte--attention"><AlertTriangle size={15} /> {a}</p>
@@ -497,13 +591,21 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                   onChange={(e) => { setRecherche(e.target.value); setSuggestionsOuvertes(true); }}
                   onFocus={() => setSuggestionsOuvertes(true)}
                   onBlur={() => setTimeout(() => setSuggestionsOuvertes(false), 150)}
-                  onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (suggestions[0]) ajouterArticle(suggestions[0]); } }}
+                  onKeyDown={(e) => {
+                    if (e.key !== 'Enter') return;
+                    e.preventDefault();
+                    if (suggestions[0]) ajouterArticle(suggestions[0]);
+                    else if (suggestionsHorsDepot[0]) ajouterArticle(suggestionsHorsDepot[0], { horsDepot: true });
+                  }}
                   placeholder={t('Ajouter un article : code ou désignation…')}
                   aria-label={t('Rechercher un article')}
                 />
                 {suggestionsOuvertes && recherche.trim() && (
                   <ul className="pe-suggestions" role="listbox">
-                    {suggestions.length === 0 ? <li className="pe-suggestions__vide">{t('Aucun article trouvé.')}</li> : suggestions.map((a) => (
+                    {/* {suggestions.length === 0 ? <li className="pe-suggestions__vide">{t('Aucun article trouvé.')}</li> : suggestions.map((a) => ( */}
+                    {suggestions.length === 0 && suggestionsHorsDepot.length === 0 && tousArticles !== 'chargement'
+                      ? <li className="pe-suggestions__vide">{peutHorsDepot && !horsDepotActif ? t('Aucun article trouvé dans le dépôt de maintenance.') : t('Aucun article trouvé.')}</li>
+                      : suggestions.map((a) => (
                       <li key={a.id}>
                         <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ajouterArticle(a)}>
                           <Plus size={14} />
@@ -513,6 +615,26 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                         </button>
                       </li>
                     ))}
+                    {suggestionsHorsDepot.map((a) => (
+                      <li key={`hd-${a.id}`}>
+                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ajouterArticle(a, { horsDepot: true })}>
+                          <Plus size={14} />
+                          <span className="pe-suggestions__nom">{a.designation}</span>
+                          {a.code && <span className="pe-suggestions__code">{a.code}</span>}
+                          <span className="pe-suggestions__hors">{t('Hors dépôt')}</span>
+                        </button>
+                      </li>
+                    ))}
+                    {peutHorsDepot && tousArticles === 'chargement' && (
+                      <li className="pe-suggestions__vide"><Loader2 size={14} className="spinner" /> {t('Recherche dans tous les articles MEDSYS…')}</li>
+                    )}
+                    {peutHorsDepot && !horsDepotActif && (
+                      <li className="pe-suggestions__tout">
+                        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={activerHorsDepot}>
+                          <Search size={14} /> {t('Chercher aussi hors du dépôt (tous les articles MEDSYS)')}
+                        </button>
+                      </li>
+                    )}
                   </ul>
                 )}
               </div>
@@ -568,7 +690,9 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                               <span className="pe-article__nom">{l.designation}</span>
                               <span className="pe-article__sous">
                                 {l.code && <span>{l.code}</span>}
-                                <span className={`pe-origine ${l.besoin || l.reappro ? 'is-besoin' : ''}`}>{l.besoin ? t('besoin du bon') : l.reappro ? t('stock bas') : t('ajouté')}</span>
+                                {/* <span className={`pe-origine ${l.besoin || l.reappro ? 'is-besoin' : ''}`}>{l.besoin ? t('besoin du bon') : l.reappro ? t('stock bas') : t('ajouté')}</span> */}
+                                <span className={`pe-origine ${l.besoin || l.reappro ? 'is-besoin' : ''}`}>{l.besoin ? (l.diagnosticId ? t('diagnostic') : t('tâche')) : l.reappro ? t('stock bas') : t('ajouté')}</span>
+                                {l.horsDepot && <span className="pe-hors-depot"><AlertTriangle size={11} aria-hidden="true" /> {t('Absent du dépôt de maintenance')}</span>}
                               </span>
                             </div>
                           </td>
@@ -604,6 +728,13 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                 </table>
               </div>
             )}
+            {type === 'BESOIN' && (
+              <section className="pe-autres-besoins">
+                <h4>{t('Autres besoins')}</h4>
+                <p className="pe-champ__aide">{t('Ce qui n’est pas un article : travaux, prestations, matériel à acheter… Envoyé à MEDSYS avec l’expression des besoins.')}</p>
+                <EditeurRiche variante="bloc" valeurInitiale="" label={t('Autres besoins')} onModifie={setAutresBesoins} />
+              </section>
+            )}
             {type === 'DEMANDE' && lignes.some((l) => l.disponible != null && nz(l.qte) > nz(l.disponible)) && (
               <p className="pe-alerte pe-alerte--attention"><AlertTriangle size={15} /> {t('Certaines quantités dépassent le stock disponible : la demande sera enregistrée et le magasin sera prévenu.')}</p>
             )}
@@ -621,18 +752,27 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
               </label>
               <label className="pe-champ">
                 <span className="pe-champ__titre">{type === 'DEMANDE' ? t('Dépôt source') : t('Dépôt')} *</span>
+                {depotFixe ? (
+                  <>
+                    <input type="text" readOnly value={depotParametre > 0 ? nomDepotFixe : t('— Non réglé —')} className={depotParametre > 0 ? 'pe-champ__fixe' : 'pe-champ__fixe pe-requis'} />
+                    <small className="pe-champ__aide">
+                      {depotParametre > 0 ? t('Dépôt de maintenance choisi dans Paramètres') : t('Choisissez le dépôt de maintenance dans Paramètres.')}
+                    </small>
+                  </>
+                ) : (
                 <select value={entete.depotId} onChange={(e) => changerEntete('depotId', e.target.value)} className={!entete.depotId ? 'pe-requis' : ''}>
                   <option value="">{t('— Non précisé —')}</option>
                   {depots.map((d) => <option key={d.id} value={d.id}>{d.nom || d.codeDepots || `#${d.id}`}</option>)}
                 </select>
-                {depotSourceDesArticles && <small className="pe-champ__aide">{t('Dépôt des articles demandés')}</small>}
-                {type === 'DEMANDE' && depotsDesArticles.length > 1 && (
+                )}
+                {!depotFixe && depotSourceDesArticles && <small className="pe-champ__aide">{t('Dépôt des articles demandés')}</small>}
+                {type === 'DEMANDE' && !depotFixe && depotsDesArticles.length > 1 && (
                   <small className="pe-champ__aide pe-champ__aide--alerte">
                     {t('Les articles viennent de {n} dépôts différents : faites une demande par dépôt.', { n: depotsDesArticles.length })}
                   </small>
                 )}
               </label>
-              {type === 'DEMANDE' && (
+              {estDemande(type) && (
                 <label className="pe-champ">
                   <span className="pe-champ__titre">{t('Service')}</span>
                   <select value={entete.serviceId} onChange={(e) => changerEntete('serviceId', e.target.value)}>
@@ -641,7 +781,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                   </select>
                 </label>
               )}
-              {type === 'DEMANDE' && (
+              {/* {type === 'DEMANDE' && ( */}
+              {type === 'DEMANDE' && !depotFixe && (
                 <label className="pe-champ">
                   <span className="pe-champ__titre">{t('Dépôt destinataire')} *</span>
                   <select value={entete.depotDestinationId} onChange={(e) => changerEntete('depotDestinationId', e.target.value)} className={!entete.depotDestinationId ? 'pe-requis' : ''}>

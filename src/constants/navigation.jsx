@@ -14,7 +14,7 @@ const ALL_ITEMS = [
         children: [
             { label: 'Accueil', path: '/', icon: petit(M.accueil), motsCles: 'modules page d’accueil' },
             { label: 'Tableau de bord', path: '/tableau-de-bord', icon: petit(M.tableauDeBord), motsCles: 'indicateurs kpi synthèse vue d’ensemble statistiques mttr mtbf disponibilité coûts sla' },
-            { label: 'Analyses', path: '/analyses', icon: petit(M.analyse), vuesDe: ['/cout', '/sla', '/disponibilite', '/risque', '/anomalies', '/blocages-immobilisation'], motsCles: 'coût sla disponibilité risque score prédictif maintenance prédictive anomalies blocages' },
+            // { label: 'Analyses', path: '/analyses', icon: petit(M.analyse), vuesDe: ['/cout', '/sla', '/disponibilite', '/risque', '/anomalies', '/blocages-immobilisation'], motsCles: 'coût sla disponibilité risque score prédictif maintenance prédictive anomalies blocages' },
             { label: 'Rapports', path: '/rapports', icon: petit(M.rapports), motsCles: 'générateur rapport libre export excel tableau croisé regroupement statistiques mttr mtbf' },
         ],
     },
@@ -77,7 +77,7 @@ const ALL_ITEMS = [
         motsCles: 'parc immobilisations état en service en panne hors service famille matériel cubix',
         children: [
             { label: 'Équipements', path: '/equipements', icon: petit(M.equipements), motsCles: 'parc immobilisations état en service en panne hors service famille matériel cubix' },
-            { label: 'Plan de renouvellement', path: '/renouvellement', icon: petit(M.renouvellement), motsCles: 'remplacement investissement budget fin de vie vétusté amortissement maximo' },
+            // { label: 'Plan de renouvellement', path: '/renouvellement', icon: petit(M.renouvellement), motsCles: 'remplacement investissement budget fin de vie vétusté amortissement maximo' },
             { label: 'Supervision', path: '/supervision', icon: petit(M.supervision), motsCles: 'temps réel capteurs sondes réseau en ligne hors ligne agents alertes machines connexion des équipements agents de terrain installation code appareils détectés usb modbus snmp mise en route mise en service' },
            // { label: 'Métrologie', path: '/metrologie', icon: petit(M.metrologie), motsCles: 'étalonnage vérification contrôle qualité sécurité électrique certificat échéance' },
           //  { label: 'Matériovigilance', path: '/materiovigilance', icon: petit(M.materiovigilance), motsCles: 'incident dispositif médical déclaration autorité vigilance' },
@@ -161,11 +161,11 @@ export const NAV_SECTIONS = [
         label: 'GMAO',
         items: byId(['dashboard', 'mon-espace', 'reclamations', 'maintenance', 'planning', 'equipements', 'taches', 'parametres']),
     },
-    {
-        id: 'parc',
-        label: 'Parc',
-        items: byId(['parc-dashboard', 'parc-vehicules', 'parc-activites', 'parc-suivi']),
-    },
+    // {
+    //     id: 'parc',
+    //     label: 'Parc',
+    //     items: byId(['parc-dashboard', 'parc-vehicules', 'parc-activites', 'parc-suivi']),
+    // },
 ];
 
 export const NAV_ITEMS = NAV_SECTIONS.flatMap((section) => section.items);

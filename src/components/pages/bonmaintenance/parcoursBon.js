@@ -28,10 +28,31 @@ export const ETAPES_DEF = [
   { key: 'cloture', label: 'Clôturé', aide: 'Le dossier est fermé', icon: CheckCircle, rubrique: 'historique' },
 ];
 
-export function construireParcours({ bon, nbDiagnostics, intervenants, controle, remise }) {
+const ETAPE_REMISE = { key: 'remise', label: 'Remise en service', aide: 'L’équipement retourne dans son service', icon: Power, rubrique: 'remiseEnService' };
+
+export const CONFIG_ETAPES_DEFAUT = { diagnostic: true, intervenants: true, taches: true, controle: true, avantTaches: null };
+
+export function etapesActives(config = CONFIG_ETAPES_DEFAUT) {
+  const c = { ...CONFIG_ETAPES_DEFAUT, ...(config || {}) };
+  return ETAPES_DEF.flatMap((def) => {
+    if (def.key === 'diagnostic') return c.diagnostic ? [def] : [];
+    if (def.key === 'reparation') return c.intervenants || c.taches ? [def] : [];
+    if (def.key === 'controle') return c.controle ? [def] : [ETAPE_REMISE];
+    return [def];
+  });
+}
+
+// export function construireParcours({ bon, nbDiagnostics, intervenants, controle, remise }) {
+export function construireParcours({ bon, nbDiagnostics, intervenants, controle, remise, taches = null, config = CONFIG_ETAPES_DEFAUT }) {
+  const c = { ...CONFIG_ETAPES_DEFAUT, ...(config || {}) };
+  const defs = etapesActives(c);
   const termines = intervenants.filter((i) => i.etat === 2).length;
   const actifs = intervenants.filter((i) => i.etat !== 10);
-  const reparationFaite = actifs.length > 0 && actifs.every((i) => i.etat === 2);
+  // const reparationFaite = actifs.length > 0 && actifs.every((i) => i.etat === 2);
+  const tachesFaites = Array.isArray(taches) && taches.length > 0 && taches.every((x) => x.etat === 4);
+  const reparationFaite = c.intervenants
+    ? actifs.length > 0 && actifs.every((i) => i.etat === 2)
+    : c.taches ? tachesFaites : true;
   const cloture = bon.etat === ETAT.EFFECTUE;
 
   const etat = {
@@ -39,7 +60,10 @@ export function construireParcours({ bon, nbDiagnostics, intervenants, controle,
     diagnostic: { fait: nbDiagnostics > 0, detail: nbDiagnostics > 0 ? tp('diagnostic fait', nbDiagnostics) : null },
     reparation: {
       fait: reparationFaite,
-      detail: intervenants.length > 0 ? tp('terminé sur', termines, { total: actifs.length }) : null,
+      // detail: intervenants.length > 0 ? tp('terminé sur', termines, { total: actifs.length }) : null,
+      detail: c.intervenants
+        ? (intervenants.length > 0 ? tp('terminé sur', termines, { total: actifs.length }) : null)
+        : (Array.isArray(taches) && taches.length > 0 ? tp('terminé sur', taches.filter((x) => x.etat === 4).length, { total: taches.length }) : null),
     },
     controle: {
       fait: controle?.conforme === true,
@@ -54,16 +78,18 @@ export function construireParcours({ bon, nbDiagnostics, intervenants, controle,
     cloture: { fait: cloture, detail: cloture ? formatDate(bon.dateCloture) : null },
   };
 
-  const indexActuel = cloture ? ETAPES_DEF.length : ETAPES_DEF.findIndex((e) => !etat[e.key].fait);
+  // const indexActuel = cloture ? ETAPES_DEF.length : ETAPES_DEF.findIndex((e) => !etat[e.key].fait);
+  const indexActuel = cloture ? defs.length : defs.findIndex((e) => !etat[e.key].fait);
 
-  const etapes = ETAPES_DEF.map((def, i) => {
+  // const etapes = ETAPES_DEF.map((def, i) => {
+  const etapes = defs.map((def, i) => {
     let statut = 'avenir';
     if (cloture || i < indexActuel) statut = 'fait';
     else if (i === indexActuel) statut = etat[def.key].probleme ? 'probleme' : 'actuel';
     return { ...def, ...etat[def.key], statut };
   });
 
-  return { etapes, indexActuel, cloture };
+  return { etapes, indexActuel, cloture, nb: defs.length, config: c };
 }
 
 export function prochaineAction({ bon, parcours, intervenants }) {
@@ -80,7 +106,8 @@ export function prochaineAction({ bon, parcours, intervenants }) {
       ton: 'fini', icon: CheckCircle,
       titre: t("Réparation terminée"),
       texte: t("L'équipement est de retour dans son service et le dossier est fermé."),
-      bouton: { label: t("Revoir tout le parcours"), rubrique: 'tracage' },
+      // bouton: { label: t("Revoir tout le parcours"), rubrique: 'tracage' },
+      bouton: { label: t("Voir l'historique"), rubrique: 'historique' },
     };
   }
   const actuelle = parcours.etapes[parcours.indexActuel];
@@ -93,6 +120,14 @@ export function prochaineAction({ bon, parcours, intervenants }) {
         bouton: { label: t("Faire le diagnostic"), rubrique: 'diagnostic', form: true },
       };
     case 'reparation':
+      if (parcours.config && !parcours.config.intervenants) {
+        return {
+          ton: 'action', icon: Wrench,
+          titre: t("Réalisez les tâches"),
+          texte: t("Passez chaque tâche à « Effectuée » quand elle est faite. L’étape suivante se débloque toute seule."),
+          bouton: { label: t("Voir les tâches"), rubrique: 'taches' },
+        };
+      }
       if (intervenants.length === 0) {
         return {
           ton: 'action', icon: Users,

@@ -117,6 +117,13 @@ function documentHtml({ titre, sousTitre, entreteDroite, corps, qr, societe }) {
   .champ dd { margin: 0; flex: 1; font-weight: 600; word-break: break-word; white-space: pre-line; }
   /* plaintext : un texte saisi en français garde sa ponctuation à la bonne place dans une fiche en arabe */
   .texte { border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px 10px; white-space: pre-line; unicode-bidi: plaintext; }
+  .texte--riche { white-space: normal; }
+  .texte--riche p { margin: 0 0 5px; }
+  .texte--riche h1, .texte--riche h2, .texte--riche h3 { margin: 8px 0 4px; padding: 0; border: 0; background: none; color: #0f172a; text-transform: none; letter-spacing: 0; }
+  .texte--riche ul, .texte--riche ol { margin: 0 0 5px; padding-inline-start: 18px; }
+  .texte--riche table { border-collapse: collapse; width: 100%; margin: 4px 0; }
+  .texte--riche th, .texte--riche td { border: 1px solid #94a3b8; padding: 3px 6px; vertical-align: top; }
+  .texte--riche img { max-width: 100%; }
   .signatures { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 14px; margin-top: 22px; break-inside: avoid; }
   .signature { border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; height: 70px; font-size: 8.5pt; color: #475569; font-weight: 600; }
 
@@ -183,6 +190,10 @@ function sectionHtml(s) {
   }
   if (s.colonnes) {
     return `<section class="section">${titre}${tableauHtml(s.colonnes, s.lignes || [], s.vide)}</section>`;
+  }
+  if (s.html !== undefined) {
+    if (vide(s.html)) return '';
+    return `<section class="section">${titre}<div class="texte texte--riche">${s.html}</div></section>`;
   }
   if (s.texte !== undefined) {
     if (vide(s.texte)) return '';

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Ban, BellOff, CheckCheck, CircleCheck, ClipboardPlus, FileText, Globe, History, LoaderCircle, MessageSquare, Plug, RadioTower,
-  RefreshCw, RotateCcw, ScrollText, Server, ServerCog, Siren, Trash2, TrendingUp, Wrench,
+  RefreshCw, RotateCcw, ScrollText, Server, ServerCog, /* Siren, */ Trash2, TrendingUp, Wrench,
 } from 'lucide-react';
 import { FenetreActionAlerte, FenetreEscalade, JournalAlerte } from './AlerteActions';
 import alerteMachineService from '../../../services/alerteMachineService';
@@ -26,8 +26,10 @@ const NIVEAU = {
   INFO: { label: 'Information', ton: 'info', rang: 1 },
 };
 const STATUT = {
-  NOUVELLE: { label: 'À acquitter', ton: 'info' },
-  VUE: { label: 'Acquittée', ton: 'neutre' },
+  // NOUVELLE: { label: 'À acquitter', ton: 'info' },
+  NOUVELLE: { label: 'À prendre en compte', ton: 'info' },
+  // VUE: { label: 'Acquittée', ton: 'neutre' },
+  VUE: { label: 'Prise en compte', ton: 'neutre' },
   SOURDINE: { label: 'En sourdine', ton: 'neutre' },
   IGNOREE: { label: 'Ignorée', ton: 'neutre' },
   RESOLUE: { label: 'Résolue', ton: 'succes' },
@@ -306,9 +308,9 @@ export default function AlertesMachines({ isModal = false }) {
   );
   const actionsEntete = (
     <>
-      <button type="button" className="vl-btn" onClick={() => setEscaladeOuverte(true)}>
+      {/* <button type="button" className="vl-btn" onClick={() => setEscaladeOuverte(true)}>
         <Siren size={15} aria-hidden="true" /> {t('Escalade')}
-      </button>
+      </button> */}
       {boutonRafraichir}
     </>
   );
@@ -327,11 +329,13 @@ export default function AlertesMachines({ isModal = false }) {
         <VeilleKpis
           label={t('Résumé des alertes machines')}
           items={[
-            { cle: 'nouvelles', label: t('À acquitter'), valeur: compte.NOUVELLE, ton: 'info', actif: filtreStatut === 'NOUVELLE', onClick: () => setFiltreStatut((v) => (v === 'NOUVELLE' ? 'OUVERTES' : 'NOUVELLE')) },
+            // { cle: 'nouvelles', label: t('À acquitter'), valeur: compte.NOUVELLE, ton: 'info', actif: filtreStatut === 'NOUVELLE', onClick: () => setFiltreStatut((v) => (v === 'NOUVELLE' ? 'OUVERTES' : 'NOUVELLE')) },
+            { cle: 'nouvelles', label: t('À prendre en compte'), valeur: compte.NOUVELLE, ton: 'info', actif: filtreStatut === 'NOUVELLE', onClick: () => setFiltreStatut((v) => (v === 'NOUVELLE' ? 'OUVERTES' : 'NOUVELLE')) },
             { cle: 'escaladees', label: t('Escaladées'), valeur: compte.escaladees, ton: 'danger', actif: filtreEscalade, onClick: () => setFiltreEscalade((v) => !v) },
             { cle: 'critiques', label: t('Critiques'), valeur: compte.CRITIQUE, ton: 'danger', actif: filtreNiveau === 'CRITIQUE', onClick: () => basculerNiveau('CRITIQUE') },
             { cle: 'alertes', label: t('Alertes'), valeur: compte.ALERTE, ton: 'orange', actif: filtreNiveau === 'ALERTE', onClick: () => basculerNiveau('ALERTE') },
-            { cle: 'delai', label: t('Délai moyen d’acquittement'), valeur: texteDelai, ton: 'marque', aide: t('30 derniers jours') },
+            // { cle: 'delai', label: t('Délai moyen d’acquittement'), valeur: texteDelai, ton: 'marque', aide: t('30 derniers jours') },
+            { cle: 'delai', label: t('Délai moyen de prise en compte'), valeur: texteDelai, ton: 'marque', aide: t('30 derniers jours') },
             { cle: 'inconnues', label: t('Adresse inconnue'), valeur: compte.inconnues, ton: 'neutre', aide: t('aucun équipement n’a cette IP'), actif: filtreInconnues, onClick: () => { setFiltreNiveau(null); setFiltreInconnues((v) => !v); } },
           ]}
         />
@@ -344,8 +348,10 @@ export default function AlertesMachines({ isModal = false }) {
           onChange={setFiltreStatut}
           options={[
             { cle: 'OUVERTES', label: t('En cours'), n: compte.ouvertes },
-            { cle: 'NOUVELLE', label: t('À acquitter'), n: compte.NOUVELLE },
-            { cle: 'VUE', label: t('Acquittées'), n: compte.VUE },
+            // { cle: 'NOUVELLE', label: t('À acquitter'), n: compte.NOUVELLE },
+            { cle: 'NOUVELLE', label: t('À prendre en compte'), n: compte.NOUVELLE },
+            // { cle: 'VUE', label: t('Acquittées'), n: compte.VUE },
+            { cle: 'VUE', label: t('Prises en compte'), n: compte.VUE },
             ...(compte.SOURDINE > 0 ? [{ cle: 'SOURDINE', label: t('En sourdine'), n: compte.SOURDINE }] : []),
             ...(compte.EN_MAINTENANCE > 0 ? [{ cle: 'EN_MAINTENANCE', label: t('En maintenance'), n: compte.EN_MAINTENANCE }] : []),
             { cle: 'RESOLUE', label: t('Résolues'), n: compte.RESOLUE },
@@ -376,13 +382,15 @@ export default function AlertesMachines({ isModal = false }) {
             <>
               <span>{t('{n} sélectionnée(s)', { n: selectionnees.length })}</span>
               <button type="button" className="vl-btn vl-btn--petit vl-btn--primaire" onClick={() => ouvrirAction('ACQUITTER', selectionnees)}>
-                <CheckCheck size={14} aria-hidden="true" /> {t('Acquitter la sélection')}
+                {/* <CheckCheck size={14} aria-hidden="true" /> {t('Acquitter la sélection')} */}
+                <CheckCheck size={14} aria-hidden="true" /> {t('Prendre en compte la sélection')}
               </button>
               <button type="button" className="vl-btn vl-btn--petit vl-btn--discret" onClick={() => setSelection([])}>{t('Désélectionner')}</button>
             </>
           ) : (
             <button type="button" className="vl-btn vl-btn--petit" onClick={() => setSelection(aAcquitterAffichees.map((a) => a.id))}>
-              <CheckCheck size={14} aria-hidden="true" /> {t('Sélectionner les {n} à acquitter', { n: aAcquitterAffichees.length })}
+              {/* <CheckCheck size={14} aria-hidden="true" /> {t('Sélectionner les {n} à acquitter', { n: aAcquitterAffichees.length })} */}
+              <CheckCheck size={14} aria-hidden="true" /> {t('Sélectionner les {n} à prendre en compte', { n: aAcquitterAffichees.length })}
             </button>
           )}
         </div>
@@ -494,7 +502,8 @@ export default function AlertesMachines({ isModal = false }) {
                   {a.statut === 'NOUVELLE' ? (
                     <button type="button" className="am-principal am-principal--acquitter" data-ton={niv.ton} onClick={() => acquitterVite(a)} disabled={enCours === a.id}>
                       {enCours === a.id ? <LoaderCircle size={15} className="vl-tourne" aria-hidden="true" /> : <CheckCheck size={15} aria-hidden="true" />}
-                      {t('Acquitter')}
+                      {/* {t('Acquitter')} */}
+                      {t('Prendre en compte')}
                     </button>
                   ) : (estOuverte(a) || a.statut === 'EN_MAINTENANCE') ? (
                     <button type="button" className="am-principal am-principal--resoudre" onClick={() => ouvrirAction('RESOLUE', [a])} disabled={enCours === a.id}>

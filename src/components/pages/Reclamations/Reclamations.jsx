@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import BadgeCloture from '../../commun/BadgeCloture';
 import { exporterExcel } from '../../../utils/exportExcel';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -22,12 +23,12 @@ import {
   Settings2,
   EyeOff,
   Info,
-  UserCheck,
+  // UserCheck,
   ChevronDown,
   Workflow,
   PlayCircle,
   CheckCircle2,
-  Lock,
+  // Lock,
   RotateCcw,
   Power,
   MapPin,
@@ -39,6 +40,7 @@ import { useActionsReclamation, actionsPossibles, estAffectee, reclamationVerrou
 import { auteur, estAValider } from './detection';
 import { BadgeAuto } from './DetectionAffichage';
 import RejetLotModal from './RejetLotModal';
+import SynchroCubix from './SynchroCubix';
 import { DROITS_ACTIONS_RECLAMATION } from '../../../constants/privileges';
 import reclamationService from '../../../services/Reclamationservice';
 import ReclamationModal from '../../ui/modals/Reclamationmodal';
@@ -478,6 +480,7 @@ export default function Reclamations() {
       cell: (r) => (
         <td key="etat">
           <BadgeStatut type="reclamation" valeur={r.etat} />
+          {r.typeClotureBon && <div><BadgeCloture type={r.typeClotureBon} compact /></div>}
         </td>
       ),
     },
@@ -746,7 +749,12 @@ export default function Reclamations() {
     demanderSuppression(cochesValides);
   };
 
-  const actionsRec = useActionsReclamation(async (resultat, nom) => {
+  const actionsRec = useActionsReclamation(async (resultat, nom, corps) => {
+    if (nom === 'rouvrir' && corps?.suite === 'NOUVEAU_BON' && resultat?.bonMaintenanceId) {
+      await apresAction();
+      setBonOuvert({ id: resultat.bonMaintenanceId });
+      return;
+    }
     if (nom === 'prendre' && !detailsOpen && resultat?.id) {
       await load();
       await openDetails(resultat);
@@ -838,6 +846,8 @@ export default function Reclamations() {
         </button>
         )}
 
+        <SynchroCubix onFini={() => load()} />
+
         {peutSaisir && (
         <button
           className={`reclamations-action-btn modifier ${!selectedReclamation || reclamationVerrouillee(selectedReclamation) ? 'disabled' : ''}`}
@@ -859,7 +869,7 @@ export default function Reclamations() {
           <span>{t("Détails")}</span>
         </button>
 
-        {aDroit(DROITS.RECLAMATION_AFFECTER) && (
+        {/* {aDroit(DROITS.RECLAMATION_AFFECTER) && (
         <button
           className={`reclamations-action-btn affecter ${!possibles.affecter ? 'disabled' : ''}`}
           disabled={!possibles.affecter}
@@ -869,7 +879,7 @@ export default function Reclamations() {
           <UserCheck size={18} />
           <span>{estAffectee(selectedReclamation) ? t("Réaffecter") : t("Affecter")}</span>
         </button>
-        )}
+        )} */}
 
         <MenuCycle
           possibles={possibles}
@@ -1185,9 +1195,11 @@ export default function Reclamations() {
 
 const ELEMENTS_CYCLE = [
   { cle: 'prendre', label: 'Prendre en charge', aide: 'Passe « En cours » et crée le bon de maintenance', icone: PlayCircle },
-  { cle: 'resoudre', label: 'Marquer résolue', aide: 'Le problème est réglé, en attente de clôture', icone: CheckCircle2 },
-  { cle: 'cloturer', label: 'Clôturer', aide: 'Ferme définitivement une réclamation résolue', icone: Lock },
-  { cle: 'rouvrir', label: 'Rouvrir', aide: 'Résolue mais pas réglée : repasse « En cours » (motif obligatoire)', icone: RotateCcw },
+  // { cle: 'resoudre', label: 'Marquer résolue', aide: 'Le problème est réglé, en attente de clôture', icone: CheckCircle2 },
+  { cle: 'resoudre', label: 'Clôturer', aide: 'Le problème est réglé : la réclamation est clôturée', icone: CheckCircle2 },
+  // { cle: 'cloturer', label: 'Clôturer', aide: 'Ferme définitivement une réclamation résolue', icone: Lock },
+  // { cle: 'rouvrir', label: 'Rouvrir', aide: 'Résolue mais pas réglée : repasse « En cours » (motif obligatoire)', icone: RotateCcw },
+  { cle: 'rouvrir', label: 'Rouvrir', aide: 'Pas réglée : rouvrir le bon lié ou créer un nouveau bon (motif obligatoire)', icone: RotateCcw },
   { cle: 'annuler', label: 'Annuler', aide: 'Arrête la demande avant sa prise en charge (motif obligatoire)', icone: XCircle },
 ];
 
@@ -1221,10 +1233,11 @@ function MenuCycle({ possibles, desactive, onChoisir }) {
         <div className="rec-cycle__menu" role="menu">
           {ELEMENTS_CYCLE.map((el) => {
             const Icone = el.icone;
-            const actif = !!possibles[el.cle];
+            const viaCloture = el.cle === 'resoudre' && !possibles.resoudre && !!possibles.cloturer;
+            const actif = !!possibles[el.cle] || viaCloture;
             return (
               <button key={el.cle} type="button" role="menuitem" className={`rec-cycle__item ${el.cle === 'annuler' ? 'is-danger' : ''}`}
-                disabled={!actif} onClick={() => { setOuvert(false); onChoisir(el.cle); }}>
+                disabled={!actif} onClick={() => { setOuvert(false); onChoisir(viaCloture ? 'cloturer' : el.cle); }}>
                 <span className="rec-cycle__icone"><Icone size={17} aria-hidden="true" /></span>
                 <span className="rec-cycle__textes">
                   <strong>{t(el.label)}</strong>

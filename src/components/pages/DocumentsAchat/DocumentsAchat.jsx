@@ -19,8 +19,10 @@ import './DocumentsAchat.css';
 const VUES = [
   { id: 'tous', label: 'Tous', garde: () => true },
   { id: 'a-valider', label: 'À valider', garde: (s) => aValiderAchat(s) },
-  { id: 'a-renvoyer', label: 'Validés, pas encore dans Cubix', garde: (s) => s === 'VALIDE' },
-  { id: 'envoyes', label: 'Envoyés à Cubix', garde: (s) => ['COMMANDE', 'PARTIELLEMENT_RECEPTIONNE', 'RECEPTIONNE', 'CLOTURE'].includes(s) },
+  // { id: 'a-renvoyer', label: 'Validés, pas encore dans Cubix', garde: (s) => s === 'VALIDE' },
+  { id: 'a-renvoyer', label: 'Validés, pas encore dans MEDSYS', garde: (s) => s === 'VALIDE' },
+  // { id: 'envoyes', label: 'Envoyés à Cubix', garde: (s) => ['COMMANDE', 'PARTIELLEMENT_RECEPTIONNE', 'RECEPTIONNE', 'CLOTURE'].includes(s) },
+  { id: 'envoyes', label: 'Envoyés à MEDSYS', garde: (s) => ['COMMANDE', 'PARTIELLEMENT_RECEPTIONNE', 'RECEPTIONNE', 'CLOTURE'].includes(s) },
 ];
 // Anciennes vues (circuit complet) :
 // { id: 'a-valider', label: 'À valider', garde: (s) => s === 'EN_ATTENTE_VALIDATION' },
@@ -45,7 +47,8 @@ const numDe = (d) => d.piece?.numPiece || `#${d.pieceId}`;
 const statutDe = (d) => statutAchat(d.piece);
 
 const ACTIONS_GROUPE = {
-  valider: { garde: (d) => aValiderAchat(statutDe(d)), fait: 'validé(s) et envoyé(s) à Cubix' },
+  // valider: { garde: (d) => aValiderAchat(statutDe(d)), fait: 'validé(s) et envoyé(s) à Cubix' },
+  valider: { garde: (d) => aValiderAchat(statutDe(d)), fait: 'validé(s) et envoyé(s) à MEDSYS' },
   stock: { garde: (d) => statutDe(d) === 'VALIDE' && !d.piece?.cubixNumPiece, fait: 'envoyé(s) au stock' },
   // Ancien circuit :
   // valider: { garde: (d) => statutDe(d) === 'EN_ATTENTE_VALIDATION', fait: 'validé(s)' },
@@ -57,12 +60,14 @@ const executerAction = async (action, d, commentaire) => {
   if (action === 'valider') {
     // valide puis envoie à Cubix ; si Cubix échoue, la demande reste « Validé »
     const r = await validerEtEnvoyer(d.pieceId);
-    if (r && r.succes === false && !r.enAttente) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+    // if (r && r.succes === false && !r.enAttente) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+    if (r && r.succes === false && !r.enAttente) throw new Error(r.message || t('MEDSYS est injoignable pour le moment.'));
     return r;
   }
   if (action === 'stock') {
     const r = await transfererAuStock(d.pieceId);
-    if (r && r.succes === false) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+    // if (r && r.succes === false) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+    if (r && r.succes === false) throw new Error(r.message || t('MEDSYS est injoignable pour le moment.'));
     return r;
   }
   return bonMaintenanceDocumentAchatService.workflow(d.pieceId, action, { ...auteurAchat(), ...(commentaire ? { commentaire } : {}) });
@@ -175,7 +180,8 @@ export default function DocumentsAchat() {
       cle: 'statut', label: 'Statut', filtre: 'liste', valeur: (d) => libelleStatutAchat(statutAchat(d.piece), d.piece),
       rendu: (d) => <Badge ton={tonStatutAchat(statutAchat(d.piece))}>{libelleStatutAchat(statutAchat(d.piece), d.piece)}</Badge>,
     },
-    { cle: 'cubix', label: 'N° Cubix', valeur: (d) => d.piece?.cubixNumPiece || '', rendu: (d) => d.piece?.cubixNumPiece || '—' },
+    // { cle: 'cubix', label: 'N° Cubix', valeur: (d) => d.piece?.cubixNumPiece || '', rendu: (d) => d.piece?.cubixNumPiece || '—' },
+    { cle: 'cubix', label: 'N° MEDSYS', valeur: (d) => d.piece?.cubixNumPiece || '', rendu: (d) => d.piece?.cubixNumPiece || '—' },
   ];
 
   const ouvrir = (d, mode = null) => { setSelection(d); setModeFiche(mode); setFiche(d); };
@@ -211,8 +217,10 @@ export default function DocumentsAchat() {
     const un = cibles.length === 1 ? numDe(cibles[0]) : null;
     const textes = {
       soumettre: [t('Soumettre à validation'), t('Envoyer {num} au responsable pour validation ?', { num: un }), t('Soumettre')],
-      valider: [t('Valider et envoyer à Cubix'), un ? messageValidation(cibles[0].piece, cibles[0].pieceId) : t('Valider les {n} documents sélectionnés et les envoyer à Cubix ?', { n: cibles.length }), t('Valider')],
-      stock: [t('Réessayer l’envoi à Cubix'), un ? messageTransfert(cibles[0].piece, cibles[0].pieceId) : t('Envoyer les {n} documents sélectionnés au stock ?', { n: cibles.length }), t('Envoyer')],
+      // valider: [t('Valider et envoyer à Cubix'), un ? messageValidation(cibles[0].piece, cibles[0].pieceId) : t('Valider les {n} documents sélectionnés et les envoyer à Cubix ?', { n: cibles.length }), t('Valider')],
+      valider: [t('Valider et envoyer à MEDSYS'), un ? messageValidation(cibles[0].piece, cibles[0].pieceId) : t('Valider les {n} documents sélectionnés et les envoyer à MEDSYS ?', { n: cibles.length }), t('Valider')],
+      // stock: [t('Réessayer l’envoi à Cubix'), un ? messageTransfert(cibles[0].piece, cibles[0].pieceId) : t('Envoyer les {n} documents sélectionnés au stock ?', { n: cibles.length }), t('Envoyer')],
+      stock: [t('Réessayer l’envoi à MEDSYS'), un ? messageTransfert(cibles[0].piece, cibles[0].pieceId) : t('Envoyer les {n} documents sélectionnés au stock ?', { n: cibles.length }), t('Envoyer')],
       cloturer: [t('Clôturer'), un ? t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num: un }) : t('Clôturer les {n} documents sélectionnés ?', { n: cibles.length }), t('Clôturer')],
     }[action];
     setConfirmation({ titre: textes[0], message: textes[1], bouton: textes[2], action: () => lancer(action, cibles) });
@@ -244,8 +252,10 @@ export default function DocumentsAchat() {
 
   const actions = [
     { label: t('Détails'), icone: Eye, classe: 'cl-action--teal', besoinSelection: true, onClick: () => ouvrir(sel) },
-    aValiderAchat(statutSel) && { label: t('Valider et envoyer à Cubix'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
-    sel && ACTIONS_GROUPE.stock.garde(sel) && { label: t('Réessayer l’envoi à Cubix'), icone: Send, classe: 'cl-action--teal', desactive: occupe, onClick: () => demander('stock', [sel]) },
+    // aValiderAchat(statutSel) && { label: t('Valider et envoyer à Cubix'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
+    aValiderAchat(statutSel) && { label: t('Valider et envoyer à MEDSYS'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
+    // sel && ACTIONS_GROUPE.stock.garde(sel) && { label: t('Réessayer l’envoi à Cubix'), icone: Send, classe: 'cl-action--teal', desactive: occupe, onClick: () => demander('stock', [sel]) },
+    sel && ACTIONS_GROUPE.stock.garde(sel) && { label: t('Réessayer l’envoi à MEDSYS'), icone: Send, classe: 'cl-action--teal', desactive: occupe, onClick: () => demander('stock', [sel]) },
     // Ancien circuit :
     // statutSel === 'BROUILLON' && { label: t('Soumettre'), icone: FileCheck, classe: 'cl-action--bleu', desactive: occupe, onClick: () => demander('soumettre', [sel]) },
     // statutSel === 'EN_ATTENTE_VALIDATION' && { label: t('Valider'), icone: Check, classe: 'cl-action--vert', desactive: occupe, onClick: () => demander('valider', [sel]) },
@@ -267,8 +277,10 @@ export default function DocumentsAchat() {
         libelleCoches={(n) => t('Documents sélectionnés : {n}', { n })}
         actionsCoches={(
           <>
-            {boutonGroupe('valider', Check, t('Valider et envoyer à Cubix'))}
-            {boutonGroupe('stock', Send, t('Réessayer l’envoi à Cubix'))}
+            {/* {boutonGroupe('valider', Check, t('Valider et envoyer à Cubix'))} */}
+            {boutonGroupe('valider', Check, t('Valider et envoyer à MEDSYS'))}
+            {/* {boutonGroupe('stock', Send, t('Réessayer l’envoi à Cubix'))} */}
+            {boutonGroupe('stock', Send, t('Réessayer l’envoi à MEDSYS'))}
             {/* Ancien circuit : Refuser et Clôturer en groupe */}
             <button type="button" className="dac-groupe" disabled={occupe || cochees.length === 0} onClick={() => imprimer(cochees)}>
               <Printer size={15} /> {t('Imprimer')} ({cochees.length})

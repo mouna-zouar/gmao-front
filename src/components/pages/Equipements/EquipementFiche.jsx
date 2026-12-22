@@ -6,6 +6,7 @@ import {
   Image as IconeImage, Info, Loader2, LogIn, Network, Paperclip, Printer, QrCode, ShieldCheck, Sparkles, Trash2, Upload, Wrench, X,
 } from 'lucide-react';
 import equipementService from '../../../services/equipementService';
+import equipementArticleService from '../../../services/equipementArticleService';
 import bonMaintenanceRapportService from '../../../services/bonMaintenanceRapportService';
 import authService from '../../../services/Authservice';
 import etatEquipementService from '../../../services/Etatequipementservice';
@@ -20,6 +21,8 @@ import EquipementLiaisonAgent from './EquipementLiaisonAgent';
 import EquipementIdentite from './EquipementIdentite';
 import EquipementModele from './EquipementModele';
 import EquipementMaintenanceConditionnelle from './EquipementMaintenanceConditionnelle';
+import EquipementArticles from './EquipementArticles';
+import EquipementPreventif from './EquipementPreventif';
 import { PositionEquipement } from './Arborescence';
 import {
   CATEGORIES_DOCUMENT, CRITICITES, ETATS_BON, ETATS_EQUIPEMENT, ETATS_RECLAMATION,
@@ -36,7 +39,7 @@ import { choisirEquipementAssistant } from '../../../store/assistantSlice';
 import { commePage, obtenirServices } from '../../../store/referentiels';
 import { useExecuter } from '../../../store/hooks';
 import { reclamations as moduleReclamations } from '../../../store/modules/reclamations';
-import ConseilRenouvellement from '../../commun/decision/ConseilRenouvellement';
+// import ConseilRenouvellement from '../../commun/decision/ConseilRenouvellement';
 
 function Pastille({ ton = 'neutre', children }) {
   return <span className={`eq-pastille eq-ton--${ton}`}>{children}</span>;
@@ -262,7 +265,8 @@ function Documents({ equipementId, documents, onChange, peutModifier = true }) {
                   <span className="eq-doc-icone"><Icone size={17} /></span>
                   <span className="eq-doc-texte">
                     <strong>{d.titre}</strong>
-                    <span>{[t(CATEGORIES_DOCUMENT[d.categorie] || 'Autre'), taille(d.taille), dateCourte(d.dateAjout), d.ajouteParNom].filter(Boolean).join(' – ')}</span>
+                    {/* <span>{[t(CATEGORIES_DOCUMENT[d.categorie] || 'Autre'), taille(d.taille), dateCourte(d.dateAjout), d.ajouteParNom].filter(Boolean).join(' – ')}</span> */}
+                    <span>{[t(CATEGORIES_DOCUMENT[d.categorie] || 'Autre'), d.bonNum ? t('Bon {num}', { num: d.bonNum }) : null, taille(d.taille), dateCourte(d.dateAjout), d.ajouteParNom].filter(Boolean).join(' – ')}</span>
                   </span>
                 </a>
                 {aSupprimer === d.id ? (
@@ -390,6 +394,15 @@ export default function EquipementFiche() {
 
   const idEquipement = fiche?.identite?.id;
   const nomEquipement = fiche?.identite?.designation;
+  const [nbArticles, setNbArticles] = useState(null);
+  useEffect(() => {
+    if (idEquipement == null) return undefined;
+    let actif = true;
+    equipementArticleService.lister(idEquipement)
+      .then((l) => { if (actif) setNbArticles(l.length); })
+      .catch(() => {});
+    return () => { actif = false; };
+  }, [idEquipement]);
   const valeursReclamation = useMemo(() => (idEquipement == null ? null : {
     lotArticleImmobilistationId: idEquipement,
     immobilisation: { id: idEquipement, designation: nomEquipement },
@@ -444,6 +457,7 @@ export default function EquipementFiche() {
     { cle: 'preventif', label: t('Préventif'), icone: CalendarClock, n: preventif.length, ton: preventifEnRetard ? 'rouge' : undefined },
     ...(connecte ? [{ cle: 'etats', label: t('États'), icone: History }] : []),
     ...(peutModifier ? [{ cle: 'supervision', label: t('Connexion et compteurs'), icone: Network }] : []),
+    { cle: 'articles', label: t('Articles'), icone: Boxes, n: nbArticles ?? undefined },
     { cle: 'documents', label: t('Documents'), icone: Paperclip, n: documents.length },
   ];
   const ongletActif = onglets.some((o) => o.cle === onglet) ? onglet : 'infos';
@@ -500,7 +514,8 @@ export default function EquipementFiche() {
           )}
           {connecte && (
             <button type="button" className="cl-action cl-action--violet" onClick={demanderIa}>
-              <Sparkles size={18} /> <span>{t('Demander à l’IA')}</span>
+              {/* <Sparkles size={18} /> <span>{t('Demander à l’IA')}</span> */}
+              <Sparkles size={18} /> <span>{t('Demander à l’assistant')}</span>
             </button>
           )}
           {connecte ? (
@@ -515,7 +530,7 @@ export default function EquipementFiche() {
         </div>
       </header>
 
-      <ConseilRenouvellement equipementId={Number(id) || null} />
+      {/* <ConseilRenouvellement equipementId={Number(id) || null} /> */}
 
       {!identite.complet && (
         <p className="eq-avertissement">{t('La liste des équipements est injoignable : marque, modèle, garantie et prix d’achat ne sont pas affichés.')}</p>
@@ -592,7 +607,12 @@ export default function EquipementFiche() {
                 <Ligne label={t('Préventif en retard')}>{preventifEnRetard}</Ligne>
               </dl>
             </Bloc>
+            {/* <EquipementArticles equipementId={identite.id} peutModifier={peutModifier} /> */}
           </div>
+        )}
+
+        {ongletActif === 'articles' && (
+          <EquipementArticles equipementId={identite.id} equipementNom={identite.designation} peutModifier={peutModifier} onCompte={setNbArticles} garantieEquipement={garantie} />
         )}
 
         {ongletActif === 'pannes' && (
@@ -659,6 +679,9 @@ export default function EquipementFiche() {
         )}
 
         {ongletActif === 'preventif' && (
+          <EquipementPreventif equipementId={identite.id} peutModifier={peutModifier} onChange={charger} Bloc={Bloc} />
+        )}
+        {/* {ongletActif === 'preventif' && (
           <Bloc titre={t('Maintenance préventive')} icone={CalendarClock}>
             {preventif.length === 0 ? (
               <p className="eq-vide-texte">{t('Aucune maintenance préventive prévue pour ce type d’appareil.')}</p>
@@ -683,7 +706,7 @@ export default function EquipementFiche() {
               </div>
             )}
           </Bloc>
-        )}
+        )} */}
 
         {ongletActif === 'etats' && (
           <Bloc titre={t('Historique d’état')} icone={History} action={(

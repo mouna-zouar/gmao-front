@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Search, Building2, FileText, Stethoscope } from 'lucide-react';
+// import { Search, Building2, FileText, Stethoscope } from 'lucide-react';
+import { Search, Building2, FileText, Stethoscope, Package } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
@@ -26,7 +27,9 @@ import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanc
 import bonMaintenancePieceImmoService from '../../../../services/Bonmaintenancepieceimmoservice';
 import bonMaintenanceDiagnosticService from '../../../../services/Bonmaintenancediagnosticservice';
 import AlerteFormation from '../../Formations/AlerteFormation';
-import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
+// import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
+import { commePage, obtenirArticlesMaintenance, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
+import PiecesTacheChamp from '../PiecesTacheChamp';
 import lotArticleImmobilistationService from '../../../../services/Lotarticleimmobilistationservice';
 import lotArticleService from '../../../../services/lotArticleService';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
@@ -39,7 +42,7 @@ const GRAVITE_TONE = { 1: 'blue', 2: 'amber', 3: 'red' };
 const emptyDiagnosticForm = {
   personnelId: '', observations: '',
   lotArticleImmobilistationId: '', bonMaintenancePieceImmoId: '',
-  causeProbable: '', gravite: '', dureeEstimeeHeures: '',
+  causeProbable: '', gravite: '', dureeEstimeeHeures: '', articles: [],
 };
 
 export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistationId, autoOpenForm = false }) {
@@ -55,6 +58,12 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [erreurs, setErreurs] = useState({});
+  const [articles, setArticles] = useState([]);
+  const [articlesConnus, setArticlesConnus] = useState({});
+  const nomArticle = (id) => {
+    const a = articles.find((x) => String(x.id) === String(id)) || articlesConnus[String(id)];
+    return a ? [a.designation, a.code ? `(${a.code})` : ''].filter(Boolean).join(' ') : t('Article #{id}', { id });
+  };
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
 
   const [immoQteDisponible, setImmoQteDisponible] = useState(null);
@@ -85,6 +94,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       causeProbable: d.causeProbable || '',
       gravite: d.gravite != null ? String(d.gravite) : '',
       dureeEstimeeHeures: d.dureeEstimeeHeures ?? '',
+      articles: (d.articles || []).map((a) => ({ prestataireArticlesId: String(a.prestataireArticlesId), qte: a.qte != null ? String(a.qte) : '' })),
     });
     setEditingId(d.id);
     setSelectedId(null);
@@ -133,18 +143,31 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
 
   useEffect(() => {
     obtenirPersonnelsMaintenance().then(commePage).then((p) => setPersonnels(p.content ?? [])).catch(console.error);
+    obtenirArticlesMaintenance().then(setArticles).catch(() => {});
     obtenirEquipements()
       .then((l) => equipementsAvec(l, [defaultLotArticleImmobilistationId]))
       .then(setImmobilisations).catch(console.error);
     bonMaintenancePieceImmoService.findByBonMaintenanceId(bonMaintenanceId).then((data) => setPiecesImmo(data ?? [])).catch(console.error);
   }, [bonMaintenanceId, defaultLotArticleImmobilistationId]);
 
-  const affecterTechnicien = async (personnelId, personnelNom) => {
+  const affecterTechnicien = async (personnelId, personnelNom, dureeHeures) => {
     if (!personnelId) return;
     try {
       const intervenants = await bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId);
       if ((intervenants ?? []).some((i) => String(i.personnelId) === String(personnelId))) return;
-      await bonMaintenanceIntervenantService.create({ bonMaintenanceId, personnelId: Number(personnelId), intervenantNom: personnelNom || null, etat: 0 });
+      // await bonMaintenanceIntervenantService.create({ bonMaintenanceId, personnelId: Number(personnelId), intervenantNom: personnelNom || null, etat: 0 });
+      const d = new Date();
+      const maintenant = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+      const heures = Number(dureeHeures) > 0 ? Number(dureeHeures) : null;
+      await bonMaintenanceIntervenantService.create({
+        bonMaintenanceId,
+        personnelId: Number(personnelId),
+        intervenantNom: personnelNom || null,
+        etat: 0,
+        ...(heures
+          ? { nbrHeure: heures, dateFinIntervention: maintenant, dateDebutIntervention: null }
+          : { dateDebutIntervention: maintenant }),
+      });
       console.info('[GMAO diagnostic] Technicien affecté au bon', bonMaintenanceId, personnelId);
     } catch (err) {
       console.error('[GMAO diagnostic] Affectation du technicien :', err);
@@ -172,6 +195,8 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
         causeProbable: form.causeProbable.trim() || null,
         gravite: form.gravite === '' ? null : Number(form.gravite),
         dureeEstimeeHeures: form.dureeEstimeeHeures === '' ? null : Number(form.dureeEstimeeHeures),
+        articles: (form.articles || []).filter((a) => a.prestataireArticlesId)
+          .map((a) => ({ prestataireArticlesId: Number(a.prestataireArticlesId), qte: a.qte === '' ? null : Number(a.qte) })),
       };
       const idModifie = editingId;
       if (idModifie) {
@@ -181,7 +206,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       } else {
         await bonMaintenanceDiagnosticService.create(payload);
       }
-      await affecterTechnicien(payload.personnelId, payload.personnelNom);
+      await affecterTechnicien(payload.personnelId, payload.personnelNom, payload.dureeEstimeeHeures);
       setLastPersonnelId(form.personnelId);
       setForm(emptyDiagnosticForm);
       fermerForm();
@@ -277,6 +302,21 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
               content: <TexteOuVide texte={d.observations} vide="Aucune observation saisie." />,
             },
             {
+              key: 'articles',
+              label: t("Articles nécessaires"),
+              icon: Package,
+              content: (d.articles || []).length ? (
+                <ul className="diag-articles">
+                  {d.articles.map((a) => (
+                    <li key={a.prestataireArticlesId}>
+                      <span>{nomArticle(a.prestataireArticlesId)}</span>
+                      <strong>{a.qte != null ? `× ${a.qte}` : ''}</strong>
+                    </li>
+                  ))}
+                </ul>
+              ) : <TexteOuVide texte="" vide="Aucun article prévu." />,
+            },
+            {
               key: 'equipement',
               label: t("Équipement"),
               icon: Building2,
@@ -320,7 +360,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
         titre={editingId ? t("Modifier : diagnostic") : t("Ajouter : diagnostic")}>
       {showForm && (
         <BmfFormulaire
-          titre={editingId ? t("Modifier le diagnostic") : t("Nouveau diagnostic")}
+          // titre={editingId ? t("Modifier le diagnostic") : t("Nouveau diagnostic")}
           intro={t("Décrivez la panne en deux étapes. Seuls les champs marqués d’un astérisque (*) sont obligatoires : la gravité et la cause probable.")}
           onSubmit={handleAdd}
         >
@@ -412,6 +452,22 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
                 value={form.observations}
                 onChange={(v) => setForm({ ...form, observations: v })}
                 placeholder={t("Ex. l'alarme sonne au démarrage, l'écran reste noir")}
+              />
+            </BmfChamp>
+          </BmfEtape>
+
+          <BmfEtape numero={3} titre={t("Articles nécessaires")}>
+            <BmfChamp label={t("Articles à prévoir pour la réparation")} large aide={t("Ils seront proposés à la création de la tâche.")}>
+              <PiecesTacheChamp
+                pieces={form.articles || []}
+                articles={articles}
+                articlesConnus={articlesConnus}
+                bonId={bonMaintenanceId}
+                verrous={{}}
+                onChange={(pieces, article) => {
+                  if (article) setArticlesConnus((m) => ({ ...m, [String(article.id)]: article }));
+                  setForm((f) => ({ ...f, articles: pieces }));
+                }}
               />
             </BmfChamp>
           </BmfEtape>

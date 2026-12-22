@@ -8,3 +8,10 @@
 .bmd-rs-demande:has(> button:only-child) { background: transparent; border-style: dashed; border-color: var(--g-slate-200); justify-content: flex-end; }
 .bmd-rs-demande .bmd-add-btn:disabled { opacity: 0.6; cursor: wait; }
 .bmd-rs-cloture { background: var(--g-slate-50, #f8fafc); border-color: var(--g-slate-200, #e2e8f0); }
+
+.rs-techs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.rs-techs-vide { font-size: 13px; color: var(--ink-faint, #64748b); font-style: italic; }
+.rs-tech { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 999px; background: #e0f2f4; color: #066d79; font-size: 13px; font-weight: 600; }
+.rs-tech-retirer { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.rs-tech-retirer:hover { background: rgba(6, 109, 121, .15); }
+.rs-tech-retirer:focus-visible { outline: 2px solid #0794a4; outline-offset: 1px; }

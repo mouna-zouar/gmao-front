@@ -1,0 +1,18 @@
+.cfo { display: flex; flex-direction: column; gap: 12px; }
+.cfo-entete { display: flex; align-items: center; gap: 12px; padding-bottom: 4px; }
+.cfo-entete strong { display: block; font-size: 16px; color: #0f172a; }
+.cfo-entete small { display: block; font-size: 12.5px; color: #64748b; }
+.cfo-avatar { display: inline-flex; align-items: center; justify-content: center; width: 42px; height: 42px; flex-shrink: 0; border-radius: 12px; background: #ecfeff; color: #0e7490; }
+.cfo-ligne { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; color: #475569; }
+.cfo-valeur { flex: 1; min-width: 0; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
+.cfo-valeur em { font-weight: 400; font-style: normal; color: #94a3b8; }
+.cfo-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid #0e7490; border-radius: 9px; color: #0e7490; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.cfo-btn:hover { background: #ecfeff; }
+.cfo-btn--plein { background: #0e7490; color: #fff; }
+.cfo-btn--plein:hover { background: #155e75; }
+.cfo-copier { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; border: 1px dashed #cbd5e1; border-radius: 10px; background: none; color: #475569; font: inherit; font-size: 13px; cursor: pointer; }
+.cfo-copier:hover { background: #f8fafc; }
+.cfo-alerte { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fef3c7; color: #92400e; font-size: 13px; }
+.cfo-info { display: flex; align-items: center; gap: 8px; color: #64748b; }
+.cfo-tourne { animation: cfo-tourne 1s linear infinite; }
+@keyframes cfo-tourne { to { transform: rotate(360deg); } }

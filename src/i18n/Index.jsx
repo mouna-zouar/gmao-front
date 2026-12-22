@@ -119,6 +119,7 @@ const PLURIELS_FR = {
   'travail sans date': { one: '{n} travail sans date n’apparaît pas dans le calendrier.', other: '{n} travaux sans date n’apparaissent pas dans le calendrier.' },
   'tâche annulée masquée': { one: 'Afficher {n} tâche annulée', other: 'Afficher {n} tâches annulées' },
   'jour de retard': { one: '{n} j de retard', other: '{n} j de retard' },
+  'tâche n’a pas pu être affectée': { one: '{n} tâche n’a pas pu être affectée', other: '{n} tâches n’ont pas pu être affectées' },
 };
 
 export function tp(cle, n, vars = {}) {

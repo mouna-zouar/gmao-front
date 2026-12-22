@@ -121,6 +121,16 @@ const reclamationService = {
     const { data } = await api.get(`/reclamation/${id}/historique`);
     return data;
   },
+
+  async cubixEtat() {
+    const { data } = await api.get('/reclamation/cubix/etat');
+    return data;
+  },
+
+  async cubixSynchroniser() {
+    const { data } = await api.post('/reclamation/cubix/synchroniser');
+    return data;
+  },
 };
 
 export default reclamationService;

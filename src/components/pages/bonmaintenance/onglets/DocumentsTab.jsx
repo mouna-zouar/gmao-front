@@ -6,6 +6,7 @@ import {
   Send,
   CloudCheck,
   PackageSearch,
+  FileCheck,
   Inbox,
   X,
   Check,
@@ -40,7 +41,10 @@ function CircuitAchat({ piece }) {
           <li key={e.cle} className={`${i < index ? 'is-faite' : ''} ${i === index ? 'is-actuelle' : ''}`}
             title={libelleStatutAchat(e.cle, piece)}>
             <span className="bmd-achat-point">{i < index ? <Check size={10} strokeWidth={3} /> : i + 1}</span>
-            {(i === index || (index >= ETAPES_ACHAT.length && i === ETAPES_ACHAT.length - 1)) && <span className="bmd-achat-label">{libelleStatutAchat(e.cle, piece)}</span>}
+            {/* {(i === index || (index >= ETAPES_ACHAT.length && i === ETAPES_ACHAT.length - 1)) && <span className="bmd-achat-label">{libelleStatutAchat(e.cle, piece)}</span>} */}
+            {(i === index || (index >= ETAPES_ACHAT.length && i === ETAPES_ACHAT.length - 1)) && (
+              <span className="bmd-achat-label">{libelleStatutAchat(i === index && actuel === 'PARTIELLEMENT_RECEPTIONNE' ? actuel : e.cle, piece)}</span>
+            )}
           </li>
         ))}
       </ol>
@@ -105,6 +109,10 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
   //   show: true, title: titre, type: 'info', confirmText: texteBouton, message,
   //   onConfirm: async () => { closeConfirmModal(); await actionCircuit(d, action); },
   // });
+  const confirmerEtape = (d, action, titre, message, texteBouton) => setConfirmModal({
+    show: true, title: titre, type: 'info', confirmText: texteBouton, message,
+    onConfirm: async () => { closeConfirmModal(); await actionCircuit(d, action); },
+  });
 
   // Réception (ancien circuit) :
   // const ouvrirReception = async (d) => {
@@ -117,6 +125,16 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
   //     setMessageCubix({ ok: false, texte: t('Les lignes de la pièce sont introuvables.') });
   //   }
   // };
+  const ouvrirReception = async (d) => {
+    setReception({ doc: d, lignes: [], saisies: {}, chargement: true });
+    try {
+      const lignes = await bonMaintenanceDocumentAchatService.lignesPiece(d.pieceId);
+      setReception({ doc: d, lignes, saisies: Object.fromEntries(lignes.map((l) => [l.id, String(l.qteRecue ?? 0)])), chargement: false });
+    } catch {
+      setReception(null);
+      setMessageCubix({ ok: false, texte: t('Les lignes de la pièce sont introuvables.') });
+    }
+  };
 
   const validerReception = async () => {
     const receptions = reception.lignes.map((l) => ({ ligneId: l.id, qteRecue: reception.saisies[l.id] }));
@@ -129,7 +147,8 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
   const transfererCubix = (d) => {
     setConfirmModal({
       show: true,
-      title: t('Transférer à Cubix'),
+      // title: t('Transférer à Cubix'),
+      title: t('Transférer à MEDSYS'),
       type: 'info',
       confirmText: t('Transférer'),
       message: messageTransfert(d.piece || {}, d.pieceId),
@@ -139,7 +158,8 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
         setMessageCubix(null);
         const r = await transfererAuStock(d.pieceId);
         setTransfertId(null);
-        setMessageCubix({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('Cubix est injoignable pour le moment.') });
+        // setMessageCubix({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('Cubix est injoignable pour le moment.') });
+        setMessageCubix({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('MEDSYS est injoignable pour le moment.') });
         if (r?.succes) await load();
       },
     });
@@ -149,7 +169,8 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
   const validerEnvoyer = (d) => {
     setConfirmModal({
       show: true,
-      title: t('Valider et envoyer à Cubix'),
+      // title: t('Valider et envoyer à Cubix'),
+      title: t('Valider et envoyer à MEDSYS'),
       type: 'info',
       confirmText: t('Valider'),
       message: messageValidation(d.piece || {}, d.pieceId),
@@ -159,7 +180,8 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
         setMessageCubix(null);
         const r = await validerEtEnvoyer(d.pieceId);
         setActionId(null);
-        setMessageCubix({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('Cubix est injoignable pour le moment.') });
+        // setMessageCubix({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('Cubix est injoignable pour le moment.') });
+        setMessageCubix({ ok: r?.succes === true || r?.enAttente === true, texte: r?.message || t('MEDSYS est injoignable pour le moment.') });
         await load();
       },
     });
@@ -293,6 +315,7 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
                 <span className="bmd-item-title">
                   {d.piece?.codePieceType === '.COMMANDE_FOURNISSEUR' ? t("Commande fournisseur")
                     : d.piece?.codePieceType === '.D_Fourniture' ? t("Demande de fourniture")
+                    : d.piece?.codePieceType === '.EXP_BESOIN_ACHAT' ? t("Expression des besoins")
                     : (d.piece?.numPiece || t('Pièce #{id}', { id: d.pieceId }))}
                 </span>
                 <span className="bmd-item-sub">
@@ -307,23 +330,26 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
                 </span>
                 {d.piece?.cubixNumPiece && (
                   <span className="bmd-cubix-badge" title={d.piece.dateTransfertCubix ? new Date(d.piece.dateTransfertCubix).toLocaleString() : undefined}>
-                    <CloudCheck size={13} /> {t('Cubix')} : {d.piece.cubixNumPiece}
+                    {/* <CloudCheck size={13} /> {t('Cubix')} : {d.piece.cubixNumPiece} */}
+                    <CloudCheck size={13} /> {t('MEDSYS')} : {d.piece.cubixNumPiece}
                   </span>
                 )}
-                {['.D_Fourniture', '.COMMANDE_FOURNISSEUR'].includes(d.piece?.codePieceType) && <CircuitAchat piece={d.piece} />}
+                {['.D_Fourniture', '.COMMANDE_FOURNISSEUR', '.EXP_BESOIN_ACHAT'].includes(d.piece?.codePieceType) && <CircuitAchat piece={d.piece} />}
               </div>
               <div className="bmd-doc-actions">
-                {['.D_Fourniture', '.COMMANDE_FOURNISSEUR'].includes(d.piece?.codePieceType) && (() => {
+                {['.D_Fourniture', '.COMMANDE_FOURNISSEUR', '.EXP_BESOIN_ACHAT'].includes(d.piece?.codePieceType) && (() => {
                   const s = statutAchat(d.piece);
                   const occupe = actionId === d.id;
                   // const num = d.piece?.numPiece || `#${d.pieceId}`; (ancien circuit)
+                  const num = d.piece?.numPiece || `#${d.pieceId}`;
                   const bouton = (cle, Icone, texte, onClick, classe = '') => (
                     <button key={cle} type="button" className={`bmd-doc-imprimer bmd-doc-etape ${classe}`} onClick={onClick} disabled={occupe}>
                       {occupe ? <Loader2 size={14} className="spinner" /> : <Icone size={14} />}
                       <span>{texte}</span>
                     </button>
                   );
-                  if (aValiderAchat(s)) return bouton('v', Check, t('Valider et envoyer à Cubix'), () => validerEnvoyer(d), 'is-ok');
+                  // if (aValiderAchat(s)) return bouton('v', Check, t('Valider et envoyer à Cubix'), () => validerEnvoyer(d), 'is-ok');
+                  if (aValiderAchat(s)) return bouton('v', Check, t('Valider et envoyer à MEDSYS'), () => validerEnvoyer(d), 'is-ok');
                   // Ancien circuit (Soumettre → Valider → Réceptionner → Clôturer) :
                   // if (s === 'BROUILLON') return bouton('s', Send, t('Soumettre à validation'),
                   // () => confirmerEtape(d, 'soumettre', t('Soumettre à validation'), t('Envoyer {num} au responsable pour validation ?', { num }), t('Soumettre')));
@@ -334,13 +360,21 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
                   // if (s === 'COMMANDE' || s === 'PARTIELLEMENT_RECEPTIONNE') return bouton('rc', PackageSearch, t('Réceptionner'), () => ouvrirReception(d));
                   // if (s === 'RECEPTIONNE') return bouton('c', FileCheck, t('Clôturer'),
                   // () => confirmerEtape(d, 'cloturer', t('Clôturer'), t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num }), t('Clôturer')));
+                  if (d.piece?.codePieceType === '.EXP_BESOIN_ACHAT') return null;
+                  if (s === 'COMMANDE' || s === 'PARTIELLEMENT_RECEPTIONNE') return bouton('rc', PackageSearch, t('Réceptionner'), () => ouvrirReception(d), 'is-ok');
+                  if (s === 'RECEPTIONNE') {
+                    return bouton('c', FileCheck, t('Clôturer'),
+                      () => confirmerEtape(d, 'cloturer', t('Clôturer'), t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num }), t('Clôturer')));
+                  }
                   return null;
                 })()}
-                {!d.piece?.cubixNumPiece && statutAchat(d.piece) === 'VALIDE' && ['.D_Fourniture', '.COMMANDE_FOURNISSEUR'].includes(d.piece?.codePieceType) && (
+                {!d.piece?.cubixNumPiece && statutAchat(d.piece) === 'VALIDE' && ['.D_Fourniture', '.COMMANDE_FOURNISSEUR', '.EXP_BESOIN_ACHAT'].includes(d.piece?.codePieceType) && (
                   <button type="button" className="bmd-doc-imprimer bmd-doc-cubix" onClick={() => transfererCubix(d)} disabled={transfertId === d.id}
-                    title={t('Réessayer l’envoi à Cubix')} aria-label={t('Réessayer l’envoi à Cubix')}>
+                    // title={t('Réessayer l’envoi à Cubix')} aria-label={t('Réessayer l’envoi à Cubix')}>
+                    title={t('Réessayer l’envoi à MEDSYS')} aria-label={t('Réessayer l’envoi à MEDSYS')}>
                     {transfertId === d.id ? <Loader2 size={14} className="spinner" /> : <Send size={14} />}
-                    <span>{t('Réessayer l’envoi à Cubix')}</span>
+                    {/* <span>{t('Réessayer l’envoi à Cubix')}</span> */}
+                    <span>{t('Réessayer l’envoi à MEDSYS')}</span>
                   </button>
                 )}
                 <button type="button" className="bmd-doc-imprimer" onClick={() => imprimerDocument(d)} disabled={impressionId === d.id}

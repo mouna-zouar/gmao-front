@@ -45,11 +45,26 @@ import { Modale } from '../../../commun';
 
 const INTERVENANT_ETAT_TONE = { 0: 'blue', 1: 'teal', 2: 'green', 10: 'slate' };
 
+const versLocal = (d) => {
+  const x = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
+  return x.toISOString().slice(0, 16);
+};
+
+const debutDepuisHeures = (fin, heures) => {
+  const h = Number(heures);
+  if (!h || h <= 0) return null;
+  const base = fin ? new Date(fin) : new Date();
+  if (Number.isNaN(base.getTime())) return null;
+  return versLocal(new Date(base.getTime() - h * 3600000));
+};
+
 const maintenantLocal = () => {
   const d = new Date();
   d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
   return d.toISOString().slice(0, 16);
 };
+
+const CATEGORIE_SOUS_TRAITANT = 4;
 
 const emptyIntervenantForm = {
   personnelId: '', sousTraitantId: '', etat: '0',
@@ -72,6 +87,8 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   const [personnels, setPersonnels] = useState([]);
   const [prestataires, setPrestataires] = useState([]);
   const [form, setForm] = useState(emptyIntervenantForm);
+  const sousTraitants = prestataires.filter((p) => Number(p.categorie) === CATEGORIE_SOUS_TRAITANT
+    || (form.sousTraitantId !== '' && String(p.id) === String(form.sousTraitantId)));
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [erreurs, setErreurs] = useState({});
@@ -437,7 +454,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
         titre={editingId ? t("Modifier : intervenant") : t("Ajouter : intervenant")}>
       {showForm && (
         <BmfFormulaire
-          titre={editingId ? t("Modifier l'intervenant") : t("Nouvel intervenant")}
+          // titre={editingId ? t("Modifier l'intervenant") : t("Nouvel intervenant")}
           intro={t("Ajoutez la personne ou l'entreprise qui répare l'équipement.")}
           onSubmit={handleAdd}
         >
@@ -471,7 +488,8 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                 name="sousTraitantId"
                 value={form.sousTraitantId}
                 onChange={(e) => setForm({ ...form, sousTraitantId: e.target.value })}
-                options={prestataires}
+                // options={prestataires}
+                options={sousTraitants}
                 placeholder={t("Tapez un nom...")}
                 emptyMessage={t("Aucun sous-traitant ne correspond")}
                 allowEmpty
@@ -498,20 +516,27 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
               <BmfDate id="int-debut" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
             </BmfChamp>
             <BmfChamp label={t("Fin")} htmlFor="int-fin" alerte={erreurs.fin}>
-              <BmfDate id="int-fin" value={form.dateFinIntervention} onChange={(v) => setForm({ ...form, dateFinIntervention: v })} />
+              <BmfDate id="int-fin" value={form.dateFinIntervention}
+                onChange={(v) => setForm({ ...form, dateFinIntervention: v, ...(debutDepuisHeures(v, form.nbrHeure) ? { dateDebutIntervention: debutDepuisHeures(v, form.nbrHeure) } : {}) })} />
             </BmfChamp>
           </BmfEtape>
 
           <BmfEtape numero={3} titre={t("Combien ça coûte ?")} aide={t("Le total se calcule tout seul")}>
-            <BmfChamp label={t("Heures travaillées")} htmlFor="int-h">
-              <BmfNombre id="int-h" value={form.nbrHeure} onChange={(v) => setForm({ ...form, nbrHeure: v })} unite="h" min="0" placeholder={t("Ex. 3")} />
-            </BmfChamp>
-            <BmfChamp label={t("Prix de l'heure")} htmlFor="int-cu">
-              <BmfNombre id="int-cu" value={form.coutUnitaire} onChange={(v) => setForm({ ...form, coutUnitaire: v })} unite="DT/h" min="0" placeholder={t("Ex. 25")} />
-            </BmfChamp>
-            <BmfChamp label={t("Forfait")} aide={t("Un montant fixe en plus, par exemple le déplacement")} htmlFor="int-forfait">
-              <BmfNombre id="int-forfait" value={form.forfait} onChange={(v) => setForm({ ...form, forfait: v })} unite="DT" min="0" placeholder={t("Ex. 40")} />
-            </BmfChamp>
+            {form.sousTraitantId !== '' && (
+              <>
+                <BmfChamp label={t("Heures travaillées")} htmlFor="int-h">
+                  <BmfNombre id="int-h" value={form.nbrHeure}
+                    onChange={(v) => setForm({ ...form, nbrHeure: v, ...(debutDepuisHeures(form.dateFinIntervention, v) ? { dateDebutIntervention: debutDepuisHeures(form.dateFinIntervention, v) } : {}) })}
+                    unite="h" min="0" placeholder={t("Ex. 3")} />
+                </BmfChamp>
+                <BmfChamp label={t("Prix de l'heure")} htmlFor="int-cu">
+                  <BmfNombre id="int-cu" value={form.coutUnitaire} onChange={(v) => setForm({ ...form, coutUnitaire: v })} unite="DT/h" min="0" placeholder={t("Ex. 25")} />
+                </BmfChamp>
+                <BmfChamp label={t("Forfait")} aide={t("Un montant fixe en plus, par exemple le déplacement")} htmlFor="int-forfait">
+                  <BmfNombre id="int-forfait" value={form.forfait} onChange={(v) => setForm({ ...form, forfait: v })} unite="DT" min="0" placeholder={t("Ex. 40")} />
+                </BmfChamp>
+              </>
+            )}
             <BmfChamp
               label={t("Commentaire")}
               large

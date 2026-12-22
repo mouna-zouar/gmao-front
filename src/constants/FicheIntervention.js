@@ -26,9 +26,11 @@ export const SOURCES_INFORMATION = [
 
 /** Réclamation créée par le GMAO lui-même (alerte machine, maintenance conditionnelle) : jamais proposée à la saisie. */
 export const SOURCE_AUTOMATIQUE = 5;
+export const SOURCE_CUBIX = 6;
 
 export const libelleSourceInformation = (code) => {
   if (code == null || code === '') return '';
   if (Number(code) === SOURCE_AUTOMATIQUE) return 'Automatique (détection GMAO)';
+  if (Number(code) === SOURCE_CUBIX) return 'Cubix (MEDSYS)';
   return SOURCES_INFORMATION.find((x) => x.value === Number(code))?.label || '';
 };

@@ -7,7 +7,8 @@ const MIN_CARACTERES = 12;
 const DELAI_MS = 1200;
 
 const SOURCES = {
-  IA: 'Proposé par l’IA',
+  // IA: 'Proposé par l’IA',
+  IA: 'Proposé par l’assistant',
   MOTS_CLES: 'Proposé (mots-clés)',
   MANUEL: 'Choisi à la main',
 };
@@ -124,7 +125,8 @@ const SuggestionCodePanne = ({
           {chargement && <Loader2 size={14} className="scp-tourne" />}
           {resultat && !chargement && (
             <span className={`scp-badge scp-badge--${resultat.source === 'IA' ? 'ia' : 'mc'}`}>
-              {resultat.source === 'IA' ? 'IA' : resultat.source === 'MOTS_CLES' ? 'Mots-clés' : '—'}
+              {/* {resultat.source === 'IA' ? 'IA' : resultat.source === 'MOTS_CLES' ? 'Mots-clés' : '—'} */}
+              {resultat.source === 'IA' ? 'Assistant' : resultat.source === 'MOTS_CLES' ? 'Mots-clés' : '—'}
             </span>
           )}
           {assezLong && !chargement && (

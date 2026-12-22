@@ -159,7 +159,8 @@ export default function EtatEquipement({ isModal = false }) {
 function EquipementsVues() {
   const [params, setParams] = useSearchParams();
   const aDroit = useDroits();
-  const permises = [aDroit(DROITS.EQUIPEMENT_LIEUX) && 'arbre', aDroit(DROITS.EQUIPEMENT_PREVENTIF) && 'preventif'].filter(Boolean);
+  // const permises = [aDroit(DROITS.EQUIPEMENT_LIEUX) && 'arbre', aDroit(DROITS.EQUIPEMENT_PREVENTIF) && 'preventif'].filter(Boolean);
+  const permises = [aDroit(DROITS.EQUIPEMENT_PREVENTIF) && 'preventif'].filter(Boolean);
   const vue = permises.includes(params.get('vue')) ? params.get('vue') : 'liste';
   const changer = (v) => setParams((p) => {
     const n = new URLSearchParams(p);
@@ -170,7 +171,7 @@ function EquipementsVues() {
     <Onglets actif={vue} onChanger={changer} ariaLabel={t('Vues')}
       onglets={[
         { cle: 'liste', label: t('Liste'), icone: List },
-        ...(permises.includes('arbre') ? [{ cle: 'arbre', label: t('Arborescence'), icone: Network }] : []),
+        // ...(permises.includes('arbre') ? [{ cle: 'arbre', label: t('Arborescence'), icone: Network }] : []),
         ...(permises.includes('preventif') ? [{ cle: 'preventif', label: t('Paramètres préventifs'), icone: Settings }] : []),
       ]} />
   );

@@ -29,6 +29,7 @@ export const CARTES = [
   { id: 'couts', largeur: 'deux-tiers' },
   { id: 'plusCouteux', largeur: 'tiers' },
   { id: 'performance', largeur: 'moitie' },
+  { id: 'techniciens', largeur: 'moitie' },
   { id: 'indicateurs', largeur: 'moitie' },
   { id: 'plusAnciens', largeur: 'pleine' },
 ];

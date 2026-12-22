@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import BadgeCloture from '../../commun/BadgeCloture';
 import { DROITS, DROITS_ACTIONS_BON, useDroits } from '../../../constants/privileges';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -6,6 +7,7 @@ import {
   Edit,
   Eye,
   PackageSearch,
+  ClipboardList,
   ShoppingCart,
   Trash2,
   Play,
@@ -34,11 +36,12 @@ import {
   RadioTower,
   Timer,
   MapPin,
-  ClipboardCheck,
+  // ClipboardCheck,
   Settings2,
   EyeOff,
 } from 'lucide-react';
-import { FenetreValidateurs, BoutonsDecision } from './ValidationBon';
+import { FenetreValidateurs } from './ValidationBon';
+// import { FenetreValidateurs, BoutonsDecision } from './ValidationBon';
 import { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
 import bonMaintenanceFullService from '../../../services/Bonmaintenancefullservice';
 import bonMaintenancePieceService from '../../../services/Bonmaintenancepieceservice';
@@ -63,7 +66,7 @@ import { delaiSla } from '../../../utils/delaiSla';
 import ConfirmModal from '../../ui/modals/ConfirmModal';
 import ColumnSettingsModal from '../../ui/modals/ColumnSettingsModal';
 import { decaler, deplacerDans, ecrireOrdre, lireOrdre, ordonnerSelon, useGlisserColonnes } from '../../commun/glisserColonnes';
-import { t, tp } from '../../../i18n';
+import { t, tp, locale } from '../../../i18n';
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { STATUTS, TONS } from '../../../constants/statuts';
 import { imprimerListe } from '../../../utils/imprimerListe';
@@ -98,7 +101,8 @@ import {
 } from './exportBons';
 import { MenuAchatsBons, MenuOutilsBons } from './MenusBons';
 import { SlaRetards } from './SlaRetards';
-import { useAppDispatch, useAppSelector, useExecuter } from '../../../store/hooks';
+import { useAppSelector, useExecuter } from '../../../store/hooks';
+// import { useAppDispatch, useAppSelector, useExecuter } from '../../../store/hooks';
 import { bons as moduleBons, PARAMS_LISTE_BONS } from '../../../store/modules/bons';
 import { lireRequete } from '../../../store/referentiels';
 import PrioritesDuJour from '../../commun/decision/PrioritesDuJour';
@@ -224,6 +228,12 @@ async function computeBonMaintenanceNeeds(bonId) {
   }
 }
 
+function BadgeHorsGarantie({ bon }) {
+  if (bon.garantieStatut !== 'EXPIREE') return null;
+  const fin = bon.garantieFin ? t('Garantie expirée le {date}', { date: new Date(bon.garantieFin).toLocaleDateString(locale()) }) : t('Garantie expirée');
+  return <span className="bons-hors-garantie" title={fin}><span aria-hidden="true"> · </span>{t('Hors garantie')}</span>;
+}
+
 function equipementLabel(b) {
   if (b.equipementDesignation) return b.equipementDesignation;
   return b.lotArticleImmobilistationId != null ? t('Équipement #{id}', { id: b.lotArticleImmobilistationId }) : '';
@@ -308,7 +318,7 @@ const titreSiCoupe = (e) => {
 export default function BonsMaintenance() {
   const aDroit = useDroits();
 
-  const dispatch = useAppDispatch();
+  // const dispatch = useAppDispatch();
   const executer = useExecuter();
   const bons = useAppSelector(moduleBons.selecteurs.elements);
   const statutBons = useAppSelector(moduleBons.selecteurs.statut);
@@ -330,6 +340,7 @@ export default function BonsMaintenance() {
   const [modalOpen, setModalOpen] = useState(false);
   const [commanderOpen, setCommanderOpen] = useState(false);
   const [demanderOpen, setDemanderOpen] = useState(false);
+  const [besoinOpen, setBesoinOpen] = useState(false);
   const [dejaAchat, setDejaAchat] = useState(false);
 
   const [demandesOpen, setDemandesOpen] = useState(false);
@@ -547,7 +558,7 @@ export default function BonsMaintenance() {
     setListeAchat('DEMANDE');
     await loadDemandes();
   };
-  const openCommandes = () => { if (selectedBon) setListeAchat('COMMANDE'); };
+  // const openCommandes = () => { if (selectedBon) setListeAchat('COMMANDE'); };
 
   const handleAccepterDemande = async (id) => {
     try {
@@ -745,6 +756,7 @@ export default function BonsMaintenance() {
     aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'modifier', label: t('Modifier'), icone: Edit, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setViewMode('edit'); } },
     aDroit(DROITS.BON_ARTICLES) && { cle: 'demander', label: t('Demande de fourniture'), icone: PackageSearch, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setDemanderOpen(true); } },
     aDroit(DROITS.BON_ARTICLES) && { cle: 'commander', label: t('Commande fournisseur'), icone: ShoppingCart, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setCommanderOpen(true); } },
+    aDroit(DROITS.BON_ARTICLES) && { cle: 'besoin', label: t('Expression des besoins'), icone: ClipboardList, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setBesoinOpen(true); } },
     aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'supprimer', label: t('Supprimer'), icone: Trash2, danger: true, desactive: figeBon(b) || isDeleting, onClick: () => { setSelectedBon(b); handleDelete(b); } },
   ];
 
@@ -766,7 +778,7 @@ export default function BonsMaintenance() {
         return (
           <td key="titre" className="bons-titre-cell">
             <span className="bons-titre-cell__titre">{t(b.titre)}</span>
-            {sousTitre && <span className="bons-titre-cell__eq">{sousTitre}</span>}
+            {sousTitre && <span className="bons-titre-cell__eq">{sousTitre}{equipementLabel(b) && <BadgeHorsGarantie bon={b} />}</span>}
           </td>
         );
       },
@@ -774,6 +786,9 @@ export default function BonsMaintenance() {
     equipement: {
       cell: (b) => {
         const nom = equipementLabel(b);
+        if (nom && b.garantieStatut === 'EXPIREE') {
+          return <td key="equipement" className="bons-equipement-cell" title={nom}>{nom}<BadgeHorsGarantie bon={b} /></td>;
+        }
         if (nom) return <td key="equipement" className="bons-equipement-cell" title={nom}>{nom}</td>;
         return (
           <td key="equipement" className="bons-equipement-cell">
@@ -835,6 +850,7 @@ export default function BonsMaintenance() {
       cell: (b) => (
         <td key="etat">
           <BadgeStatut type="bon" valeur={b.etat} />
+          {b.typeCloture && <div><BadgeCloture type={b.typeCloture} motif={b.motifCloture} compact /></div>}
         </td>
       ),
     },
@@ -958,8 +974,10 @@ export default function BonsMaintenance() {
   const bonFige = !!selectedBon && (Number(selectedBon.etat) === 4 || Number(selectedBon.etat) === 10);
   const raisonFige = !bonFige ? undefined : Number(selectedBon.etat) === 10
     ? t('Ce bon est annulé : il ne peut plus être modifié.') : t('Ce bon est effectué : il ne peut plus être modifié.');
-  const openCommander = () => { if (selectedBon && !bonFige) setCommanderOpen(true); };
+  // const openCommander = () => { if (selectedBon && !bonFige) setCommanderOpen(true); };
   const openDemander = () => { if (selectedBon && !bonFige) setDemanderOpen(true); };
+  const openBesoin = () => { if (selectedBon && !bonFige) setBesoinOpen(true); };
+  const openBesoins = () => { if (selectedBon) setListeAchat('BESOIN'); };
 
   const handleSave = async (payload, children) => {
     if (selectedBon) {
@@ -1235,8 +1253,10 @@ export default function BonsMaintenance() {
           elements={[
             { cle: 'demander', icone: PackageSearch, label: t('Demander'), actif: (demanderAllume || dejaAchat) && !bonFige, allume: demanderAllume && !bonFige, onClick: openDemander },
             { cle: 'demandes', icone: PackageSearch, label: t('Demandes'), actif: true, onClick: openDemandes },
-            { cle: 'commander', icone: ShoppingCart, label: t('Commander'), actif: (commanderAllume || dejaAchat) && !bonFige, allume: commanderAllume && !bonFige, onClick: openCommander },
-            { cle: 'commandes', icone: ShoppingCart, label: t('Commandes'), actif: true, onClick: openCommandes },
+            // { cle: 'commander', icone: ShoppingCart, label: t('Commander'), actif: (commanderAllume || dejaAchat) && !bonFige, allume: commanderAllume && !bonFige, onClick: openCommander },
+            // { cle: 'commandes', icone: ShoppingCart, label: t('Commandes'), actif: true, onClick: openCommandes },
+            { cle: 'besoin', icone: ClipboardList, label: t('Exprimer des besoins'), actif: !bonFige, onClick: openBesoin },
+            { cle: 'besoins', icone: ClipboardList, label: t('Expressions des besoins'), actif: true, onClick: openBesoins },
           ]}
         />
         )}
@@ -1285,9 +1305,9 @@ export default function BonsMaintenance() {
           </div>
         )}
 
-        {selectedBon && selectedBon.validationStatut === 'A_VALIDER' && (
+        {/* {selectedBon && selectedBon.validationStatut === 'A_VALIDER' && (
           <BoutonsDecision bon={selectedBon} compact onMaj={(maj) => { if (maj?.id) { dispatch(moduleBons.actions.upsert(maj)); setSelectedBon(maj); } setActionsRefreshKey((k) => k + 1); }} />
-        )}
+        )} */}
 
         {!selectedBon && (
           <span className="bons-no-selection-message">
@@ -1306,7 +1326,7 @@ export default function BonsMaintenance() {
               { cle: 'alertes', icone: RadioTower, label: t('Alertes machines'), aide: t('Alertes SNMP, Syslog et coupures réseau'), badge: nbAlertesMachines, onClick: () => setAlertesMachinesOpen(true) },
               // { cle: 'sla', icone: AlarmClock, label: t('Retards SLA'), aide: t('Bons qui ont dépassé leur délai de réponse ou de résolution'), badge: nbSlaRetards, onClick: ouvrirSlaRetards },
               { cle: 'chrono', icone: Timer, label: t('Chrono des employés'), aide: t('Qui travaille en ce moment, et depuis quand'), onClick: () => setIntelligenceOpen(true) },
-              { cle: 'validation', icone: ClipboardCheck, label: t('Validation des bons'), aide: t('Qui valide les bons effectués'), onClick: () => setValidateursOpen(true) },
+              // { cle: 'validation', icone: ClipboardCheck, label: t('Validation des bons'), aide: t('Qui valide les bons effectués'), onClick: () => setValidateursOpen(true) },
             ]}
           />
         </div>
@@ -1456,7 +1476,7 @@ export default function BonsMaintenance() {
               paginatedBons.map((b, index) => (
                 <tr
                   key={b.id}
-                  className={`bons-row ${selectedBon?.id === b.id ? 'selected' : ''} ${coches.has(b.id) ? 'is-coche' : ''} ${rowInfo[b.id]?.stockInsuffisant ? 'stock-insuffisant' : ''}`}
+                  className={`bons-row ${selectedBon?.id === b.id ? 'selected' : ''} ${coches.has(b.id) ? 'is-coche' : ''} ${rowInfo[b.id]?.stockInsuffisant ? 'stock-insuffisant' : ''} ${b.garantieStatut === 'EXPIREE' && equipementLabel(b) ? 'hors-garantie' : ''}`}
                   onClick={() => ouvrirBon(b)}
                   title={rowInfo[b.id]?.tooltip || t('Cliquer pour ouvrir le bon')}
                 >
@@ -1515,6 +1535,13 @@ export default function BonsMaintenance() {
         type="DEMANDE"
         bonMaintenance={selectedBon}
         onFermer={() => setDemanderOpen(false)}
+        onCree={() => setActionsRefreshKey((k) => k + 1)}
+      />
+      <PieceEditor
+        ouvert={besoinOpen}
+        type="BESOIN"
+        bonMaintenance={selectedBon}
+        onFermer={() => setBesoinOpen(false)}
         onCree={() => setActionsRefreshKey((k) => k + 1)}
       />
       <PieceEditor

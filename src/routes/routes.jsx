@@ -17,6 +17,7 @@ const IMPORTS = {
     PlanningTechnicien: () => import('../components/pages/planning/Planningtechnicien'),
     PlanningEquipe: () => import('../components/pages/planning/PlanningEquipe'),
     StockAlertes: () => import('../components/pages/stock/StockAlertes'),
+    Notifications: () => import('../components/pages/Notifications/Notifications'),
     DocumentsAchat: () => import('../components/pages/DocumentsAchat/DocumentsAchat'),
     Installations: () => import('../components/pages/Installations/Installations'),
     Prets: () => import('../components/pages/Prets/Prets'),
@@ -79,6 +80,7 @@ const PlanningParIntervenant = lazy(IMPORTS.PlanningParIntervenant);
 // const PlanningTechnicien = lazy(IMPORTS.PlanningTechnicien); → vue de /planning
 // const PlanningEquipe = lazy(IMPORTS.PlanningEquipe); → vue de /planning
 const StockAlertes = lazy(IMPORTS.StockAlertes);
+const Notifications = lazy(IMPORTS.Notifications);
 const DocumentsAchat = lazy(IMPORTS.DocumentsAchat);
 const Installations = lazy(IMPORTS.Installations);
 const Prets = lazy(IMPORTS.Prets);
@@ -151,6 +153,7 @@ const IMPORT_PAR_CHEMIN = {
     '/planning-technicien': IMPORTS.PlanningTechnicien,
     '/planning-equipe': IMPORTS.PlanningEquipe,
     '/stock-alertes': IMPORTS.StockAlertes,
+    '/notifications': IMPORTS.Notifications,
     '/documents-achat': IMPORTS.DocumentsAchat,
     '/installations': IMPORTS.Installations,
     '/prets': IMPORTS.Prets,
@@ -264,6 +267,7 @@ const AppRoutes = () => {
             <Route path="/planning-technicien" element={<VersVue vers="/planning" vue="technicien" />} />
             <Route path="/planning-equipe" element={<VersVue vers="/planning" vue="equipe" />} />
             <Route path="/stock-alertes" element={<StockAlertes />} />
+            <Route path="/notifications" element={<Notifications />} />
             <Route path="/documents-achat" element={<DocumentsAchat />} />
             <Route path="/installations" element={<Installations />} />
             <Route path="/prets" element={<Prets />} />

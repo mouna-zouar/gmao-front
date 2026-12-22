@@ -51,6 +51,16 @@ const bonMaintenanceService = {
     return data;
   },
 
+  async cloturerForce(id, motif, etat = null) {
+    const { data } = await api.patch(`/bon-maintenance/${id}/cloturer-force`, { motif, etat });
+    return data;
+  },
+
+  async rouvrir(id, { motif, auteurId, auteurNom }) {
+    const { data } = await api.patch(`/bon-maintenance/${id}/rouvrir`, { motif, auteurId, auteurNom });
+    return data;
+  },
+
   async annuler(id) {
     const { data } = await api.patch(`/bon-maintenance/${id}/annuler`);
     return data;

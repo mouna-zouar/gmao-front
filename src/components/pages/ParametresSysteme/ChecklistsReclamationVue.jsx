@@ -14,11 +14,11 @@ import {
 } from 'lucide-react';
 import parametreService from '../../../services/parametreService';
 import reclamationService from '../../../services/Reclamationservice';
-import { t } from '../../../i18n';
+import { t, locale } from '../../../i18n';
 import { arbreFamilles, lignesArbre, basculerDansSet } from '../../../utils/arbreFamilles';
 import { messageErreur } from './parametresCommun';
 
-export function ChecklistsReclamationVue({ prestataireId }) {
+export function ChecklistsReclamationVue({ prestataireId, famillesSuivies }) {
   const [familles, setFamilles] = useState(null);
   const [ecrites, setEcrites] = useState(null);
   const [choix, setChoix] = useState('defaut');
@@ -78,7 +78,14 @@ export function ChecklistsReclamationVue({ prestataireId }) {
     return n;
   });
 
-  const arbre = useMemo(() => arbreFamilles(familles), [familles]);
+  const suivies = useMemo(() => new Set(String(famillesSuivies || '').split(',').map((x) => x.trim()).filter(Boolean)), [famillesSuivies]);
+  const famillesAffichees = useMemo(
+    () => (suivies.size === 0 ? familles : (familles || []).filter((f) => suivies.has(String(f.id)))),
+    [familles, suivies],
+  );
+  const fmt = (n) => Number(n || 0).toLocaleString(locale());
+  // const arbre = useMemo(() => arbreFamilles(familles), [familles]);
+  const arbre = useMemo(() => arbreFamilles(famillesAffichees), [famillesAffichees]);
   const [ouverts, setOuverts] = useState(() => new Set());
   const plier = basculerDansSet(setOuverts);
   const liste = lignesArbre(arbre, ouverts, filtre);
@@ -103,6 +110,13 @@ export function ChecklistsReclamationVue({ prestataireId }) {
           <div className="ps-ck-familles">
             <input className="ps-cp-input" type="search" value={filtre} onChange={(e) => setFiltre(e.target.value)}
               placeholder={t('Rechercher une famille…')} aria-label={t('Rechercher une famille…')} />
+            {familles !== null && (
+              <p className="ps-ck-resume">
+                {suivies.size === 0
+                  ? t('Toutes les familles : {n} équipements', { n: fmt((familles || []).reduce((s, f) => s + (f.nombre || 0), 0)) })
+                  : t('{f} famille(s) suivie(s) : {n} équipements', { f: suivies.size, n: fmt((famillesAffichees || []).reduce((s, f) => s + (f.nombre || 0), 0)) })}
+              </p>
+            )}
             <ul>
               <li>
                 <button type="button" className={`ps-ck-famille ${choix === 'defaut' ? 'is-actif' : ''}`} onClick={() => setChoix('defaut')}>
@@ -117,17 +131,22 @@ export function ChecklistsReclamationVue({ prestataireId }) {
                   <li key={f.id} className={niveau > 0 ? 'ps-ck-fils' : 'ps-ck-parent'} style={{ '--niveau': niveau }}>
                     <button type="button" className={`ps-ck-famille ${choix === String(f.id) ? 'is-actif' : ''}`}
                       onClick={() => cliquerFamille(f)} aria-expanded={f.enfants.length > 0 ? ouvert : undefined}>
-                      <span className="ps-ck-famille-nom">
+                      <span className="ps-ck-famille-nom" title={f.code ? `${f.nom || ''} (${f.code})` : f.nom || ''}>
                         {f.enfants.length > 0
                           ? (ouvert ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />)
                           : niveau > 0 ? <span className="ps-ck-puce" aria-hidden="true" /> : null}
-                        {f.nom || f.code || `#${f.id}`}
+                        <span className="ps-ck-famille-texte">
+                          {f.nom || f.code || `#${f.id}`}
+                          {f.code && f.nom && <span className="ps-ck-code">{f.code}</span>}
+                          <small className={c ? 'is-propre' : ''}>
+                            {f.virtuel
+                              ? t('{n} sous-famille(s)', { n: f.enfants.length })
+                              : c ? t('{n} question(s)', { n: c.questions.length }) : t('par défaut')}
+                            {!f.virtuel && f.enfants.length > 0 ? ` · ${t('{n} sous-famille(s)', { n: f.enfants.length })}` : ''}
+                          </small>
+                        </span>
                       </span>
-                      <small className={c ? 'is-propre' : ''}>
-                        {f.virtuel
-                          ? t('{n} sous-famille(s)', { n: f.enfants.length })
-                          : c ? t('{n} question(s)', { n: c.questions.length }) : t('par défaut')}
-                      </small>
+                      <span className="ps-ck-nombre" title={f.enfants.length > 0 ? t('Avec les sous-familles') : t('Équipements')}>{fmt(f.total)}</span>
                     </button>
                   </li>
                 );

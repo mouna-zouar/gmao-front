@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Loader2, UserCheck, XCircle, RotateCcw, CheckCircle2, X, User, Users, Sparkles } from 'lucide-react';
+import { Loader2, UserCheck, XCircle, RotateCcw, CheckCircle2, X, User, Users, Sparkles, FilePlus } from 'lucide-react';
 import reclamationService from '../../../services/Reclamationservice';
+import reclamationBonMaintenanceService from '../../../services/Reclamationbonmaintenanceservice';
 import AlerteFormation from '../Formations/AlerteFormation';
 import AssistantIntervenants from '../Formations/AssistantIntervenants';
 import authService from '../../../services/Authservice';
@@ -23,11 +24,13 @@ export function actionsPossibles(reclamation, aDroit = () => true) {
   const e = reclamation.etat ?? ETAT_REC.NOUVEAU;
   const active = e === ETAT_REC.NOUVEAU || e === ETAT_REC.EN_FILE || e === ETAT_REC.EN_COURS;
   const possibles = {
-    affecter: !reclamationVerrouillee(reclamation),
+    // affecter: !reclamationVerrouillee(reclamation),
+    affecter: false,
     prendre: e === ETAT_REC.NOUVEAU || e === ETAT_REC.EN_FILE,
     resoudre: active,
     cloturer: e === ETAT_REC.RESOLUE,
-    rouvrir: e === ETAT_REC.RESOLUE,
+    // rouvrir: e === ETAT_REC.RESOLUE,
+    rouvrir: e === ETAT_REC.RESOLUE || e === ETAT_REC.CLOTUREE,
     annuler: e === ETAT_REC.NOUVEAU || e === ETAT_REC.EN_FILE,
   };
   return Object.fromEntries(Object.entries(possibles).map(([cle, oui]) => [cle, oui && aDroit(DROITS_ACTIONS_RECLAMATION[cle])]));
@@ -242,11 +245,132 @@ const FENETRES_MOTIF = {
     Icone: RotateCcw, ton: 'warning', titre: 'Rouvrir la réclamation', bouton: 'Rouvrir',
     texte: 'Le problème n’est pas réglé : la réclamation repasse « En cours ». Indiquez pourquoi.', placeholder: 'Motif de réouverture...', obligatoire: true,
   },
+  // resoudre: {
+  //   Icone: CheckCircle2, ton: 'success', titre: 'Marquer la réclamation résolue', bouton: 'Marquer résolue',
+  //   texte: 'Le problème est réglé. La réclamation attendra ensuite sa clôture.', placeholder: 'Ce qui a été fait (facultatif)...', obligatoire: false,
+  // },
   resoudre: {
-    Icone: CheckCircle2, ton: 'success', titre: 'Marquer la réclamation résolue', bouton: 'Marquer résolue',
-    texte: 'Le problème est réglé. La réclamation attendra ensuite sa clôture.', placeholder: 'Ce qui a été fait (facultatif)...', obligatoire: false,
+    Icone: CheckCircle2, ton: 'success', titre: 'Clôturer la réclamation', bouton: 'Clôturer',
+    texte: 'Le problème est réglé : la réclamation est clôturée.', placeholder: 'Ce qui a été fait (facultatif)...', obligatoire: false,
   },
 };
+
+const BON_ANNULE = 10;
+const BON_EFFECTUE = 4;
+
+function FenetreRouvrir({ reclamation, onClose, onValider }) {
+  const [bon, setBon] = useState(undefined);
+  const [suite, setSuite] = useState(null);
+  const [motif, setMotif] = useState('');
+  const [envoi, setEnvoi] = useState(false);
+  const [erreur, setErreur] = useState(null);
+
+  useEffect(() => {
+    let actif = true;
+    reclamationBonMaintenanceService.getBonMaintenancesByReclamation(reclamation.id)
+      .then((liste) => {
+        if (!actif) return;
+        const dernier = (Array.isArray(liste) ? liste : []).reduce((a, b) => (!a || (b?.id ?? 0) > a.id ? b : a), null);
+        setBon(dernier);
+        setSuite(dernier && Number(dernier.etat) !== BON_ANNULE ? 'BON' : 'NOUVEAU_BON');
+      })
+      .catch(() => {
+        if (!actif) return;
+        setBon(null);
+        setSuite('NOUVEAU_BON');
+      });
+    return () => { actif = false; };
+  }, [reclamation.id]);
+
+  const bonRouvrable = !!bon && Number(bon.etat) !== BON_ANNULE;
+  const numBon = bon ? (bon.num || `#${bon.id}`) : '';
+  const bloque = !motif.trim() || !suite || envoi;
+
+  const valider = async () => {
+    if (bloque) return;
+    setEnvoi(true);
+    setErreur(null);
+    try {
+      await onValider({ motif: motif.trim(), suite });
+    } catch (err) {
+      setErreur(err.response?.data?.message || t('L’action n’a pas pu être enregistrée.'));
+      setEnvoi(false);
+    }
+  };
+
+  let aideBon = t('Aucun bon de maintenance n’est lié à cette réclamation.');
+  if (bon && !bonRouvrable) aideBon = t('Le bon {num} est annulé : il ne peut pas être rouvert.', { num: numBon });
+  else if (bon && Number(bon.etat) === BON_EFFECTUE) aideBon = t('Le bon repasse « En cours » et l’équipe reprend la même intervention.');
+  else if (bon) aideBon = t('Le bon est encore ouvert : la réclamation y reste rattachée.');
+
+  const choix = [
+    { cle: 'BON', titre: bon ? t('Rouvrir le bon {num}', { num: numBon }) : t('Rouvrir le bon lié'), aide: aideBon, Icone: RotateCcw, actif: bonRouvrable },
+    { cle: 'NOUVEAU_BON', titre: t('Créer un nouveau bon de maintenance'), aide: t('Un nouveau bon est créé pour cette réclamation et s’ouvre aussitôt.'), Icone: FilePlus, actif: true },
+  ];
+
+  return (
+    <Modale
+      ouvert
+      onFermer={onClose}
+      icone={RotateCcw}
+      surtitre={reclamation.num || t('Réclamation')}
+      titre={t('Rouvrir la réclamation')}
+      taille="md"
+      className="rec-affecter-modale rec-rouvrir"
+      infoPied={erreur ? <span className="rec-affecter-erreur" role="alert">{erreur}</span> : null}
+      pied={(
+        <>
+          <button type="button" className="cm-btn" onClick={onClose}>{t('Annuler')}</button>
+          <button type="button" className="cm-btn cm-btn--principal" onClick={valider} disabled={bloque}>
+            {envoi ? <Loader2 size={16} className="cf-tourne" /> : <RotateCcw size={16} />}
+            {t('Rouvrir')}
+          </button>
+        </>
+      )}
+    >
+      <div className="cf-grille">
+        <p className="cf-aide cf-champ--pleine">{t('Le problème n’est pas réglé : la réclamation repasse « En cours ». Choisissez la suite et indiquez pourquoi.')}</p>
+        <div className="cf-champ cf-champ--pleine">
+          <span className="cf-label">{t('Suite de la réouverture')} <span className="cf-requis">*</span></span>
+          {bon === undefined ? (
+            <p className="rec-rouvrir__charge"><Loader2 size={15} className="cf-tourne" /> {t('Chargement…')}</p>
+          ) : (
+            <div className="rec-rouvrir__choix" role="radiogroup" aria-label={t('Suite de la réouverture')}>
+              {choix.map((c) => (
+                <button
+                  key={c.cle}
+                  type="button"
+                  role="radio"
+                  aria-checked={suite === c.cle}
+                  disabled={!c.actif}
+                  className={`rec-rouvrir__option ${suite === c.cle ? 'is-choisi' : ''}`}
+                  onClick={() => setSuite(c.cle)}
+                >
+                  <span className="rec-rouvrir__icone"><c.Icone size={18} aria-hidden="true" /></span>
+                  <span className="rec-rouvrir__textes">
+                    <strong>{c.titre}</strong>
+                    <small>{c.aide}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="cf-champ cf-champ--pleine">
+          <label htmlFor="rec-rouvrir-motif" className="cf-label">{t('Motif de réouverture')} <span className="cf-requis">*</span></label>
+          <textarea
+            id="rec-rouvrir-motif"
+            value={motif}
+            onChange={(e) => setMotif(e.target.value)}
+            placeholder={t('Motif de réouverture...')}
+            rows={3}
+            aria-required
+          />
+        </div>
+      </div>
+    </Modale>
+  );
+}
 
 function FenetreMotif({ type, onClose, onValider }) {
   const def = FENETRES_MOTIF[type];
@@ -313,7 +437,7 @@ export function useActionsReclamation(apresAction) {
     }[nom];
     const { resultat } = await lancerAction(moduleReclamations.actions[operation]({ id: reclamation.id, args: [{ ...corps, ...auteur() }] }));
     setFenetre(null);
-    await apresAction?.(resultat, nom);
+    await apresAction?.(resultat, nom, corps);
     return resultat;
   };
 
@@ -340,6 +464,8 @@ export function useActionsReclamation(apresAction) {
   let fenetres = null;
   if (fenetre?.type === 'affecter') {
     fenetres = <FenetreAffecter reclamation={fenetre.reclamation} onClose={fermer} onValider={(c) => executer('affecter', fenetre.reclamation, c)} />;
+  } else if (fenetre?.type === 'rouvrir') {
+    fenetres = <FenetreRouvrir reclamation={fenetre.reclamation} onClose={fermer} onValider={(c) => executer('rouvrir', fenetre.reclamation, c)} />;
   } else if (fenetre && FENETRES_MOTIF[fenetre.type]) {
     fenetres = <FenetreMotif type={fenetre.type} onClose={fermer} onValider={(c) => executer(fenetre.type, fenetre.reclamation, c)} />;
   }

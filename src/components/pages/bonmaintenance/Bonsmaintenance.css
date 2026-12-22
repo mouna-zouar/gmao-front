@@ -1812,3 +1812,13 @@ td.bons-table-empty > svg { display: block; margin: 0 auto 12px; }
 .bons-row:hover .bons-ligne-actions .mplus__bouton { border-color: #e2e8f0; background: #fff; }
 .bons-row { cursor: pointer; }
 .bons-exporter { margin-inline-start: auto; }
+
+.bons-hors-garantie { color: #b91c1c; font-weight: 700; }
+.bons-row.hors-garantie { box-shadow: inset 4px 0 0 #dc2626; }
+
+@media (min-width: 761px) {
+  .main-content > .bons-container:has(> .bons-table-wrap) { height: calc(100vh - var(--navbar-height, 64px)); min-height: 0; display: flex; flex-direction: column; overflow-y: auto; }
+  .main-content > .bons-container:has(> .bons-table-wrap) > * { flex-shrink: 0; }
+  .main-content > .bons-container > .bons-table-wrap { flex: 1 1 auto; min-height: 240px; overflow: auto; margin-bottom: 12px; }
+  .main-content > .bons-container > .bons-table-wrap .bons-table thead { position: sticky; top: -1px; z-index: 2; background: var(--slate-50); box-shadow: 0 1px 0 var(--slate-200); }
+}

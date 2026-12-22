@@ -10,6 +10,7 @@ import {
   Search,
   Languages,
   CalendarClock,
+  ListOrdered,
   Gauge,
   Activity,
   CirclePause,
@@ -46,6 +47,7 @@ import { ChecklistsReclamationVue } from './ChecklistsReclamationVue';
 import { ChecklistsInstallationVue } from './ChecklistsInstallationVue';
 import Gammes from '../gammes/Gammes';
 import ModelesAppareils from '../ModelesAppareils/ModelesAppareils';
+import ModelesArticles from '../ModelesArticles/ModelesArticles';
 import { obtenirReferentiel } from '../../../store/referentiels';
 import { Onglets } from '../../commun';
 import { confirmer } from '../../ui/modals/confirmer';
@@ -63,12 +65,15 @@ const RUBRIQUES = [
   { id: 'preventif', section: 'Maintenance', titre: 'Maintenance préventive', aide: 'Déclenchement des bons préventifs et types de maintenance réglementaire.', Icone: Wrench },
   { id: 'gammes', section: 'Maintenance', titre: 'Gammes d’intervention', aide: 'Procédures types (étapes, durée) reprises dans les bons de maintenance.', Icone: ICONES_MODULES.gammes },
   { id: 'modeles', section: 'Maintenance', titre: 'Modèles d’appareils', aide: 'Liaisons, seuils et préventifs d’une marque et d’un modèle, appliqués en un clic à tous ses équipements.', Icone: ICONES_MODULES.modelesAppareils },
-  { id: 'codes_panne', section: 'Réclamations', titre: 'Codes panne', aide: 'Codes proposés par l’IA pendant la saisie des réclamations.', Icone: Tags },
+  { id: 'modeles_articles', section: 'Maintenance', titre: 'Modèles d’articles', aide: 'Listes d’articles de maintenance (quantités, garanties) reprises d’un équipement et appliquées à plusieurs équipements.', Icone: Boxes },
+  // { id: 'codes_panne', section: 'Réclamations', titre: 'Codes panne', aide: 'Codes proposés par l’IA pendant la saisie des réclamations.', Icone: Tags },
+  { id: 'codes_panne', section: 'Réclamations', titre: 'Codes panne', aide: 'Codes proposés par l’assistant pendant la saisie des réclamations.', Icone: Tags },
   { id: 'checklists', section: 'Réclamations', titre: 'Check-lists des réclamations', aide: 'Vérifications que le demandeur fait avant d’envoyer une réclamation, selon la famille de l’équipement.', Icone: ClipboardCheck },
   { id: 'checklists_installation', section: 'Équipements', titre: 'Check-lists des installations', aide: 'Points à cocher à chaque étape de l’installation d’un nouvel équipement, par défaut, par famille ou par équipement.', Icone: ICONES_MODULES.installations },
   { id: 'detection', section: 'Réclamations', groupe: 'Détection automatique des réclamations', titre: 'Création automatique des réclamations', aide: 'Ce que le GMAO crée tout seul : réclamations, remplacements et prêts.', Icone: Bot },
   { id: 'lecture', section: 'Réclamations', groupe: 'Lu / non lu (notifications)', titre: 'Lu / non lu', aide: 'Notifications de lecture et délais avant rappel ou alerte pour les réclamations et bons non lus.', Icone: Eye },
   { id: 'repartition', section: 'Maintenance', groupe: 'Répartition automatique du planning', titre: 'Planification', aide: 'Capacité des techniciens, poids des critères, seuils de charge et règles de la répartition automatique du planning équipe.', Icone: UsersRound },
+  { id: 'etapes_bon', section: 'Maintenance', groupe: 'Étapes du bon de maintenance', titre: 'Étapes du bon', aide: 'Étapes utilisées dans un bon de maintenance et étape à terminer avant les tâches. La remise en service reste toujours obligatoire.', Icone: ListOrdered },
   { id: 'sla', section: 'Maintenance', groupe: 'SLA (délais en heures)', titre: 'Délais SLA', aide: 'Délais de réponse et de résolution selon la priorité du bon.', Icone: Timer },
   { id: 'anomalies', section: 'Surveillance et alertes', groupe: "Détection d'anomalies", titre: 'Détection d’anomalies', aide: 'Quand un pic de réclamations est signalé.', Icone: Activity },
   { id: 'blocages', section: 'Surveillance et alertes', groupe: 'Détection de blocages', titre: 'Détection de blocages', aide: 'Quand un équipement à l’arrêt est signalé.', Icone: CirclePause },
@@ -76,6 +81,7 @@ const RUBRIQUES = [
   { id: 'parc', section: 'Parc automobile', module: 'parc', groupe: "Alertes d'échéance du Parc", titre: 'Alertes d’échéance', aide: 'Traitement quotidien, préavis, urgence et destinataire des alertes.', Icone: CarFront },
   { id: 'parc_docs', section: 'Parc automobile', module: 'parc', titre: 'Documents surveillés', aide: 'Assurance, visite technique, vignette et vidange : alerter ou non.', Icone: FileCheck },
   { id: 'cubix_immo', section: 'Cubix', groupe: 'Cubix — équipements lus', titre: 'Équipements lus dans Cubix', aide: 'Prestataire et familles d’articles que la GMAO suit.', Icone: Boxes },
+  { id: 'cubix_reclamations', section: 'Cubix', groupe: 'Cubix — réclamations', titre: 'Réclamations Cubix', aide: 'Synchronisation des réclamations avec Cubix et sa fréquence.', Icone: RefreshCw },
   { id: 'cubix_etat', section: 'Cubix', groupe: 'Synchronisation Cubix (état des équipements)', titre: 'État envoyé à Cubix', aide: 'Codes EtatFonc écrits dans Cubix au fil des pannes.', Icone: RefreshCw },
   { id: 'liaisons', section: 'Équipements', groupe: 'Types de liaison (agent)', titre: 'Types de liaison', aide: 'Types proposés dans « Liaison avec l’agent » sur la fiche d’un équipement. Une liaison existante d’un type décoché continue de marcher.', Icone: Cable },
   { id: 'renouvellement', section: 'Équipements', groupe: 'Plan de renouvellement', titre: 'Plan de renouvellement', aide: 'Durées de vie, inflation et seuils du plan de remplacement du parc.', Icone: Recycle },
@@ -168,7 +174,7 @@ export default function ParametresSysteme() {
   const module = useModuleAffiche() === 'parc' ? 'parc' : 'gmao';
   const rubriques = useMemo(() => [
     ...RUBRIQUES.map((r) => ({ ...r, items: parRubrique.m.get(r.id) || [] }))
-      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'checklists_installation' || r.id === 'gammes' || r.id === 'modeles' || r.items.length > 0),
+      .filter((r) => r.id === 'general' || r.id === 'preventif' || r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'checklists_installation' || r.id === 'gammes' || r.id === 'modeles' || r.id === 'modeles_articles' || r.items.length > 0),
     ...parRubrique.autres,
   ].filter((r) => r.module === 'commun' || (r.module || 'gmao') === module), [parRubrique, module]);
 
@@ -405,8 +411,9 @@ export default function ParametresSysteme() {
     }
     if (r.id === 'gammes') return <div className="ps-carte ps-carte--libre"><Gammes /></div>;
     if (r.id === 'modeles') return <div className="ps-carte ps-carte--libre"><ModelesAppareils /></div>;
+    if (r.id === 'modeles_articles') return <div className="ps-carte ps-carte--libre"><ModelesArticles /></div>;
     if (r.id === 'codes_panne') return <div className="ps-carte"><CodesPanneVue prestataireId={draft['cubix.prestataire_id']} /></div>;
-    if (r.id === 'checklists') return <div className="ps-carte"><ChecklistsReclamationVue prestataireId={draft['cubix.prestataire_id']} /></div>;
+    if (r.id === 'checklists') return <div className="ps-carte"><ChecklistsReclamationVue prestataireId={draft['cubix.prestataire_id']} famillesSuivies={draft['cubix.familles_ids']} /></div>;
     if (r.id === 'checklists_installation') return <div className="ps-carte"><ChecklistsInstallationVue prestataireId={draft['cubix.prestataire_id']} /></div>;
     if (r.id === 'sla') return <div className="ps-carte">{tableauSla(r.items)}</div>;
     if (r.id === 'planif') return <div className="ps-grille">{lignesTaches(r.items)}</div>;
@@ -497,7 +504,7 @@ export default function ParametresSysteme() {
 
   const resumeTuile = (r) => {
     if (r.id === 'general') return t('Langue de l’application');
-    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'checklists_installation' || r.id === 'gammes' || r.id === 'modeles') return t('Liste à gérer');
+    if (r.id === 'codes_panne' || r.id === 'checklists' || r.id === 'checklists_installation' || r.id === 'gammes' || r.id === 'modeles' || r.id === 'modeles_articles') return t('Liste à gérer');
     if (r.id === 'preventif') return t('Types, règles et déclenchement');
     if (r.id === 'planif') {
       const actifs = r.items.filter((p) => /\.actif$/.test(p.cle));

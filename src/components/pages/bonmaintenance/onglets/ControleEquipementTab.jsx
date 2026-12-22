@@ -22,6 +22,9 @@ import {
   EquipementDuBon,
 } from '../BmdCommun';
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
+import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
+import { techniciensDuBon } from '../techniciensDuBon';
+import authService from '../../../../services/Authservice';
 import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { equipementsAvec } from '../equipementsComplets';
@@ -29,9 +32,25 @@ import { t } from '../../../../i18n';
 import { Modale } from '../../../commun';
 
 const emptyControleForm = {
-  personnelId: '', typeControle: '', resultat: '', valeurMesuree: '', valeurAttendue: '',
+  personnelId: '', nomLibre: '', typeControle: '', resultat: '', valeurMesuree: '', valeurAttendue: '',
   conforme: '', observations: '', lotArticleImmobilistationId: '',
 };
+
+const NOM_LIBRE = '__nom';
+
+const normaliserNom = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[^a-z0-9]+/g, ' ').trim().split(' ').filter(Boolean).sort().join(' ');
+
+function utilisateurConnecte() {
+  const u = authService.getCurrentUser() || {};
+  return { id: u.userId ?? null, nom: u.userNom || [u.prenom, u.nom].filter(Boolean).join(' ') || u.login || '', login: u.login || '' };
+}
+
+function personnelDeUtilisateur(personnels) {
+  const moi = utilisateurConnecte();
+  const cles = [moi.nom, moi.login].map(normaliserNom).filter(Boolean);
+  return personnels.find((p) => cles.includes(normaliserNom(`${p.nom || ''} ${p.prenom || ''}`))) || null;
+}
 
 const pillConformite = (conforme) => {
   if (conforme === true) return <Pill tone="green">{t("Conforme")}</Pill>;
@@ -47,17 +66,27 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
   const [personnels, setPersonnels] = useState([]);
   const [immobilisations, setImmobilisations] = useState([]);
   const [form, setForm] = useState(emptyControleForm);
-  const [lastPersonnelId, setLastPersonnelId] = useState('');
+  // const [lastPersonnelId, setLastPersonnelId] = useState('');
+  const [intervenantsBon, setIntervenantsBon] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [erreurs, setErreurs] = useState({});
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
 
+  const controleurParDefaut = () => {
+    const p = personnelDeUtilisateur(personnels);
+    if (p) return { personnelId: String(p.id), nomLibre: '' };
+    const moi = utilisateurConnecte();
+    return moi.nom ? { personnelId: NOM_LIBRE, nomLibre: moi.nom } : { personnelId: '', nomLibre: '' };
+  };
+
   const openForm = () => {
     setForm({
       ...emptyControleForm,
       lotArticleImmobilistationId: defaultLotArticleImmobilistationId != null ? String(defaultLotArticleImmobilistationId) : '',
-      personnelId: lastPersonnelId,
+      // personnelId: lastPersonnelId,
+      // personnelId: lastPersonnelId || (dernierTechnicien(intervenantsBon)?.personnelId != null ? String(dernierTechnicien(intervenantsBon).personnelId) : ''),
+      ...controleurParDefaut(),
     });
     setEditingId(null);
     setErreurs({});
@@ -72,7 +101,9 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
 
   const startEdit = (c) => {
     setForm({
-      personnelId: c.personnelId ?? '',
+      // personnelId: c.personnelId ?? '',
+      personnelId: c.personnelId != null ? String(c.personnelId) : (c.personnelNom ? NOM_LIBRE : ''),
+      nomLibre: c.personnelId == null ? (c.personnelNom || '') : '',
       typeControle: c.typeControle || '',
       resultat: c.resultat || '',
       valeurMesuree: c.valeurMesuree ?? '',
@@ -100,10 +131,57 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
   };
 
   useEffect(() => { load(); }, [bonMaintenanceId]);
+
+  useEffect(() => {
+    let annule = false;
+    bonMaintenanceIntervenantService.getByBonMaintenance(bonMaintenanceId)
+      .then((l) => {
+        if (annule) return;
+        const liste = Array.isArray(l) ? l : (l?.content ?? []);
+        setIntervenantsBon(liste);
+        // const dernier = dernierTechnicien(liste);
+        // if (dernier) {
+        //   setForm((f) => (f.personnelId === '' && f.typeControle === '' && f.resultat === '' && f.conforme === ''
+        //     ? { ...f, personnelId: String(dernier.personnelId) } : f));
+        // }
+      })
+      .catch(() => {});
+    return () => { annule = true; };
+  }, [bonMaintenanceId]);
+
+  const idsDuBon = new Set(techniciensDuBon(intervenantsBon).filter((x) => x.personnelId != null).map((x) => String(x.personnelId)));
+  const personnelsTries = [
+    ...personnels.filter((p) => idsDuBon.has(String(p.id))),
+    ...personnels.filter((p) => !idsDuBon.has(String(p.id))),
+  ];
+  const moiConnecte = utilisateurConnecte();
+  const idMoi = personnelDeUtilisateur(personnels)?.id;
+  const optionsControleur = form.nomLibre
+    ? [{ id: NOM_LIBRE, nom: form.nomLibre, prenom: '' }, ...personnelsTries]
+    : personnelsTries;
+  const indiceControleur = (p) => {
+    if (p.id === NOM_LIBRE) return form.nomLibre === moiConnecte.nom ? t('Vous (utilisateur connecté)') : null;
+    if (idMoi != null && String(p.id) === String(idMoi)) return t('Vous (utilisateur connecté)');
+    if (idsDuBon.has(String(p.id))) return t('Intervenant du bon');
+    return p.matricule ? t('Matricule {m}', { m: p.matricule }) : null;
+  };
   useEffect(() => { if (autoOpenForm) openForm(); }, []); 
 
   useEffect(() => {
-    obtenirPersonnelsMaintenance().then(commePage).then((p) => setPersonnels(p.content ?? [])).catch(console.error);
+    // obtenirPersonnelsMaintenance().then(commePage).then((p) => setPersonnels(p.content ?? [])).catch(console.error);
+    obtenirPersonnelsMaintenance().then(commePage).then((p) => {
+      const liste = p.content ?? [];
+      setPersonnels(liste);
+      const lie = personnelDeUtilisateur(liste);
+      const moi = utilisateurConnecte();
+      setForm((f) => {
+        if (f.personnelId === '' && f.typeControle === '' && f.resultat === '' && f.conforme === '' && moi.nom && f !== emptyControleForm) {
+          return lie ? { ...f, personnelId: String(lie.id), nomLibre: '' } : { ...f, personnelId: NOM_LIBRE, nomLibre: moi.nom };
+        }
+        if (lie && f.personnelId === NOM_LIBRE && f.nomLibre === moi.nom) return { ...f, personnelId: String(lie.id), nomLibre: '' };
+        return f;
+      });
+    }).catch(console.error);
     obtenirEquipements()
       .then((l) => equipementsAvec(l, [defaultLotArticleImmobilistationId]))
       .then(setImmobilisations).catch(console.error);
@@ -120,10 +198,13 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
     setSaving(true);
     try {
       const personnel = personnels.find((p) => String(p.id) === String(form.personnelId));
+      const nomLibre = form.personnelId === NOM_LIBRE;
       const payload = {
         bonMaintenanceId,
-        personnelId: form.personnelId === '' ? null : Number(form.personnelId),
-        personnelNom: personnel ? `${personnel.nom} ${personnel.prenom}` : null,
+        // personnelId: form.personnelId === '' ? null : Number(form.personnelId),
+        // personnelNom: personnel ? `${personnel.nom} ${personnel.prenom}` : null,
+        personnelId: form.personnelId === '' || nomLibre ? null : Number(form.personnelId),
+        personnelNom: nomLibre ? (form.nomLibre || null) : personnel ? `${personnel.nom} ${personnel.prenom}` : null,
         typeControle: form.typeControle || null,
         resultat: form.resultat.trim() || null,
         valeurMesuree: form.valeurMesuree === '' ? null : Number(form.valeurMesuree),
@@ -140,7 +221,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
       } else {
         await bonMaintenanceControleEquipementService.create(payload);
       }
-      setLastPersonnelId(form.personnelId);
+      // setLastPersonnelId(form.personnelId);
       setForm(emptyControleForm);
       fermerForm();
       await load();
@@ -313,20 +394,26 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
           </BmfEtape>
 
           <BmfEtape numero={3} titre={t("Qui, et sur quel équipement ?")}>
-            <BmfChamp label={t("Contrôleur")} htmlFor="ctrl-tech" requis alerte={erreurs.personnel}>
+            {/* <BmfChamp label={t("Contrôleur")} htmlFor="ctrl-tech" requis alerte={erreurs.personnel}> */}
+            {/* <BmfChamp label={t("Contrôleur")} aide={idsDuBon.size ? t("Pré-rempli avec le technicien du bon") : undefined} htmlFor="ctrl-tech" requis alerte={erreurs.personnel}> */}
+            <BmfChamp label={t("Contrôleur")} aide={t("Pré-rempli avec l’utilisateur connecté")} htmlFor="ctrl-tech" requis alerte={erreurs.personnel}>
               <SearchableSelect
                 id="ctrl-tech"
                 name="personnelId"
                 value={form.personnelId}
                 onChange={(e) => { setForm({ ...form, personnelId: e.target.value }); if (erreurs.personnel) setErreurs((x) => ({ ...x, personnel: undefined })); }}
-                options={personnels}
+                // options={personnels}
+                // options={personnelsTries}
+                options={optionsControleur}
                 placeholder={t("Tapez un nom...")}
                 emptyMessage={t("Aucun technicien ne correspond")}
                 allowEmpty
                 emptyOptionLabel={t("Aucun")}
                 getValue={(p) => p.id}
                 getLabel={(p) => nomPersonnel(p)}
-                getOptionHint={(p) => (p.matricule ? t('Matricule {m}', { m: p.matricule }) : null)}
+                // getOptionHint={(p) => (p.matricule ? t('Matricule {m}', { m: p.matricule }) : null)}
+                // getOptionHint={(p) => (idsDuBon.has(String(p.id)) ? t('Intervenant du bon') : p.matricule ? t('Matricule {m}', { m: p.matricule }) : null)}
+                getOptionHint={indiceControleur}
               />
             </BmfChamp>
             <BmfChamp label={t("Équipement contrôlé")} aide={t("Repris automatiquement du bon")} htmlFor="ctrl-immo">

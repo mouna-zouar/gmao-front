@@ -20,3 +20,6 @@
 .lda-message.is-erreur { background: #fee2e2; color: #991b1b; }
 .lda-tourne { animation: lda-tourne 1s linear infinite; }
 @keyframes lda-tourne { to { transform: rotate(360deg); } }
+.lda-autres { margin-top: 6px; padding: 6px 8px; border-radius: 8px; background: #f8fafc; font-size: 0.82rem; color: #334155; }
+.lda-autres__titre { display: block; margin-bottom: 2px; font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #64748b; }
+.lda-autres .rl-contenu p { margin: 0; }

@@ -1,5 +1,6 @@
 import api from './api';
 import authService from './Authservice';
+import { corpsBase64 } from './fichierBase64';
 
 
 const enTetesAuteur = () => {
@@ -36,12 +37,16 @@ const equipementService = {
   },
 
   async ajouterDocument(id, fichier, { titre, categorie } = {}) {
-    const form = new FormData();
-    form.append('fichier', fichier);
-    if (titre) form.append('titre', titre);
-    if (categorie) form.append('categorie', categorie);
-    const { data } = await api.post(`/equipements/${id}/documents`, form, {
-      headers: { 'Content-Type': 'multipart/form-data', ...enTetesAuteur() },
+    // const form = new FormData();
+    // form.append('fichier', fichier);
+    // if (titre) form.append('titre', titre);
+    // if (categorie) form.append('categorie', categorie);
+    // const { data } = await api.post(`/equipements/${id}/documents`, form, {
+    //   headers: { 'Content-Type': 'multipart/form-data', ...enTetesAuteur() },
+    // });
+    const corps = await corpsBase64(fichier, { titre, categorie });
+    const { data } = await api.post(`/equipements/${id}/documents`, corps, {
+      headers: { 'Content-Type': 'application/json', ...enTetesAuteur() },
     });
     return data;
   },

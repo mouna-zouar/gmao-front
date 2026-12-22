@@ -1,0 +1,48 @@
+.pj { display: flex; flex-direction: column; gap: 14px; }
+.pj-depot {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px; text-align: center;
+  border: 2px dashed #b4dfe4; border-radius: 16px; background: #f5fbfc; color: #066d79; transition: background .15s, border-color .15s;
+}
+.pj-depot.is-survol { background: #e0f2f4; border-color: #0794a4; }
+.pj-depot p { margin: 0; font-size: 14.5px; color: #1e293b; }
+.pj-depot small { font-size: 12.5px; color: #64748b; }
+.pj-lien { padding: 0; border: 0; background: none; color: #066d79; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.pj-lien:focus-visible { outline: 2px solid #0794a4; outline-offset: 2px; }
+.pj-erreur { margin: 0; padding: 9px 12px; border-radius: 10px; background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-size: 13.5px; }
+
+.pj-attente { padding: 12px; border: 1px solid #e2e8f0; border-radius: 14px; background: #fff; }
+.pj-attente h4 { margin: 0 0 8px; font-size: 13px; font-weight: 800; color: #0f172a; }
+.pj-attente ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pj-attente li { display: grid; grid-template-columns: 34px minmax(0, 1fr) 180px 30px; gap: 10px; align-items: start; padding: 8px; border-radius: 10px; background: #f8fafc; }
+.pj-champ { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: 12px; font-weight: 700; color: #475569; }
+.pj-champ input, .pj-champ select { height: 36px; padding: 0 10px; border: 1.5px solid #cbd5e1; border-radius: 8px; background: #fff; font: 500 14px inherit; font-family: inherit; color: #0f172a; min-width: 0; }
+.pj-champ input:focus, .pj-champ select:focus { outline: none; border-color: #0794a4; box-shadow: 0 0 0 3px rgba(7, 148, 164, .15); }
+.pj-champ small { font-weight: 500; color: #64748b; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-retirer { display: grid; place-items: center; width: 30px; height: 30px; margin-top: 18px; border: 0; border-radius: 8px; background: transparent; color: #64748b; cursor: pointer; }
+.pj-retirer:hover { background: #fee2e2; color: #b91c1c; }
+.pj-attente-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.pj-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 8px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff; color: #1e293b; font: 600 13.5px inherit; font-family: inherit; cursor: pointer; }
+.pj-btn:disabled { opacity: .55; cursor: not-allowed; }
+.pj-btn--principal { background: #0e7f8c; border-color: #0e7f8c; color: #fff; }
+.pj-btn--principal:hover:not(:disabled) { background: #066d79; }
+
+.pj-icone { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; background: #e0f2f4; color: #0e7490; flex-shrink: 0; }
+.pj-icone--grande { width: 48px; height: 48px; border-radius: 10px; }
+.pj-liste { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.pj-liste li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; }
+.pj-vignette { display: block; width: 48px; height: 48px; flex-shrink: 0; border-radius: 10px; overflow: hidden; background: #f1f5f9; }
+.pj-vignette img { width: 100%; height: 100%; object-fit: cover; }
+.pj-texte { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pj-texte strong { font-size: 14.5px; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pj-texte span { font-size: 12.5px; color: #64748b; }
+.pj-actions { display: flex; gap: 4px; }
+.pj-ico { display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: #334155; cursor: pointer; }
+.pj-ico:hover { background: #e2e8f0; color: #0f172a; }
+.pj-ico--alerte:hover { background: #fee2e2; color: #b91c1c; }
+.pj-ico:focus-visible, .pj-retirer:focus-visible { outline: 2px solid #0794a4; outline-offset: 1px; }
+.pj-vide { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 18px; color: #64748b; }
+
+@media (max-width: 720px) {
+  .pj-attente li { grid-template-columns: 34px minmax(0, 1fr) 30px; }
+  .pj-attente li .pj-champ:not(.pj-champ--titre) { grid-column: 2 / 3; }
+}

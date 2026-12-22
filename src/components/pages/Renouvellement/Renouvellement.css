@@ -294,3 +294,8 @@ th.rv-num { text-align: end; }
 .rv-stats { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
 .rv-stats button.tb-stat { font: inherit; text-align: start; cursor: pointer; }
 .rv-stats .tb-stat-label, .rv-stats .tb-stat-sous { white-space: normal; overflow: visible; }
+
+.rv-garantie { display: inline-flex; align-items: center; gap: 5px; width: fit-content; margin-top: 4px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+.rv-garantie::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.rv-garantie--ok { background: #dcfce7; color: #15803d; }
+.rv-garantie--ko { background: #fee2e2; color: #b91c1c; }

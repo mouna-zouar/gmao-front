@@ -54,13 +54,19 @@ export default function DossierInstallation({ installation: dossier, onChange, l
   };
 
   const etapes = dossier.etapes || {};
+  const etapesVisibles = ETAPES_INSTALLATION.filter((e) => dossier.obligatoires?.[e.cle] !== false);
   const valide = (cle) => etapes[cle]?.valide === true;
-  const nbValidees = ETAPES_INSTALLATION.filter((e) => valide(e.cle)).length;
-  const index = ETAPES_INSTALLATION.findIndex((e) => e.cle === cleOuverte);
-  const etape = ETAPES_INSTALLATION[index];
+  // const nbValidees = ETAPES_INSTALLATION.filter((e) => valide(e.cle)).length;
+  const nbValidees = etapesVisibles.filter((e) => valide(e.cle)).length;
+  // const index = ETAPES_INSTALLATION.findIndex((e) => e.cle === cleOuverte);
+  const index = Math.max(0, etapesVisibles.findIndex((e) => e.cle === cleOuverte));
+  // const etape = ETAPES_INSTALLATION[index];
+  const etape = etapesVisibles[index];
   const donnees = etapes[etape.cle] || {};
-  const accessible = ETAPES_INSTALLATION.slice(0, index).every((e) => valide(e.cle));
-  const suivanteValidee = index < ETAPES_INSTALLATION.length - 1 && valide(ETAPES_INSTALLATION[index + 1].cle);
+  // const accessible = ETAPES_INSTALLATION.slice(0, index).every((e) => valide(e.cle));
+  const accessible = etapesVisibles.slice(0, index).every((e) => valide(e.cle));
+  // const suivanteValidee = index < ETAPES_INSTALLATION.length - 1 && valide(ETAPES_INSTALLATION[index + 1].cle);
+  const suivanteValidee = index < etapesVisibles.length - 1 && valide(etapesVisibles[index + 1].cle);
   const termine = valide('mise_en_service');
   const annulee = dossier.statut === 'ANNULEE';
   const modifiable = !lectureSeule && !annulee && accessible && !valide(etape.cle);
@@ -131,8 +137,8 @@ export default function DossierInstallation({ installation: dossier, onChange, l
       {!integre && (<>
       <div className="ins-tete">
         <div className="ins-progres">
-          <strong>{t('{n} / {total} étapes validées', { n: nbValidees, total: ETAPES_INSTALLATION.length })}</strong>
-          <span className="ins-progres__piste"><span style={{ width: `${(nbValidees / ETAPES_INSTALLATION.length) * 100}%` }} /></span>
+          <strong>{t('{n} / {total} étapes validées', { n: nbValidees, total: etapesVisibles.length })}</strong>
+          <span className="ins-progres__piste"><span style={{ width: `${(nbValidees / etapesVisibles.length) * 100}%` }} /></span>
         </div>
         {dossier.datePrevue && (
           <span className="ins-date-prevue">{t('Mise en service prévue le {d}', { d: dateJour(dossier.datePrevue) })}</span>
@@ -140,7 +146,7 @@ export default function DossierInstallation({ installation: dossier, onChange, l
       </div>
 
       <ol className="ins-etapes" aria-label={t('Étapes de l’installation')}>
-        {ETAPES_INSTALLATION.map((e, i) => {
+        {etapesVisibles.map((e, i) => {
           const IconeEtape = e.icone;
           const etat = valide(e.cle) ? 'fait' : nonConforme(e.cle) ? 'ko' : e.cle === dossier.etapeCourante ? 'courant' : 'avenir';
           return (
@@ -216,7 +222,7 @@ export default function DossierInstallation({ installation: dossier, onChange, l
         )}
 
         {!accessible && !valide(etape.cle) && (
-          <p className="ins-verrou"><Lock size={15} /> {t('Validez d’abord l’étape « {e} ».', { e: t(ETAPES_INSTALLATION[ETAPES_INSTALLATION.findIndex((e) => !valide(e.cle))]?.label || '') })}</p>
+          <p className="ins-verrou"><Lock size={15} /> {t('Validez d’abord l’étape « {e} ».', { e: t(etapesVisibles[etapesVisibles.findIndex((e) => !valide(e.cle))]?.label || '') })}</p>
         )}
 
         <fieldset className="ins-champs" disabled={!modifiable || occupe}>

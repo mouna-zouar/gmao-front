@@ -250,7 +250,8 @@ export function CodesPanneVue({ prestataireId }) {
         </button>
       </h3>
       <p className="ps-mc-aide">
-        {t('Pendant la saisie d’une réclamation, l’IA propose un de ces codes et montre les pannes semblables déjà résolues. Les mots-clés servent quand l’IA ne répond pas.')}
+        {/* {t('Pendant la saisie d’une réclamation, l’IA propose un de ces codes et montre les pannes semblables déjà résolues. Les mots-clés servent quand l’IA ne répond pas.')} */}
+        {t('Pendant la saisie d’une réclamation, l’assistant propose un de ces codes et montre les pannes semblables déjà résolues. Les mots-clés servent quand l’assistant ne répond pas.')}
         {' '}{t('Seuls les codes de la famille de l’équipement sont proposés ; un code sans famille vaut pour toutes.')}
       </p>
       <div className="ps-cp-barre">

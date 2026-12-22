@@ -708,6 +708,7 @@ button.rcx-vital:hover { background: var(--paper); }
 .rcz-large { grid-column: 1 / -1; }
 .rcz-carte-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .rcz-carte-tete .bmz-carte-titre { margin: 0; }
+.rcz-carte-tete > span:first-child:empty { flex: 1; }
 .rcz-btn-petit { padding: 4px 9px; font-size: 12px; }
 .rcz-bons { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .rcz-vide p { margin: 0 0 10px; font-size: 13.5px; color: var(--z-doux); }

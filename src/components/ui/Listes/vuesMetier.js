@@ -1,6 +1,6 @@
 import {
   ShoppingCart, ClipboardCheck, Archive,
-  AlarmClock, Bot, CalendarCheck, CircleUserRound, Flame, Hourglass, Inbox, ListTodo, OctagonAlert, UserCheck, UserX, Users,
+  AlarmClock, Bot, CalendarCheck, CircleUserRound, Flame, Hourglass, Inbox, ListTodo, OctagonAlert, ShieldAlert, UserCheck, UserX, Users,
 } from 'lucide-react';
 import { ACTIFS } from '../../../constants/statuts';
 import authService from '../../../services/Authservice';
@@ -70,6 +70,11 @@ export function vuesBons({ personnelId, serviceId }, mesBonIds, achatIds) {
       return d != null && d.getMonth() === maintenant.getMonth() && d.getFullYear() === maintenant.getFullYear();
     },
   });
+  vues.push({
+    id: 'cloture-sans-remise', label: 'Clôturés sans remise', icone: ShieldAlert, ton: 'alerte',
+    aide: 'Bons clôturés sans remise en service conforme : clôture forcée, ou équipement à changer ou hors service',
+    filtre: (b) => b.typeCloture === 'FORCEE' || b.typeCloture === 'SANS_REMISE',
+  });
   return vues.map((v) => (v.archives ? v : {
     ...v, sansFiltre: !v.filtre, filtre: v.filtre ? (b) => !bonArchive(b) && v.filtre(b) : (b) => !bonArchive(b),
   }));
@@ -110,5 +115,10 @@ export function vuesReclamations({ personnelId, serviceId }) {
     });
   }
   vues.push({ id: 'critiques', label: 'Critiques', icone: OctagonAlert, ton: 'alerte', aide: 'Criticité élevée, non clôturées', filtre: (r) => Number(r.criticite) === 3 && reclamationActive(r) });
+  vues.push({
+    id: 'cloture-sans-remise', label: 'Clôturées sans remise', icone: ShieldAlert, ton: 'alerte',
+    aide: 'Réclamations dont le bon a été clôturé sans remise en service conforme',
+    filtre: (r) => r.typeClotureBon === 'FORCEE' || r.typeClotureBon === 'SANS_REMISE',
+  });
   return vues;
 }

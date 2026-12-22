@@ -9,7 +9,9 @@ import { t } from '../../../i18n';
 
 export const CODE_COMMANDE = '.COMMANDE_FOURNISSEUR';
 export const CODE_DEMANDE = '.D_Fourniture';
-export const TYPES_PIECE = { [CODE_COMMANDE]: 'Commande fournisseur', [CODE_DEMANDE]: 'Demande de fourniture' };
+export const CODE_BESOIN = '.EXP_BESOIN_ACHAT';
+// export const TYPES_PIECE = { [CODE_COMMANDE]: 'Commande fournisseur', [CODE_DEMANDE]: 'Demande de fourniture' };
+export const TYPES_PIECE = { [CODE_COMMANDE]: 'Commande fournisseur', [CODE_DEMANDE]: 'Demande de fourniture', [CODE_BESOIN]: 'Expression des besoins' };
 
 // Circuit court : Demande → « Valider et envoyer à Cubix » (Validé puis Envoyé à Cubix).
 // Les autres statuts restent connus pour les anciens documents (masque : absents de la barre d'étapes).
@@ -17,10 +19,13 @@ export const CIRCUIT_ACHAT = [
   { cle: 'BROUILLON', label: 'Demande', ton: 'gris' },
   { cle: 'EN_ATTENTE_VALIDATION', label: 'En attente de validation', ton: 'ambre', masque: true },
   { cle: 'VALIDE', label: 'Validé', ton: 'bleu' },
-  { cle: 'COMMANDE', label: 'Envoyé à Cubix', ton: 'teal' },
+  // { cle: 'COMMANDE', label: 'Envoyé à Cubix', ton: 'teal' },
+  { cle: 'COMMANDE', label: 'Envoyé à MEDSYS', ton: 'teal' },
   { cle: 'PARTIELLEMENT_RECEPTIONNE', label: 'Partiellement réceptionné', ton: 'orange', masque: true },
-  { cle: 'RECEPTIONNE', label: 'Réceptionné', ton: 'vert', masque: true },
-  { cle: 'CLOTURE', label: 'Clôturé', ton: 'neutre', masque: true },
+  // { cle: 'RECEPTIONNE', label: 'Réceptionné', ton: 'vert', masque: true },
+  // { cle: 'CLOTURE', label: 'Clôturé', ton: 'neutre', masque: true },
+  { cle: 'RECEPTIONNE', label: 'Réceptionné', ton: 'vert' },
+  { cle: 'CLOTURE', label: 'Clôturé', ton: 'neutre' },
 ];
 // Ancien circuit complet (Soumettre → Valider → Transférer → Réceptionner → Clôturer) :
 // { cle: 'BROUILLON', label: 'Brouillon' }, { cle: 'COMMANDE', label: 'Commandé', labelDemande: 'Transmis' }, étapes non masquées.
@@ -31,6 +36,7 @@ export const ETAPES_ACHAT = CIRCUIT_ACHAT.filter((e) => !e.masque);
 /** Position d'un statut dans la barre. Un statut masqué prend la place de l'étape visible qui le précède ;
  *  une fois « Envoyé à Cubix » (ou au-delà pour les anciens documents), toutes les étapes sont faites. */
 export const indexEtapeAchat = (statut) => {
+  if (statut === 'PARTIELLEMENT_RECEPTIONNE') return ETAPES_ACHAT.findIndex((e) => e.cle === 'RECEPTIONNE');
   const i = CIRCUIT_ACHAT.findIndex((e) => e.cle === statut);
   if (i < 0) return -1;
   const precedente = CIRCUIT_ACHAT.slice(0, i + 1).filter((e) => !e.masque).pop();
@@ -63,8 +69,10 @@ export const auteurAchat = () => {
 };
 
 export const messageTransfert = (piece, pieceId) => (piece?.codePieceType === CODE_COMMANDE
-  ? t('Créer la commande fournisseur {num} dans Cubix ? Le stock du dépôt sera crédité.', { num: piece?.numPiece || `#${pieceId}` })
-  : t('Créer le bon de fourniture de la demande {num} dans Cubix ? Les articles sortiront du dépôt source et entreront dans le dépôt destinataire.', { num: piece?.numPiece || `#${pieceId}` }));
+  // ? t('Créer la commande fournisseur {num} dans Cubix ? Le stock du dépôt sera crédité.', { num: piece?.numPiece || `#${pieceId}` })
+  ? t('Créer la commande fournisseur {num} dans MEDSYS ? Le stock du dépôt sera crédité.', { num: piece?.numPiece || `#${pieceId}` })
+  // : t('Créer le bon de fourniture de la demande {num} dans Cubix ? Les articles sortiront du dépôt source et entreront dans le dépôt destinataire.', { num: piece?.numPiece || `#${pieceId}` }));
+  : t('Créer le bon de fourniture de la demande {num} dans MEDSYS ? Les articles sortiront du dépôt source et entreront dans le dépôt destinataire.', { num: piece?.numPiece || `#${pieceId}` }));
 
 /** Valide la demande puis l'envoie à Cubix (si Cubix échoue, elle reste « Validé » et l'envoi se relance). */
 export async function validerEtEnvoyer(pieceId) {
@@ -72,7 +80,8 @@ export async function validerEtEnvoyer(pieceId) {
   return bonMaintenanceDocumentAchatService.accepter(pieceId, { id: a.personnelId, nom: a.personnelNom });
 }
 
-export const messageValidation = (piece, pieceId) => t('Valider {num} et l’envoyer à Cubix ?', { num: piece?.numPiece || `#${pieceId}` });
+// export const messageValidation = (piece, pieceId) => t('Valider {num} et l’envoyer à Cubix ?', { num: piece?.numPiece || `#${pieceId}` });
+export const messageValidation = (piece, pieceId) => t('Valider {num} et l’envoyer à MEDSYS ?', { num: piece?.numPiece || `#${pieceId}` });
 
 export async function transfererAuStock(pieceId) {
   const a = auteurAchat();

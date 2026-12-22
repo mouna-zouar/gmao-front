@@ -75,7 +75,8 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
     setMessage(null);
     try {
       const r = await fn();
-      if (r && r.succes === false) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+      // if (r && r.succes === false) throw new Error(r.message || t('Cubix est injoignable pour le moment.'));
+      if (r && r.succes === false) throw new Error(r.message || t('MEDSYS est injoignable pour le moment.'));
       setMessage({ ok: true, texte: (r && r.message) || succes });
       setMode(null);
       await onChange?.();
@@ -111,13 +112,18 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
 
   const actions = [];
   if (aValiderAchat(statut)) {
-    actions.push({ cle: 'valider', icone: Check, label: t('Valider et envoyer à Cubix'), principal: true,
-      faire: () => confirmer(t('Valider et envoyer à Cubix'), messageValidation(piece, doc.pieceId), t('Valider'),
-        () => executer(validerPuisEnvoyer, t('Document validé et envoyé à Cubix.'))) });
+    // actions.push({ cle: 'valider', icone: Check, label: t('Valider et envoyer à Cubix'), principal: true,
+    actions.push({ cle: 'valider', icone: Check, label: t('Valider et envoyer à MEDSYS'), principal: true,
+      // faire: () => confirmer(t('Valider et envoyer à Cubix'), messageValidation(piece, doc.pieceId), t('Valider'),
+      faire: () => confirmer(t('Valider et envoyer à MEDSYS'), messageValidation(piece, doc.pieceId), t('Valider'),
+        // () => executer(validerPuisEnvoyer, t('Document validé et envoyé à Cubix.'))) });
+        () => executer(validerPuisEnvoyer, t('Document validé et envoyé à MEDSYS.'))) });
   }
   if (statut === 'VALIDE' && !piece.cubixNumPiece) {
-    actions.push({ cle: 'cubix', icone: Send, label: t('Réessayer l’envoi à Cubix'), principal: true,
-      faire: () => confirmer(t('Réessayer l’envoi à Cubix'), messageTransfert(piece, doc.pieceId), t('Envoyer'),
+    // actions.push({ cle: 'cubix', icone: Send, label: t('Réessayer l’envoi à Cubix'), principal: true,
+    actions.push({ cle: 'cubix', icone: Send, label: t('Réessayer l’envoi à MEDSYS'), principal: true,
+      // faire: () => confirmer(t('Réessayer l’envoi à Cubix'), messageTransfert(piece, doc.pieceId), t('Envoyer'),
+      faire: () => confirmer(t('Réessayer l’envoi à MEDSYS'), messageTransfert(piece, doc.pieceId), t('Envoyer'),
         () => executer(() => transfererAuStock(doc.pieceId), t('Document envoyé au stock.'))) });
   }
 
@@ -202,7 +208,8 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
         <div className="dac-fiche">
           <div className="dac-fiche-tete">
             <Badge ton={tonStatutAchat(statut)}>{libelleStatutAchat(statut, piece)}</Badge>
-            {piece.cubixNumPiece && <span className="dac-cubix" title={dateHeure(piece.dateTransfertCubix)}>{t('Cubix')} · {piece.cubixNumPiece}</span>}
+            {/* {piece.cubixNumPiece && <span className="dac-cubix" title={dateHeure(piece.dateTransfertCubix)}>{t('Cubix')} · {piece.cubixNumPiece}</span>} */}
+            {piece.cubixNumPiece && <span className="dac-cubix" title={dateHeure(piece.dateTransfertCubix)}>{t('MEDSYS')} · {piece.cubixNumPiece}</span>}
           </div>
 
           {message && <p className={`dac-message ${message.ok ? 'is-ok' : 'is-erreur'}`} role="status">{message.texte}</p>}

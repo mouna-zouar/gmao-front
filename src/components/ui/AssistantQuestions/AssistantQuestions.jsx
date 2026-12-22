@@ -252,7 +252,8 @@ export default function AssistantQuestions({ ouvert, onFermer, questionInitiale,
             <ArrowUp size={18} />
           </button>
         </form>
-        <p className="aq-note">{t('Réponses générées par l’IA à partir des données de la GMAO : vérifiez avant de décider.')}</p>
+        {/* <p className="aq-note">{t('Réponses générées par l’IA à partir des données de la GMAO : vérifiez avant de décider.')}</p> */}
+        <p className="aq-note">{t('Réponses générées par l’assistant à partir des données de la GMAO : vérifiez avant de décider.')}</p>
       </aside>
     </>
   );
