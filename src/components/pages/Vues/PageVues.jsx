@@ -33,6 +33,7 @@ export default function PageVues({ vues, libelle }) {
         <div className="pvues-onglets">
           <Onglets actif={active.cle} onChanger={choisir} ariaLabel={t(libelle)}
             onglets={permises.map((v) => ({ cle: v.cle, label: t(v.label), icone: v.icone }))} />
+          <div className="pvues-outils" id="pvues-outils" />
         </div>
       )}
       <div className="pvues-contenu" role="tabpanel">

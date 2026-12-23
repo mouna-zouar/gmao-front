@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { t, locale } from '../../../i18n';
+import Pagination from '../../commun/Pagination';
 
 export default function EspaceTableau({
   colonnes, lignes, cleLigne = (l) => l.id, onOuvrir, triInitial, vide, recherchePlaceholder,
@@ -8,6 +9,8 @@ export default function EspaceTableau({
 }) {
   const [recherche, setRecherche] = useState('');
   const [tri, setTri] = useState(triInitial || null);
+  const [page, setPage] = useState(0);
+  const [taille, setTaille] = useState(10);
 
   const visibles = useMemo(() => {
     const q = recherche.trim().toLowerCase();
@@ -30,6 +33,10 @@ export default function EspaceTableau({
     return res;
   }, [lignes, colonnes, recherche, tri]);
 
+  const nbPages = Math.max(1, Math.ceil(visibles.length / taille));
+  const pageEff = Math.min(page, nbPages - 1);
+  const lignesPage = visibles.slice(pageEff * taille, (pageEff + 1) * taille);
+
   const trier = (c) => {
     if (c.triable === false || !c.valeur) return;
     setTri((x) => (x?.cle === c.cle ? { cle: c.cle, sens: x.sens === 'asc' ? 'desc' : 'asc' } : { cle: c.cle, sens: 'asc' }));
@@ -40,7 +47,7 @@ export default function EspaceTableau({
       <div className="ept-barre">
         <label className="ept-recherche">
           <Search size={15} aria-hidden="true" />
-          <input type="search" value={recherche} onChange={(e) => setRecherche(e.target.value)}
+          <input type="search" value={recherche} onChange={(e) => { setRecherche(e.target.value); setPage(0); }}
             placeholder={recherchePlaceholder || t('Rechercher…')} aria-label={recherchePlaceholder || t('Rechercher…')} />
         </label>
         {outils}
@@ -71,7 +78,7 @@ export default function EspaceTableau({
           <tbody>
             {visibles.length === 0 ? (
               <tr><td colSpan={colonnes.length} className="ept-vide">{recherche ? t('Aucun résultat pour « {q} »', { q: recherche }) : vide}</td></tr>
-            ) : visibles.map((l) => (
+            ) : lignesPage.map((l) => (
               <tr key={cleLigne(l)} className={`${onOuvrir ? 'is-cliquable' : ''} ${ligneClasse?.(l) || ''}`}
                 onClick={onOuvrir ? () => onOuvrir(l) : undefined}
                 tabIndex={onOuvrir ? 0 : undefined}
@@ -86,6 +93,10 @@ export default function EspaceTableau({
           </tbody>
         </table>
       </div>
+      {visibles.length > 0 && (
+        <Pagination page={pageEff} taille={taille} total={visibles.length} onPage={setPage}
+          onTaille={(n) => { setTaille(n); setPage(0); }} tailles={[10, 25, 50]} masquerSiUnePage={visibles.length <= 10} className="ept-pagination" />
+      )}
     </div>
   );
 }

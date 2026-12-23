@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 // import { Plus, X } from 'lucide-react';
-import { AlertTriangle, Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
+// import { AlertTriangle, Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Building2, Check, ChevronRight, Loader2, Package, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
+import ContactFournisseur from './ContactFournisseur';
 import pieceLigneService from '../../../services/PieceLigneService';
 import prestataireArticleService from '../../../services/prestataireArticleService';
 import suggestionArticlesService from '../../../services/suggestionArticlesService';
@@ -197,11 +199,115 @@ function Suggestions({ bonId, pieces, trouver, onAjouter, onFermer }) {
   );
 }
 
+const dateCourte = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
+
+function ArticlesEquipement({ donnees, pieces, nomArticle, onAjouter, onContacter, onAutres, onFermer }) {
+  const deja = new Set(pieces.map((p) => String(p.prestataireArticlesId)));
+  const [coches, setCoches] = useState([]);
+  const libres = donnees.articles.map((a) => String(a.prestataireArticlesId)).filter((id) => !deja.has(id));
+  const cochables = coches.filter((id) => !deja.has(id));
+  const tout = libres.length > 0 && libres.every((id) => cochables.includes(id));
+  const basculer = (id) => setCoches((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
+  const ajouter = () => {
+    onAjouter(donnees.articles.filter((a) => cochables.includes(String(a.prestataireArticlesId)))
+      .map((a) => ({ article: nomArticle(String(a.prestataireArticlesId)), qte: a.qte })));
+    setCoches([]);
+  };
+  return (
+    <div className="ptc-eq" role="region" aria-label={t('Articles de l’équipement')}>
+      <div className="ptc-eq-tete">
+        <span className="ptc-eq-titre"><Package size={15} aria-hidden="true" /> {t('Articles de l’équipement')}</span>
+        <span className="ptc-eq-tete__droite">
+          {libres.length > 1 && (
+            <button type="button" className="ptc-eq-tout" onClick={() => setCoches(tout ? [] : libres)}>
+              {tout ? t('Tout désélectionner') : t('Tout sélectionner')}
+            </button>
+          )}
+          <button type="button" className="ptc-sugg-fermer" onClick={onFermer} aria-label={t('Fermer')}><X size={15} /></button>
+        </span>
+      </div>
+      <ul className="ptc-eq-liste">
+        {donnees.articles.map((a) => {
+          const id = String(a.prestataireArticlesId);
+          const article = nomArticle(id);
+          const ajoute = deja.has(id);
+          const coche = !ajoute && cochables.includes(id);
+          return (
+            <li key={id}>
+              <label className={`ptc-eq-ligne ${a.garantieValide ? 'is-garantie' : ''} ${coche ? 'is-coche' : ''} ${ajoute ? 'is-ajoute' : ''}`}>
+                <input type="checkbox" className="ptc-eq-case" checked={coche || ajoute} disabled={ajoute} onChange={() => basculer(id)} />
+                <span className="ptc-eq-corps">
+                  <span className="ptc-eq-nom">
+                    {article.designation}
+                    {article.code && <small> · {article.code}</small>}
+                  </span>
+                  {a.note && <span className="ptc-eq-note">{a.note}</span>}
+                </span>
+                {a.garantieValide ? (
+                  <span className="ptc-eq-garantie is-valide"><ShieldCheck size={12} aria-hidden="true" /> {t('Sous garantie jusqu’au {d}', { d: dateCourte(a.garantieFin) })}</span>
+                ) : a.sousGarantie && a.garantieFin ? (
+                  <span className="ptc-eq-garantie is-expiree">{t('Garantie expirée le {d}', { d: dateCourte(a.garantieFin) })}</span>
+                ) : null}
+                {a.garantieValide && (
+                  <button type="button" className="ptc-eq-contacter" onClick={(e) => { e.preventDefault(); onContacter(); }} disabled={!donnees.fournisseurId}
+                    title={!donnees.fournisseurId ? t('Aucun fournisseur n’est renseigné pour cet équipement.') : (donnees.fournisseurNom || undefined)}>
+                    <Building2 size={14} aria-hidden="true" /> {t('Contacter le fournisseur')}
+                  </button>
+                )}
+                <span className="ptc-eq-qte">{ajoute ? <><Check size={13} /> {t('Déjà ajouté')}</> : `× ${Number(a.qte).toLocaleString(locale())}`}</span>
+              </label>
+            </li>
+          );
+        })}
+      </ul>
+      {cochables.length > 0 && (
+        <div className="ptc-eq-selection">
+          <span>{t('{n} article(s) sélectionné(s)', { n: cochables.length })}</span>
+          <button type="button" className="ptc-eq-selection__ajouter" onClick={ajouter}>
+            <Plus size={15} aria-hidden="true" /> {t('Ajouter ({n})', { n: cochables.length })}
+          </button>
+        </div>
+      )}
+      <button type="button" className="ptc-eq-autres" onClick={onAutres}>
+        <Search size={15} aria-hidden="true" />
+        <span>{t('Autres articles')}</span>
+        <ChevronRight size={15} className="rtl-miroir ptc-eq-autres__fleche" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
 // export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, articlesConnus }) {
 export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, articlesConnus, bonId = null }) {
   const [ajout, setAjout] = useState(false);
   const [suggestions, setSuggestions] = useState(false);
   const trouver = (id) => (articles || []).find((a) => String(a.id) === String(id)) ?? articlesConnus?.[String(id)];
+  const [equipement, setEquipement] = useState(null);
+  const [nomsEquipement, setNomsEquipement] = useState({});
+  const [chargementEquipement, setChargementEquipement] = useState(false);
+  const [contact, setContact] = useState(false);
+
+  const nomArticle = (id) => trouver(id) || nomsEquipement[String(id)] || { id: String(id), designation: t('Article #{id}', { id }) };
+
+  const ouvrirAjout = async () => {
+    if (!bonId) { setAjout('tous'); return; }
+    let donnees = equipement;
+    if (!donnees) {
+      setChargementEquipement(true);
+      try {
+        donnees = await suggestionArticlesService.articlesEquipement(bonId);
+        setEquipement(donnees);
+        const manquants = (donnees?.articles || []).map((a) => a.prestataireArticlesId).filter((id) => !trouver(id));
+        if (manquants.length) prestataireArticleService.getParIds(manquants).then((parId) => setNomsEquipement(parId || {})).catch(() => {});
+      } catch {
+        donnees = null;
+      } finally {
+        setChargementEquipement(false);
+      }
+    }
+    setAjout(donnees?.articles?.length ? 'equipement' : 'tous');
+  };
+
 
   const choisir = (a) => {
     const i = pieces.findIndex((p) => String(p.prestataireArticlesId) === String(a.id));
@@ -210,6 +316,19 @@ export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, 
     } else {
       onChange([...pieces, { prestataireArticlesId: String(a.id), qte: '1' }], a);
     }
+    setAjout(false);
+  };
+
+  const ajouterPlusieurs = (liste) => {
+    let suivantes = pieces;
+    liste.forEach(({ article, qte }) => {
+      const q = Math.max(1, Number(qte) || 1);
+      const i = suivantes.findIndex((p) => String(p.prestataireArticlesId) === String(article.id));
+      suivantes = i >= 0
+        ? suivantes.map((p, k) => (k === i ? { ...p, qte: String(Number(p.qte || 0) + q) } : p))
+        : [...suivantes, { prestataireArticlesId: String(article.id), qte: String(q) }];
+      onChange(suivantes, article);
+    });
     setAjout(false);
   };
 
@@ -246,20 +365,34 @@ export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, 
       {/*     <Plus size={16} aria-hidden="true" /> {t('Ajouter une pièce')} */}
       {/*   </button> */}
       {/* )} */}
-      {ajout ? (
+      {/* {ajout ? (
         <ChoixArticle ouvert articles={articles} valeur="" onFermer={() => setAjout(false)} onChoisir={choisir} />
       ) : (
         <div className="ptc-boutons">
           <button type="button" className="ptc-ajouter" onClick={() => setAjout(true)}>
             <Plus size={16} aria-hidden="true" /> {t('Ajouter une pièce')}
+          </button> */}
+      {ajout === 'equipement' && equipement ? (
+        <ArticlesEquipement donnees={equipement} pieces={pieces} nomArticle={nomArticle}
+          onAjouter={ajouterPlusieurs} onContacter={() => setContact(true)} onAutres={() => setAjout('tous')} onFermer={() => setAjout(false)} />
+      ) : ajout ? (
+        <ChoixArticle ouvert articles={articles} valeur="" onFermer={() => setAjout(false)} onChoisir={choisir}
+          onChoisirPlusieurs={(l) => ajouterPlusieurs(l.map((article) => ({ article, qte: 1 })))} />
+      ) : (
+        <div className="ptc-boutons">
+          <button type="button" className="ptc-ajouter" onClick={ouvrirAjout} disabled={chargementEquipement}>
+            {chargementEquipement ? <Loader2 size={16} className="spinner" aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />} {t('Ajouter une pièce')}
           </button>
-          {bonId && !suggestions && (
-            <button type="button" className="ptc-suggerer" onClick={() => setSuggestions(true)}>
-              <Sparkles size={16} aria-hidden="true" /> {t('Suggestions de l’assistant')}
-            </button>
-          )}
+          {/* {bonId && !suggestions && ( */}
+          {/* <button type="button" className="ptc-suggerer" onClick={() => setSuggestions(true)}> */}
+          {/* <Sparkles size={16} aria-hidden="true" /> {t('Suggestions de l’assistant')} */}
+          {/* </button> */}
+          {/* )} */}
         </div>
       )}
+      <ContactFournisseur ouvert={contact} fournisseurId={equipement?.fournisseurId} fournisseurNom={equipement?.fournisseurNom}
+        bon={{ id: bonId, num: equipement?.bonNum, equipementDesignation: equipement?.equipementDesignation }}
+        onFermer={() => setContact(false)} />
     </div>
   );
 }

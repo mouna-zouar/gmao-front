@@ -6,8 +6,10 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Edit,
+  // Edit,
+  Eye,
   Inbox,
+  Pencil,
   Loader2,
   Search,
   Timer,
@@ -16,6 +18,7 @@ import {
   Plus,
   Building2,
 } from 'lucide-react';
+import '../../commun/commun.css';
 import { locale, t } from '../../../i18n';
 import { obtenirEquipements } from '../../../store/referentiels';
 import { equipementsAvec } from './equipementsComplets';
@@ -465,7 +468,13 @@ export function BmdDataTable({
   getRowTitle,
   onDeleteRow,
   peutSupprimerLigne,
+  onVoirRow,
+  onEditRow,
+  peutModifierLigne,
+  selection,
+  onSelection,
 }) {
+  const avecActions = Boolean(onDeleteRow || onVoirRow || onEditRow);
   const [filtre, setFiltre] = useState('');
 
   const visibles = useMemo(() => {
@@ -506,14 +515,15 @@ export function BmdDataTable({
               {columns.map((c) => (
                 <th key={c.key} style={{ width: c.width, textAlign: alignement(c.align) }}>{t(c.label)}</th>
               ))}
-              {onDeleteRow && <th className="bmd-table-action-col" aria-label={t('Supprimer')} />}
+              {/* {onDeleteRow && <th className="bmd-table-action-col" aria-label={t('Supprimer')} />} */}
+              {avecActions && <th className={`bmd-table-action-col${onVoirRow || onEditRow ? ' bmd-table-actions' : ''}`}>{onVoirRow || onEditRow ? t('Actions') : ''}</th>}
               <th className="bmd-table-chevron-col" aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
             {visibles.length === 0 ? (
               <tr>
-                <td colSpan={columns.length + (onDeleteRow ? 2 : 1)} className="bmd-table-empty">
+                <td colSpan={columns.length + (avecActions ? 2 : 1)} className="bmd-table-empty">
                   {t('Aucun résultat pour « {q} »', { q: filtre })}
                 </td>
               </tr>
@@ -521,11 +531,13 @@ export function BmdDataTable({
               visibles.map((r) => (
                 <tr
                   key={getRowKey(r)}
-                  className={getRowClassName?.(r) || undefined}
+                  className={[getRowClassName?.(r), onSelection && selection === getRowKey(r) ? 'is-choisie' : ''].filter(Boolean).join(' ') || undefined}
                   tabIndex={0}
-                  onClick={() => onRowClick?.(r)}
+                  aria-selected={onSelection ? selection === getRowKey(r) : undefined}
+                  onClick={() => (onSelection ? onSelection(selection === getRowKey(r) ? null : getRowKey(r)) : onRowClick?.(r))}
+                  onDoubleClick={() => { if (onSelection) onRowClick?.(r); }}
                   onKeyDown={(e) => { if (e.key === 'Enter') onRowClick?.(r); }}
-                  title={getRowTitle?.(r) || t('Voir le détail')}
+                  title={getRowTitle?.(r) || (onSelection ? t('Cliquer pour choisir, double-cliquer pour le détail') : t('Voir le détail'))}
                 >
                   {columns.map((c) => {
                     const contenu = c.render ? c.render(r) : r[c.key];
@@ -535,12 +547,38 @@ export function BmdDataTable({
                       </td>
                     );
                   })}
+                  {/*
                   {onDeleteRow && (
                     <td className="bmd-table-action-col">
                       {(!peutSupprimerLigne || peutSupprimerLigne(r)) && <button type="button" className="bmd-ligne-supprimer" title={t('Supprimer')} aria-label={t('Supprimer')}
                         onClick={(e) => { e.stopPropagation(); onDeleteRow(r); }} onKeyDown={(e) => e.stopPropagation()}>
                         <Trash2 size={15} />
                       </button>}
+                    </td>
+                  )}
+                  */}
+                  {avecActions && (
+                    <td className={`bmd-table-action-col${onVoirRow || onEditRow ? ' bmd-table-actions' : ''}`}>
+                      <span className="bmd-ligne-actions">
+                        {onVoirRow && (
+                          <button type="button" className="bmd-ligne-action bmd-ligne-action--voir" title={t('Détails')} aria-label={t('Détails')}
+                            onClick={(e) => { e.stopPropagation(); onVoirRow(r); }} onKeyDown={(e) => e.stopPropagation()}>
+                            <Eye size={15} />
+                          </button>
+                        )}
+                        {onEditRow && (!peutModifierLigne || peutModifierLigne(r)) && (
+                          <button type="button" className="bmd-ligne-action bmd-ligne-action--modifier" title={t('Modifier')} aria-label={t('Modifier')}
+                            onClick={(e) => { e.stopPropagation(); onEditRow(r); }} onKeyDown={(e) => e.stopPropagation()}>
+                            <Pencil size={15} />
+                          </button>
+                        )}
+                        {onDeleteRow && (!peutSupprimerLigne || peutSupprimerLigne(r)) && (
+                          <button type="button" className="bmd-ligne-supprimer" title={t('Supprimer')} aria-label={t('Supprimer')}
+                            onClick={(e) => { e.stopPropagation(); onDeleteRow(r); }} onKeyDown={(e) => e.stopPropagation()}>
+                            <Trash2 size={15} />
+                          </button>
+                        )}
+                      </span>
                     </td>
                   )}
                   <td className="bmd-table-chevron-col"><ChevronRight size={16} /></td>
@@ -626,6 +664,12 @@ export function BmdDataTable({
 //   );
 // }
 
+function dateDeTexte(v) {
+  const m = /(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\D+(\d{1,2}):(\d{2}))?/.exec(v);
+  if (!m) return null;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0)).getTime();
+}
+
 export function BmdDetailView({
   onBack,
   backLabel = 'Retour à la liste',
@@ -634,15 +678,21 @@ export function BmdDetailView({
   title,
   badges,
   extraActions,
-  onEdit,
-  onDelete,
+  // onEdit,
+  // onDelete,
   infos = [],
   sections = [],
 }) {
-  const chiffres = infos.filter((f) => f && !f.hidden && !estVide(f.value) && !(typeof f.value === 'string' && f.value === title) && !(badges && f.label === 'État'));
+  // const chiffres = infos.filter((f) => f && !f.hidden && !estVide(f.value) && !(typeof f.value === 'string' && f.value === title) && !(badges && f.label === 'État'));
+  const tousChiffres = infos.filter((f) => f && !f.hidden && !estVide(f.value) && !(typeof f.value === 'string' && f.value === title) && !(badges && f.label === 'État'));
+  const etapes = tousChiffres
+    .map((f) => ({ f, d: typeof f.value === 'string' ? dateDeTexte(f.value) : null }))
+    .filter((x) => x.d)
+    .sort((a, b) => a.d - b.d);
+  const chiffres = tousChiffres.filter((f) => !etapes.some((x) => x.f === f));
   return (
     <FicheCompacte.Provider value>
-      <div className="bmd-detail bmd-fiche">
+      <div className={`bmd-detail bmd-fiche${etapes.length ? ' bmd-fiche--frise' : ''}`}>
         <button type="button" className="bmd-detail-back" onClick={onBack}>
           <ArrowLeft size={16} />
           {t(backLabel)}
@@ -659,6 +709,7 @@ export function BmdDetailView({
           </div>
           <div className="bmd-fiche-actions">
             {extraActions}
+            {/*
             {onEdit && (
               <button type="button" className="bmd-edit-btn" onClick={onEdit}>
                 <Edit size={14} /> {t('Modifier')}
@@ -669,9 +720,12 @@ export function BmdDetailView({
                 <Trash2 size={14} /> {t('Supprimer')}
               </button>
             )}
+            */}
           </div>
         </header>
 
+        <div className="bmd-fiche-corps">
+        <div className="bmd-fiche-gauche">
         {chiffres.length > 0 && (
           <dl className="bmd-fiche-chiffres" aria-label={t('Informations générales')}>
             {chiffres.map((f) => (
@@ -700,6 +754,22 @@ export function BmdDetailView({
             })}
           </div>
         )}
+        </div>
+        {etapes.length > 0 && (
+          <aside className="bmd-fiche-frise" aria-label={t('Chronologie')}>
+            <h4 className="bmd-fiche-section-titre"><Timer size={14} aria-hidden="true" /> {t('Chronologie')}</h4>
+            <ol>
+              {etapes.map(({ f }, i) => (
+                <li key={f.label} className={i === etapes.length - 1 ? 'is-dernier' : ''}>
+                  <span className="bmd-fiche-frise__point" aria-hidden="true" />
+                  <span className="bmd-fiche-frise__label">{t(f.label)}</span>
+                  <span className="bmd-fiche-frise__date">{tr(f.value)}</span>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        )}
+        </div>
       </div>
     </FicheCompacte.Provider>
   );
@@ -927,11 +997,54 @@ export function useConfirmModal() {
   return { confirmModal, setConfirmModal, close };
 }
 
-export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions }) => (
-  <div className="bmd-panel-header">
+// export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions }) => (
+// export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions, sansTitre = false }) => (
+//   <div className="bmd-panel-header">
+export function BarreActionsLigne({ ligne, onVoir, onModifier, onSupprimer, peutModifier = true, peutSupprimer = true }) {
+  const actif = Boolean(ligne);
+  const aide = actif ? undefined : t('Choisissez d’abord une ligne dans le tableau');
+  return (
+    <>
+      {onVoir && (
+        <button type="button" className="cl-action bmd-cl-action--voir" disabled={!actif} title={aide} onClick={() => onVoir(ligne)}>
+          <Eye size={18} /> <span>{t('Détails')}</span>
+        </button>
+      )}
+      {onModifier && (
+        <button type="button" className="cl-action cl-action--modifier" disabled={!actif || !peutModifier} title={aide} onClick={() => onModifier(ligne)}>
+          <Pencil size={18} /> <span>{t('Modifier')}</span>
+        </button>
+      )}
+      {onSupprimer && (
+        <button type="button" className="cl-action cl-action--supprimer" disabled={!actif || !peutSupprimer}
+          title={actif && !peutSupprimer ? t('Cette ligne ne peut pas être supprimée') : aide} onClick={() => onSupprimer(ligne)}>
+          <Trash2 size={18} /> <span>{t('Supprimer')}</span>
+        </button>
+      )}
+      {actif && <span className="cl-actions__sel">{t('1 ligne sélectionnée')}</span>}
+    </>
+  );
+}
+
+// export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions, sansTitre = false }) => (sansTitre && showForm && !extra ? null : (
+export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions, sansTitre = false, barreActions }) => (barreActions && !showForm ? (
+  <div className="bmd-panel-header bmd-panel-header--barre">
+    <div className="cl-actions bmd-cl-actions">
+      <button type="button" className="cl-action cl-action--principal" onClick={onToggle}>
+        <Plus size={18} strokeWidth={2.5} /> <span>{t(labelAjout)}</span>
+      </button>
+      {barreActions}
+      {actions}
+      {extra && <div className="cl-actions__fin">{extra}</div>}
+    </div>
+  </div>
+) : sansTitre && showForm && !extra ? null : (
+  <div className={`bmd-panel-header${sansTitre && showForm ? ' is-sans-trait' : ''}`}>
     <div className="bmd-panel-title">
-      <h3>{t(titre)}</h3>
-      <span className="bmd-panel-count">{count}</span>
+      {/* <h3>{t(titre)}</h3> */}
+      {/* <span className="bmd-panel-count">{count}</span> */}
+      {!sansTitre && <h3>{t(titre)}</h3>}
+      {!sansTitre && <span className="bmd-panel-count">{count}</span>}
       {extra}
     </div>
     {!showForm && (
@@ -943,7 +1056,7 @@ export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjou
       </div>
     )}
   </div>
-);
+));
 
 export const FicheEquipement = ({ immo, id }) => (
   immo ? (

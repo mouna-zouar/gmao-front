@@ -367,3 +367,4 @@
 .asb-modale .asb-carte-icone { border-radius: var(--g-rayon-md); }
 .asb-modale .asb-retirer { border-radius: var(--g-rayon-md); font-weight: 600; }
 .asb-modale .asb-vide { border-radius: var(--g-rayon-md); font-style: normal; }
+.asb-pagination { margin-top: 12px; }

@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { ArrowLeft, FileText, User, Calendar, ChevronRight, Users, ClipboardList, Check, Tag } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { ArrowLeft, FileText, User, Calendar, ChevronRight, Users, ClipboardList, Check, Tag, ExternalLink, X, Minus } from 'lucide-react';
+import { ETATS_RECLAMATION } from '../Equipements/equipementLibelles';
 import { formatDateTime, formatDate, formatMontant } from './BmdCommun';
 import { t } from '../../../i18n';
 
@@ -153,6 +155,7 @@ export function PanneauCout({ cout }) {
 const TON_REPONSE = { Oui: 'oui', Non: 'non', 'Sans objet': 'na' };
 
 export function InfosReclamation({ reclamation: r }) {
+  const navigate = useNavigate();
   const verifs = Array.isArray(r.checklist) ? r.checklist.filter((c) => c && c.question) : [];
   const lignes = [
     { icon: FileText, label: t('Description'), valeur: r.description ? t(r.description) : '—' },
@@ -162,7 +165,12 @@ export function InfosReclamation({ reclamation: r }) {
   ];
   return (
     <div className="bmz-infos-bloc bmz-reclamation">
-      <h3 className="bmz-sous-titre bmz-reclamation-num">{r.num || `#${r.id}`}</h3>
+      {/* <h3 className="bmz-sous-titre bmz-reclamation-num">{r.num || `#${r.id}`}</h3> */}
+      <h3 className="bmz-sous-titre bmz-reclamation-num">
+        <button type="button" className="bmz-reclamation-lien" onClick={() => navigate(`/reclamations?id=${r.id}`)} title={t('Ouvrir la réclamation')}>
+          {r.num || `#${r.id}`} <ExternalLink size={13} aria-hidden="true" />
+        </button>
+      </h3>
       <div className="bmz-info-groupe">
         <dl>
           {lignes.map((i) => {
@@ -190,5 +198,47 @@ export function InfosReclamation({ reclamation: r }) {
         </div>
       )}
     </div>
+  );
+}
+
+export function ReclamationOnglet({ reclamation: r }) {
+  const navigate = useNavigate();
+  const verifs = Array.isArray(r.checklist) ? r.checklist.filter((c) => c && c.question) : [];
+  const etat = ETATS_RECLAMATION[r.etat];
+  return (
+    <article className="bro">
+      <header className="bro-tete">
+        <button type="button" className="bro-num" onClick={() => navigate(`/reclamations?id=${r.id}`)} title={t('Ouvrir la réclamation')}>
+          {r.num || `#${r.id}`} <ExternalLink size={14} aria-hidden="true" />
+        </button>
+        {etat && <span className={`bro-etat bro-etat--${etat.ton}`}>{t(etat.label)}</span>}
+        <span className="bro-meta">
+          {r.date && <span><Calendar size={13} aria-hidden="true" /> {formatDate(r.date)}</span>}
+          {r.personnelCreationNom && <span><User size={13} aria-hidden="true" /> {r.personnelCreationNom}</span>}
+        </span>
+      </header>
+      <p className="bro-description">{r.description ? t(r.description) : <span className="bro-vide">{t('Aucune description')}</span>}</p>
+      {r.codePanneCode && (
+        <span className="bro-panne"><Tag size={13} aria-hidden="true" /> {r.codePanneCode}{r.codePanneLibelle ? ` · ${t(r.codePanneLibelle)}` : ''}</span>
+      )}
+      {verifs.length > 0 && (
+        <section className="bro-verifs">
+          <h4>{t('Vérifications')}</h4>
+          <ul>
+            {verifs.map((c, i) => {
+              const ton = TON_REPONSE[c.reponse] || 'na';
+              const Icone = ton === 'oui' ? Check : ton === 'non' ? X : Minus;
+              return (
+                <li key={`${i}-${c.question}`}>
+                  <span className={`bro-verif-icone bro-verif-icone--${ton}`}><Icone size={12} strokeWidth={3} aria-hidden="true" /></span>
+                  <span className="bro-verif-q">{t(c.question)}</span>
+                  <span className={`bro-verif-r bro-verif-r--${ton}`}>{t(c.reponse || '—')}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+    </article>
   );
 }

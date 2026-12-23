@@ -1,20 +1,27 @@
 import { Component } from 'react';
-import { LoaderCircle } from 'lucide-react';
+// import { LoaderCircle } from 'lucide-react';
 import { t } from '../i18n';
 import './ChargementPage.css';
+import logoSoftSys from '../assets/logo_SoftSys.png';
 
 export default function ChargementPage() {
   return (
     <div className="chargement-page" role="status" aria-live="polite" aria-label={t('Chargement…')}>
       <div className="chargement-page__barre" aria-hidden="true" />
-      <div className="chargement-page__squelette" aria-hidden="true">
+      {/* <div className="chargement-page__squelette" aria-hidden="true">
         <div className="cp-sq cp-sq--titre" />
         <div className="cp-sq-ligne">
           <div className="cp-sq cp-sq--carte" /><div className="cp-sq cp-sq--carte" /><div className="cp-sq cp-sq--carte" /><div className="cp-sq cp-sq--carte" />
         </div>
         <div className="cp-sq cp-sq--bloc" />
       </div>
-      <p className="chargement-page__texte"><LoaderCircle size={16} className="chargement-page__icone" aria-hidden="true" /> {t('Chargement de la page…')}</p>
+      <p className="chargement-page__texte"><LoaderCircle size={16} className="chargement-page__icone" aria-hidden="true" /> {t('Chargement de la page…')}</p> */}
+      <div className="cp-ecran">
+        <div className="cp-ecran__logo" aria-hidden="true"><img src={logoSoftSys} alt="" /></div>
+        <p className="cp-ecran__titre">GMAO <span>SoftSys</span></p>
+        <p className="cp-ecran__texte">{t('Chargement de la page…')}</p>
+        <div className="cp-ecran__barre" aria-hidden="true" />
+      </div>
     </div>
   );
 }

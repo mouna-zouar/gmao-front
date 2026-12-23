@@ -83,6 +83,9 @@ function champs(listes, demanderListes) {
     // { nom: 'cause', label: 'Cause', section: 'diagnostic' },
     // { nom: 'effet', label: 'Effet', section: 'diagnostic' },
     // { nom: 'remede', label: 'Remède', section: 'diagnostic', largeur: 'pleine' },
+    { nom: 'cause', cache: true },
+    { nom: 'effet', cache: true },
+    { nom: 'remede', cache: true },
     { nom: 'intervenants', label: '', type: 'personnalise', section: 'intervenants', largeur: 'pleine', creation: true, envoyer: false, defaut: [],
       rendu: ({ valeur, changer, valeurs, changerChamp }) => (
         <>

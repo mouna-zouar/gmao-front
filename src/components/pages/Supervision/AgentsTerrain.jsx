@@ -110,7 +110,7 @@ export default function AgentsTerrain({ agents, className = 'sv-l12', onAjouter,
             const deplie = deplies.has(a.id);
             const r = recherches[a.id];
             return (
-              <li key={a.id} className="sv-agents__ligne">
+              <li key={a.id} className={`sv-agents__ligne sv-agents__ligne--${enLigne ? 'ok' : attendu ? 'attente' : 'ko'}`}>
                 <ServerCog size={16} className={enLigne ? 'sv-ok' : attendu ? 'sv-neutre' : 'sv-ko'} aria-hidden="true" />
                 <div>
                   <strong>{a.nom}</strong>

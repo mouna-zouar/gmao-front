@@ -1,5 +1,5 @@
-import { useCallback, useRef, useState } from 'react';
-import { GripVertical, Pencil, X } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChevronRight, GripVertical, Pencil, X } from 'lucide-react';
 import { ICONES_CARTE, LIBELLE_LARGEUR, evolution, formater, lireChemin, variablesCouleur } from './outilsPerso';
 import GalerieCartes from './GalerieCartes';
 import ModaleCarteChiffree from './ModaleCarteChiffree';
@@ -118,12 +118,12 @@ function Bloc({ id, index, large, edition, glisse, setGlisse, cache, setCache, s
   );
 }
 
-function BlocCarte({ id, largeur, edition, refGrille, apercu, setApercu, onLargeur, children }) {
+function BlocCarte({ id, largeur, edition, refGrille, apercu, setApercu, onLargeur, choisi, children }) {
   const ref = useRef(null);
   const enRedim = apercu?.id === id;
   const effective = enRedim ? apercu.valeur : largeur;
   return (
-    <div ref={ref} className={`tbd-bloc tbd-l--${effective} ${edition ? 'is-edition is-fixe' : ''} ${enRedim ? 'is-redim' : ''}`}>
+    <div ref={ref} id={`tbd-carte-${id}`} className={`tbd-bloc tbd-l--${effective} ${edition ? 'is-edition is-fixe' : ''} ${enRedim ? 'is-redim' : ''} ${choisi ? 'is-choisi' : ''}`}>
       {edition && enRedim && <span className="tbd-taille-etiquette">{LIBELLE_LARGEUR[effective]}</span>}
       {children}
       {edition && (
@@ -153,13 +153,49 @@ export function CartePerso({ carte: p, donnees, indicateurs, apercu = false }) {
  * galerie (mode Personnaliser) et modale de création.
  * statsRendus : { id: <Stat/> } pour les cartes d'origine ; cartesRendues : { id: <Carte/> | null }.
  */
-export function ZonePerso({ profil, disposition, actions, edition, onTerminer, donnees, statsRendus, cartesRendues, surtitre }) {
+// export function ZonePerso({ profil, disposition, actions, edition, onTerminer, donnees, statsRendus, cartesRendues, surtitre }) {
+export function ZonePerso({ profil, disposition, actions, edition, onTerminer, donnees, statsRendus, cartesRendues, surtitre, navigation, onAller, libelleNavigation }) {
   const [glisse, setGlisseBrut] = useState(null);
   const [cache, setCache] = useState(null);
   const [fantome, setFantome] = useState(null);
   const [apercu, setApercu] = useState(null);
   const [modaleCarte, setModaleCarte] = useState(null);
   const refGrille = useRef(null);
+  const [actif, setActif] = useState(null);
+  const [choisi, setChoisi] = useState(null);
+  const avecNav = Boolean(navigation && !edition && navigation.length);
+  const idsNav = avecNav ? navigation.map((n) => n.id).join(',') : '';
+
+  const verrou = useRef(0);
+
+  useEffect(() => {
+    if (!idsNav) return undefined;
+    const ids = idsNav.split(',');
+    let image = 0;
+    const calculer = () => {
+      image = 0;
+      if (Date.now() < verrou.current) return;
+      const nav = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--navbar-height')) || 64;
+      const repere = nav + 40;
+      let choisi = null;
+      let meilleur = -Infinity;
+      ids.forEach((id) => {
+        const el = document.getElementById(`tbd-carte-${id}`);
+        if (!el) return;
+        const h = el.getBoundingClientRect().top;
+        if (h <= repere && h > meilleur + 1) { meilleur = h; choisi = id; }
+      });
+      setActif(choisi ?? ids[0]);
+    };
+    const surDefilement = () => { if (!image) image = requestAnimationFrame(calculer); };
+    window.addEventListener('scroll', surDefilement, { capture: true, passive: true });
+    window.addEventListener('resize', surDefilement);
+    return () => {
+      window.removeEventListener('scroll', surDefilement, { capture: true });
+      window.removeEventListener('resize', surDefilement);
+      if (image) cancelAnimationFrame(image);
+    };
+  }, [idsNav]);
   const setGlisse = useCallback((v) => {
     setGlisseBrut(v);
     if (!v) { setFantome(null); setCache(null); }
@@ -187,7 +223,23 @@ export function ZonePerso({ profil, disposition, actions, edition, onTerminer, d
         onFermer={() => setModaleCarte(null)} onEnregistrer={actions.enregistrerPerso}
         rendreApercu={(p) => <CartePerso carte={p} donnees={donnees} indicateurs={indicateurs} apercu />} valeurIndicateur={valeurIndicateur} />
 
+      <div className={navigation && !edition ? 'tbd-mise' : 'tbd-barre-off'}>
+      <aside className={navigation && !edition ? 'tbd-cote' : 'tbd-barre-off'}>
+      {navigation && !edition && navigation.length > 0 && (
+        <nav className="tbd-cote-liens" aria-label={libelleNavigation}>
+          {navigation.map((n, i) => (
+            <div key={n.id} className="tbd-cote-element">
+              {n.groupe && n.groupe !== navigation[i - 1]?.groupe && <span className="tbd-cote-groupe">{n.groupe}</span>}
+              <button type="button" className={actif === n.id ? 'is-actif' : ''} aria-current={actif === n.id ? 'true' : undefined}
+                onClick={() => { verrou.current = Date.now() + 900; setActif(n.id); setChoisi(n.id); onAller(n.id); }}><ChevronRight size={14} aria-hidden="true" />{n.label}</button>
+            </div>
+          ))}
+        </nav>
+      )}
+      </aside>
+      <div className={navigation && !edition ? 'tbd-principal' : 'tbd-barre-off'}>
       <div
+        id="tbd-stats"
         className={`tb-stats tb-stats--compact ${glisse ? 'is-depot' : ''}`}
         onDragOver={(e) => {
           if (!glisse) return;
@@ -215,11 +267,13 @@ export function ZonePerso({ profil, disposition, actions, edition, onTerminer, d
 
       <div className="tbd-grille" ref={refGrille}>
         {profil.cartes.map((c) => (cartesRendues[c.id] ? (
-          <BlocCarte key={c.id} id={c.id} largeur={disposition.tailles.cartes[c.id] || c.largeur} edition={edition}
+          <BlocCarte key={c.id} id={c.id} largeur={disposition.tailles.cartes[c.id] || c.largeur} edition={edition} choisi={avecNav && choisi === c.id}
             refGrille={refGrille} apercu={apercu} setApercu={setApercu} onLargeur={actions.definirLargeur}>
             {cartesRendues[c.id]}
           </BlocCarte>
         ) : null))}
+      </div>
+      </div>
       </div>
     </>
   );

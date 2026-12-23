@@ -32,6 +32,7 @@ import {
   useConfirmModal,
   PanelHeader,
   EquipementDuBon,
+  BarreActionsLigne,
 } from '../BmdCommun';
 import bonMaintenanceTacheService from '../../../../services/Bonmaintenancetacheservice';
 import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
@@ -90,6 +91,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   const sousTraitants = prestataires.filter((p) => Number(p.categorie) === CATEGORIE_SOUS_TRAITANT
     || (form.sousTraitantId !== '' && String(p.id) === String(form.sousTraitantId)));
   const [selectedId, setSelectedId] = useState(null);
+  const [ligneChoisieId, setLigneChoisieId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [erreurs, setErreurs] = useState({});
   const [historiqueParIntervenant, setHistoriqueParIntervenant] = useState({});
@@ -434,6 +436,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
     <div>
       <PanelHeader
         titre={t("Intervenants")}
+        sansTitre
         count={intervenants.length}
         extra={(coutTotal > 0 || tempsTotalIntervenants) && (
           <>
@@ -448,11 +451,15 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
         showForm={showForm}
         onToggle={() => (showForm ? fermerForm() : (setForm({ ...emptyIntervenantForm, dateDebutIntervention: maintenantLocal() }), setEditingId(null), setShowForm(true)))}
         labelAjout="Ajouter un intervenant"
+        barreActions={<BarreActionsLigne ligne={intervenants.find((x) => x.id === ligneChoisieId)} onVoir={ouvrirDetail} onModifier={startEdit}
+          onSupprimer={(l) => { setLigneChoisieId(null); handleDelete(l.id); }}
+          peutSupprimer={(() => { const l = intervenants.find((x) => x.id === ligneChoisieId); return !l || ((l) => Number(l.etat) !== 2)(l); })()} />}
       />
 
-      <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Users}
-        titre={editingId ? t("Modifier : intervenant") : t("Ajouter : intervenant")}>
+      {/* <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Users}
+        titre={editingId ? t("Modifier : intervenant") : t("Ajouter : intervenant")}> */}
       {showForm && (
+      <div className="bmd-tache-page">
         <BmfFormulaire
           // titre={editingId ? t("Modifier l'intervenant") : t("Nouvel intervenant")}
           intro={t("Ajoutez la personne ou l'entreprise qui répare l'équipement.")}
@@ -551,12 +558,16 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
 
           <BmfActions enregistrement={saving} label={editingId ? t("Enregistrer les modifications") : t("Ajouter l'intervenant")} onAnnuler={fermerForm} />
         </BmfFormulaire>
+      </div>
       )}
-      </Modale>
+      {/* </Modale> */}
 
+      {!showForm && (
       <BmdDataTable
-        onDeleteRow={(ligne) => handleDelete(ligne.id)}
-        peutSupprimerLigne={(ligne) => Number(ligne.etat) !== 2}
+        // onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        selection={ligneChoisieId}
+        onSelection={setLigneChoisieId}
+        // peutSupprimerLigne={(ligne) => Number(ligne.etat) !== 2}
         columns={colonnes}
         rows={intervenants}
         loading={loading}
@@ -565,6 +576,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
         searchPlaceholder={t("Filtrer par nom, commentaire...")}
         getSearchText={(i) => [nomIntervenantAffiche(i), typeIntervenant(i), i.commentaire].join(' ')}
       />
+      )}
       <Modale ouvert={!!selected} onFermer={() => setSelectedId(null)} taille="lg" className="bmd-modale-sous bmd-modale-detail"
         icone={Users} titre={t("Détail : intervenant")}>
         {detailJsx}

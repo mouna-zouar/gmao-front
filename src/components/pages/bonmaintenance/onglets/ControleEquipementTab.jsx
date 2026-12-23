@@ -20,6 +20,7 @@ import {
   PanelHeader,
   FicheEquipement,
   EquipementDuBon,
+  BarreActionsLigne,
 } from '../BmdCommun';
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
 import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
@@ -69,6 +70,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
   // const [lastPersonnelId, setLastPersonnelId] = useState('');
   const [intervenantsBon, setIntervenantsBon] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [ligneChoisieId, setLigneChoisieId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [erreurs, setErreurs] = useState({});
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
@@ -346,15 +348,19 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
     <div>
       <PanelHeader
         titre={t("Contrôles équipement")}
+        sansTitre
         count={controles.length}
         showForm={showForm}
         onToggle={() => (showForm ? fermerForm() : openForm())}
         labelAjout="Ajouter un contrôle"
+        barreActions={<BarreActionsLigne ligne={controles.find((x) => x.id === ligneChoisieId)} onVoir={(c) => setSelectedId(c.id)} onModifier={startEdit}
+          onSupprimer={(l) => { setLigneChoisieId(null); handleDelete(l.id); }} />}
       />
 
-      <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={ShieldCheck}
-        titre={editingId ? t("Modifier : contrôle") : t("Ajouter : contrôle")}>
+      {/* <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={ShieldCheck}
+        titre={editingId ? t("Modifier : contrôle") : t("Ajouter : contrôle")}> */}
       {showForm && (
+      <div className="bmd-tache-page">
         <BmfFormulaire
           titre={editingId ? t("Modifier le contrôle") : t("Nouveau contrôle")}
           intro={t("Testez l'équipement, puis dites simplement s'il fonctionne.")}
@@ -439,11 +445,15 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
 
           <BmfActions enregistrement={saving} label={editingId ? t("Enregistrer les modifications") : t("Enregistrer le contrôle")} onAnnuler={fermerForm} />
         </BmfFormulaire>
+      </div>
       )}
-      </Modale>
+      {/* </Modale> */}
 
+      {!showForm && (
       <BmdDataTable
-        onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        // onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        selection={ligneChoisieId}
+        onSelection={setLigneChoisieId}
         columns={colonnes}
         rows={controles}
         loading={loading}
@@ -452,6 +462,7 @@ export function ControleEquipementTab({ bonMaintenanceId, defaultLotArticleImmob
         searchPlaceholder={t("Filtrer par type, contrôleur, résultat...")}
         getSearchText={(c) => [c.typeControle, c.personnelNom, c.resultat, c.observations, libelleImmo(c.lotArticleImmobilistationId)].join(' ')}
       />
+      )}
       <Modale ouvert={!!selected} onFermer={() => setSelectedId(null)} taille="lg" className="bmd-modale-sous bmd-modale-detail"
         icone={ShieldCheck} titre={t("Détail : contrôle")}>
         {detailJsx}

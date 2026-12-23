@@ -31,7 +31,8 @@ export default function Dashboard() {
             return (
               <SpotlightCard
                 key={item.id}
-                spotlightColor="rgba(45, 212, 191, 0.25)"
+                // spotlightColor="rgba(45, 212, 191, 0.25)"
+                spotlightColor="rgba(7, 148, 164, 0.16)"
                 className="dashboard-card"
               >
                 <div className="card-inner">

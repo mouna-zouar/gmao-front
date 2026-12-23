@@ -6,6 +6,7 @@ import { Badge, ConfirmModal, Modale } from '../../commun';
 import { dateCourte } from './equipementLibelles';
 import { t } from '../../../i18n';
 import './EquipementPreventif.css';
+import './EquipementArticles.css';
 
 const URGENCES = { 1: 'Faible', 2: 'Normale', 3: 'Haute', 4: 'Critique' };
 
@@ -214,8 +215,11 @@ export default function EquipementPreventif({ equipementId, peutModifier = true,
   };
 
   const action = peutModifier ? (
-    <button type="button" className="eq-lien" onClick={() => setAjout(true)}>
-      <Plus size={15} /> {t('Ajouter une maintenance préventive')}
+    // <button type="button" className="eq-lien" onClick={() => setAjout(true)}>
+    //   <Plus size={15} /> {t('Ajouter une maintenance préventive')}
+    // </button>
+    <button type="button" className="eqa-btn eqa-btn--plein" onClick={() => setAjout(true)}>
+      <Plus size={16} aria-hidden="true" /> {t('Ajouter une maintenance préventive')}
     </button>
   ) : null;
 

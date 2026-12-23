@@ -4,3 +4,9 @@
 .pvues-chargement, .pvues-vide { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 60px 20px; color: #64748b; }
 .pvues-tourne { animation: pvuesTourne 0.9s linear infinite; }
 @keyframes pvuesTourne { to { transform: rotate(360deg); } }
+.pvues-onglets:has(.pvues-outils:not(:empty)) { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pvues-onglets:has(.pvues-outils:not(:empty)) > :first-child { flex: 1 1 auto; min-width: 0; }
+.pvues-outils:empty { display: none; }
+.pvues-outils { margin-inline-start: auto; }
+.pvues-onglets:has(.pvues-outils:not(:empty)) { margin: 10px 24px 0; padding: 6px 8px; border: 1px solid #e6ebf0; border-radius: 16px; background: #fff; box-shadow: 0 6px 20px -14px rgba(15, 23, 42, .28); }
+.pvues-onglets:has(.pvues-outils:not(:empty)) > :first-child { border: 0; background: none; box-shadow: none; padding: 0; margin: 0; }

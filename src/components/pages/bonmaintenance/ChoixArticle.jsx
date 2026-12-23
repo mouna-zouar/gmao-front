@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Package, Search, X, ArrowDownAZ, ArrowDown01, Lock } from 'lucide-react';
+import { Package, Search, X, ArrowDownAZ, ArrowDown01, Lock, Check, Plus, ClipboardList } from 'lucide-react';
 import { obtenirDepots } from '../../../store/referentiels';
 // import prestataireArticleService from '../../../services/prestataireArticleService';
 import { t, locale } from '../../../i18n';
@@ -70,7 +70,15 @@ export function ChampArticle({ article, onOuvrir, onRetirer, documents }) {
   );
 }
 
-export default function ChoixArticle({ ouvert, articles, valeur, onChoisir, onFermer }) {
+export default function ChoixArticle({ ouvert, articles, valeur, onChoisir, onFermer, onChoisirPlusieurs, onExprimerBesoin }) {
+  const [coches, setCoches] = useState({});
+  const nbCoches = Object.keys(coches).length;
+  const basculer = (a) => setCoches((c) => {
+    const k = String(a.id);
+    const n = { ...c };
+    if (n[k]) delete n[k]; else n[k] = a;
+    return n;
+  });
   const [depots, setDepots] = useState([]);
   const [recherche, setRecherche] = useState('');
   // const [depot, setDepot] = useState(depotParDefaut != null ? String(depotParDefaut) : '');
@@ -178,11 +186,12 @@ export default function ChoixArticle({ ouvert, articles, valeur, onChoisir, onFe
           <p className="cha-vide">{t('Aucun article ne correspond')}</p>
         ) : affiches.map((a) => {
           const etat = etatStock(a);
-          const choisi = String(valeur) === String(a.id);
+          const choisi = onChoisirPlusieurs ? Boolean(coches[String(a.id)]) : String(valeur) === String(a.id);
           return (
             <button key={a.id} type="button" role="option" aria-selected={choisi}
-              className={`cha-article ${choisi ? 'is-choisi' : ''}`} onClick={() => onChoisir(a)}>
-              <span className="cha-article__nom">
+              className={`cha-article ${choisi ? 'is-choisi' : ''}`} onClick={() => (onChoisirPlusieurs ? basculer(a) : onChoisir(a))}>
+              <span className={`cha-article__nom ${onChoisirPlusieurs ? 'cha-article__nom--case' : ''}`}>
+                {onChoisirPlusieurs && <span className={`cha-case ${choisi ? 'is-coche' : ''}`} aria-hidden="true">{choisi && <Check size={12} strokeWidth={3} />}</span>}
                 {a.designation || `#${a.id}`}
                 {a.emplacement && <small>{t('Emplacement {e}', { e: a.emplacement })}</small>}
               </span>
@@ -202,6 +211,23 @@ export default function ChoixArticle({ ouvert, articles, valeur, onChoisir, onFe
           ? t('{n} articles affichés sur {total} : précisez la recherche', { n: affiches.length, total: liste.length })
           : t('{n} article(s)', { n: liste.length })}
       </p>
+      {onExprimerBesoin && (
+        <div className="cha-besoin">
+          <span>{t('L’article n’est pas dans le dépôt ou n’existe pas encore ?')}</span>
+          <button type="button" className="cha-besoin__bouton" onClick={onExprimerBesoin}>
+            <ClipboardList size={15} aria-hidden="true" /> {t('Exprimer un besoin')}
+          </button>
+        </div>
+      )}
+      {onChoisirPlusieurs && nbCoches > 0 && (
+        <div className="cha-selection">
+          <span>{t('{n} article(s) sélectionné(s)', { n: nbCoches })}</span>
+          <button type="button" className="cha-lien" onClick={() => setCoches({})}>{t('Tout désélectionner')}</button>
+          <button type="button" className="cha-selection__ajouter" onClick={() => { onChoisirPlusieurs(Object.values(coches)); setCoches({}); }}>
+            <Plus size={15} aria-hidden="true" /> {t('Ajouter ({n})', { n: nbCoches })}
+          </button>
+        </div>
+      )}
     </section>
   );
 }

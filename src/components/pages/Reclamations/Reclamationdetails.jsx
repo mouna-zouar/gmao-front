@@ -33,11 +33,13 @@ import {
   Lock,
   
   Inbox,
-  ClipboardCheck,
+  // ClipboardCheck,
   MapPin,
   MessageCircle,
   PanelLeftClose,
   PanelLeftOpen,
+  X,
+  Minus,
 } from 'lucide-react';
 import { useCarteLieux } from '../../ui/FiltreLieu/FiltreLieu';
 import { cheminLieu, lieuDeLigne } from '../../../services/lieuxCache';
@@ -650,29 +652,51 @@ export default function ReclamationDetails({
         );
       default:
         return (
-          <>
-            <p className="rcz-description">{reclamation.description || t("Aucune description n’a été saisie.")}</p>
+          <div className="bro rcz-signalement">
+            {/* <p className="rcz-description">{reclamation.description || t("Aucune description n’a été saisie.")}</p> */}
+            <p className="bro-description">{reclamation.description || <span className="bro-vide">{t("Aucune description n’a été saisie.")}</span>}</p>
+            {reclamation.codePanneCode && (
+              <span className="bro-panne"><Tag size={13} aria-hidden="true" /> {reclamation.codePanneCode}{reclamation.codePanneLibelle ? ` · ${t(reclamation.codePanneLibelle)}` : ''}</span>
+            )}
             <BlocDetection reclamation={reclamation} />
             {reclamation.etat === ETAT.ANNULEE && (reclamation.motifAnnulation || reclamation.motifRejet) && (
               <p className="rcz-rejet"><AlertTriangle size={15} /> <span><strong>{t("Motif d’annulation")} :</strong> {reclamation.motifAnnulation || reclamation.motifRejet}</span></p>
             )}
+            {/* {Array.isArray(reclamation.checklist) && reclamation.checklist.length > 0 && ( */}
+            {/* <details className="rcz-checklist" open> */}
+            {/* <summary> */}
+            {/* <ClipboardCheck size={15} /> {t("Vérifications faites par le demandeur")} */}
+            {/* <span className="rcz-checklist-compte">{reclamation.checklist.length}</span> */}
+            {/* </summary> */}
+            {/* <ul> */}
+            {/* {reclamation.checklist.map((c, i) => ( */}
+            {/* <li key={i}> */}
+            {/* <span>{c.question}</span> */}
+            {/* <strong className={`rcz-ck-rep rcz-ck-rep--${String(c.reponse || '').toLowerCase().replace(/\s+/g, '-')}`}>{t(c.reponse || '—')}</strong> */}
+            {/* </li> */}
+            {/* ))} */}
+            {/* </ul> */}
+            {/* </details> */}
+            {/* )} */}
             {Array.isArray(reclamation.checklist) && reclamation.checklist.length > 0 && (
-              <details className="rcz-checklist" open>
-                <summary>
-                  <ClipboardCheck size={15} /> {t("Vérifications faites par le demandeur")}
-                  <span className="rcz-checklist-compte">{reclamation.checklist.length}</span>
-                </summary>
+              <section className="bro-verifs">
+                <h4>{t("Vérifications faites par le demandeur")}</h4>
                 <ul>
-                  {reclamation.checklist.map((c, i) => (
-                    <li key={i}>
-                      <span>{c.question}</span>
-                      <strong className={`rcz-ck-rep rcz-ck-rep--${String(c.reponse || '').toLowerCase().replace(/\s+/g, '-')}`}>{t(c.reponse || '—')}</strong>
-                    </li>
-                  ))}
+                  {reclamation.checklist.map((c, i) => {
+                    const ton = c.reponse === 'Oui' ? 'oui' : c.reponse === 'Non' ? 'non' : 'na';
+                    const Icone = ton === 'oui' ? Check : ton === 'non' ? X : Minus;
+                    return (
+                      <li key={i}>
+                        <span className={`bro-verif-icone bro-verif-icone--${ton}`}><Icone size={12} strokeWidth={3} aria-hidden="true" /></span>
+                        <span className="bro-verif-q">{t(c.question)}</span>
+                        <span className={`bro-verif-r bro-verif-r--${ton}`}>{t(c.reponse || '—')}</span>
+                      </li>
+                    );
+                  })}
                 </ul>
-              </details>
+              </section>
             )}
-          </>
+          </div>
         );
     }
   };

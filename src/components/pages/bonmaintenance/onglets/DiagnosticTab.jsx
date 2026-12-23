@@ -22,6 +22,7 @@ import {
   PanelHeader,
   FicheEquipement,
   EquipementDuBon,
+  BarreActionsLigne,
 } from '../BmdCommun';
 import bonMaintenanceIntervenantService from '../../../../services/bonMaintenanceIntervenantService';
 import bonMaintenancePieceImmoService from '../../../../services/Bonmaintenancepieceimmoservice';
@@ -36,6 +37,7 @@ import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { equipementsAvec } from '../equipementsComplets';
 import { t } from '../../../../i18n';
 import { Modale } from '../../../commun';
+import authService from '../../../../services/Authservice';
 
 const GRAVITE_TONE = { 1: 'blue', 2: 'amber', 3: 'red' };
 
@@ -56,6 +58,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
   const [form, setForm] = useState(emptyDiagnosticForm);
   const [lastPersonnelId, setLastPersonnelId] = useState('');
   const [selectedId, setSelectedId] = useState(null);
+  const [ligneChoisieId, setLigneChoisieId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [erreurs, setErreurs] = useState({});
   const [articles, setArticles] = useState([]);
@@ -69,11 +72,18 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
   const [immoQteDisponible, setImmoQteDisponible] = useState(null);
   const [checkingImmoQte, setCheckingImmoQte] = useState(false);
 
+  const technicienConnecte = () => {
+    const u = authService.getCurrentUser();
+    const id = u?.personnelId ?? u?.personnel?.id ?? u?.userId ?? null;
+    return id != null && personnels.some((p) => String(p.id) === String(id)) ? String(id) : '';
+  };
+
   const openForm = () => {
     setForm({
       ...emptyDiagnosticForm,
       lotArticleImmobilistationId: defaultLotArticleImmobilistationId != null ? String(defaultLotArticleImmobilistationId) : '',
-      personnelId: lastPersonnelId,
+      // personnelId: lastPersonnelId,
+      personnelId: lastPersonnelId || technicienConnecte(),
     });
     setEditingId(null);
     setErreurs({});
@@ -116,6 +126,12 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
 
   useEffect(() => { load(); }, [bonMaintenanceId]);
   useEffect(() => { if (autoOpenForm) openForm(); }, []); 
+  const [personnelsVus, setPersonnelsVus] = useState(personnels);
+  if (personnelsVus !== personnels) {
+    setPersonnelsVus(personnels);
+    const moi = showForm && !editingId && form.personnelId === '' ? technicienConnecte() : '';
+    if (moi) setForm({ ...form, personnelId: moi });
+  }
 
   useEffect(() => {
     if (!form.lotArticleImmobilistationId) {
@@ -350,15 +366,19 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
     <div>
       <PanelHeader
         titre={t("Diagnostics")}
+        sansTitre
         count={diagnostics.length}
         showForm={showForm}
         onToggle={() => (showForm ? fermerForm() : openForm())}
         labelAjout="Ajouter un diagnostic"
+        barreActions={<BarreActionsLigne ligne={diagnostics.find((x) => x.id === ligneChoisieId)} onVoir={(d) => setSelectedId(d.id)} onModifier={startEdit}
+          onSupprimer={(l) => { setLigneChoisieId(null); handleDelete(l.id); }} />}
       />
 
-      <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Stethoscope}
-        titre={editingId ? t("Modifier : diagnostic") : t("Ajouter : diagnostic")}>
+      {/* <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Stethoscope}
+        titre={editingId ? t("Modifier : diagnostic") : t("Ajouter : diagnostic")}> */}
       {showForm && (
+      <div className="bmd-tache-page">
         <BmfFormulaire
           // titre={editingId ? t("Modifier le diagnostic") : t("Nouveau diagnostic")}
           intro={t("Décrivez la panne en deux étapes. Seuls les champs marqués d’un astérisque (*) sont obligatoires : la gravité et la cause probable.")}
@@ -474,11 +494,15 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
 
           <BmfActions enregistrement={saving} label={editingId ? t("Enregistrer les modifications") : t("Enregistrer le diagnostic")} onAnnuler={fermerForm} />
         </BmfFormulaire>
+      </div>
       )}
-      </Modale>
+      {/* </Modale> */}
 
+      {!showForm && (
       <BmdDataTable
-        onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        // onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        selection={ligneChoisieId}
+        onSelection={setLigneChoisieId}
         columns={colonnes}
         rows={diagnostics}
         loading={loading}
@@ -487,6 +511,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
         searchPlaceholder={t("Filtrer par technicien, cause, équipement...")}
         getSearchText={(d) => [d.personnelNom, d.causeProbable, d.observations, libelleImmo(d.lotArticleImmobilistationId)].join(' ')}
       />
+      )}
       <Modale ouvert={!!selected} onFermer={() => setSelectedId(null)} taille="lg" className="bmd-modale-sous bmd-modale-detail"
         icone={Stethoscope} titre={t("Détail : diagnostic")}>
         {detailJsx}

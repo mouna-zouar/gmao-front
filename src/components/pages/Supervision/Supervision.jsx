@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import {
   BellRing, Cable, ChevronDown, Clock, Info, LoaderCircle, MonitorDot, Network, RadioTower, RefreshCw, ServerCog, TriangleAlert, Wifi, WifiOff,
 } from 'lucide-react';
@@ -424,76 +425,119 @@ function GraphiqueCourbes({ series, debut, fin, couleurs }) {
   );
 }
 
-function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
-  const [ref, w] = useLargeur();
-  const [bulle, setBulle] = useState(null);
-  const nomL = Math.min(190, Math.max(110, w * 0.26));
-  const tauxL = 64;
-  const iw = Math.max(0, w - nomL - tauxL - 12);
-  const x = (v) => ((v - debut) / (fin - debut)) * iw;
-  const { ticks, format } = graduationsTemps(debut, fin, iw);
-
-  const montrer = (e, titre, lignesBulle) => {
-    const r = ref.current.getBoundingClientRect();
-    const px = e.clientX - r.left;
-    setBulle({ x: px, y: e.clientY - r.top + 10, aGauche: px > w * 0.6, titre, lignes: lignesBulle });
-  };
-
+function AnneauxDisponibilite({ lignes, onOuvrir }) {
+  const r = 30;
+  const c = 2 * Math.PI * r;
   return (
-    <div className="sv-frise" ref={ref} onMouseLeave={() => setBulle(null)}>
-      {lignes.map((l) => (
-        <div className="sv-frise__ligne" key={l.equipementId}>
-          <button type="button" className="sv-frise__nom" style={{ width: nomL }} onClick={() => onOuvrir(l.equipementId)} title={l.nom}>
-            {l.horsLigneMaintenant
-              ? <WifiOff size={13} className="sv-ko" aria-label={t('Hors ligne')} />
-              : l.testee === false
-                ? <Wifi size={13} className="sv-neutre" aria-label={t('Pas encore testé')} />
-                : <Wifi size={13} className="sv-ok" aria-label={t('En ligne')} />}
-            <span>{l.nom}</span>
-          </button>
-          <div className={`sv-frise__barre${l.testee === false ? ' sv-frise__barre--non-teste' : ''}`} style={{ width: iw }} dir="ltr"
-            onMouseMove={(e) => {
-              if (e.target.dataset.coupure) return;
-              montrer(e, l.nom, l.testee === false ? [{ label: t('Disponibilité'), valeur: t('Pas encore testé') }] : [
-                { couleur: PLEIN.vert, label: t('En ligne'), valeur: `${nombre(l.tauxPct, 1)} %` },
-                { label: t('Hors ligne'), valeur: l.minutesHorsLigne ? duree(l.minutesHorsLigne) : t('aucune coupure') },
-                ...(l.adresseIp ? [{ label: t('Adresse IP'), valeur: l.adresseIp }] : []),
-              ]);
-            }}>
-            {l.coupures.map((c, i) => {
-              const a = ms(c.debut);
-              const b = ms(c.fin);
-              return (
-                <span key={i} className="sv-frise__coupure" data-coupure="1"
-                  style={{ left: x(a), width: Math.max(2, x(b) - x(a)) }}
-                  onMouseMove={(e) => montrer(e, `${l.nom} — ${t('Hors ligne')}`, [
-                    { couleur: PLEIN.rouge, label: t('Début'), valeur: dateHeureCourte(a) },
-                    { label: t('Fin'), valeur: b >= fin - MIN ? t('en cours') : dateHeureCourte(b) },
-                    { label: t('Durée'), valeur: duree((b - a) / MIN) },
-                  ])} />
-              );
-            })}
-          </div>
-          {l.testee === false ? (
-            <span className="sv-frise__taux" data-ton="neutre" title={t('Pas encore testé')}>—</span>
-          ) : (
-            <span className="sv-frise__taux" data-ton={l.tauxPct >= 99.5 ? 'succes' : l.tauxPct >= 95 ? 'attention' : 'danger'}>
-              {nombre(l.tauxPct, 1)} %
-            </span>
-          )}
-        </div>
-      ))}
-      <div className="sv-frise__axe" style={{ marginInlineStart: nomL, width: iw }} dir="ltr">
-        {ticks.map((v) => <span key={v} style={{ left: x(v) }}>{format(v)}</span>)}
-      </div>
-      <ul className="sv-legende">
-        <li><span className="sv-legende__marque" style={{ background: PLEIN.vert }} /><Wifi size={12} aria-hidden="true" />{t('En ligne')}</li>
-        <li><span className="sv-legende__marque" style={{ background: PLEIN.rouge }} /><WifiOff size={12} aria-hidden="true" />{t('Hors ligne')}</li>
-      </ul>
-      <Bulle bulle={bulle} />
-    </div>
+    <ul className="sv-anneaux">
+      {lignes.map((l) => {
+        const teste = l.testee !== false;
+        const pct = teste ? Math.max(0, Math.min(100, Number(l.tauxPct) || 0)) : 0;
+        const ton = !teste ? 'neutre' : l.horsLigneMaintenant || pct < 95 ? 'danger' : pct < 99.5 ? 'attention' : 'succes';
+        const nbCoupures = l.coupures?.length || 0;
+        return (
+          <li key={l.equipementId}>
+            <button type="button" className={`sv-anneau sv-anneau--${ton}`} onClick={() => onOuvrir(l.equipementId)} title={l.nom}>
+              <span className="sv-anneau__cercle">
+                <svg viewBox="0 0 76 76" aria-hidden="true">
+                  <circle cx="38" cy="38" r={r} className="sv-anneau__fond" />
+                  {teste && (
+                    <circle cx="38" cy="38" r={r} className="sv-anneau__arc" strokeDasharray={c}
+                      style={{ '--fin': c * (1 - pct / 100), '--plein': c }} transform="rotate(-90 38 38)" />
+                  )}
+                </svg>
+                <b>{teste ? `${nombre(pct, pct === 100 ? 0 : 1)} %` : '—'}</b>
+              </span>
+              <span className="sv-anneau__nom">
+                {l.horsLigneMaintenant
+                  ? <WifiOff size={13} className="sv-ko" aria-label={t('Hors ligne')} />
+                  : teste ? <Wifi size={13} className="sv-ok" aria-label={t('En ligne')} />
+                    : <Wifi size={13} className="sv-neutre" aria-label={t('Pas encore testé')} />}
+                <span>{l.nom}</span>
+              </span>
+              <span className="sv-anneau__sous">
+                {!teste ? t('Pas encore testé')
+                  : nbCoupures ? t('{n} coupure(s) · {d}', { n: nbCoupures, d: duree(l.minutesHorsLigne || 0) })
+                    : t('aucune coupure')}
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
+
+// function FriseDisponibilite({ lignes, debut, fin, onOuvrir }) {
+//   const [ref, w] = useLargeur();
+//   const [bulle, setBulle] = useState(null);
+//   const nomL = Math.min(190, Math.max(110, w * 0.26));
+//   const tauxL = 64;
+//   const iw = Math.max(0, w - nomL - tauxL - 12);
+//   const x = (v) => ((v - debut) / (fin - debut)) * iw;
+//   const { ticks, format } = graduationsTemps(debut, fin, iw);
+
+//   const montrer = (e, titre, lignesBulle) => {
+//     const r = ref.current.getBoundingClientRect();
+//     const px = e.clientX - r.left;
+//     setBulle({ x: px, y: e.clientY - r.top + 10, aGauche: px > w * 0.6, titre, lignes: lignesBulle });
+//   };
+
+//   return (
+//     <div className="sv-frise" ref={ref} onMouseLeave={() => setBulle(null)}>
+//       {lignes.map((l) => (
+//         <div className="sv-frise__ligne" key={l.equipementId}>
+//           <button type="button" className="sv-frise__nom" style={{ width: nomL }} onClick={() => onOuvrir(l.equipementId)} title={l.nom}>
+//             {l.horsLigneMaintenant
+//               ? <WifiOff size={13} className="sv-ko" aria-label={t('Hors ligne')} />
+//               : l.testee === false
+//                 ? <Wifi size={13} className="sv-neutre" aria-label={t('Pas encore testé')} />
+//                 : <Wifi size={13} className="sv-ok" aria-label={t('En ligne')} />}
+//             <span>{l.nom}</span>
+//           </button>
+//           <div className={`sv-frise__barre${l.testee === false ? ' sv-frise__barre--non-teste' : ''}`} style={{ width: iw }} dir="ltr"
+//             onMouseMove={(e) => {
+//               if (e.target.dataset.coupure) return;
+//               montrer(e, l.nom, l.testee === false ? [{ label: t('Disponibilité'), valeur: t('Pas encore testé') }] : [
+//                 { couleur: PLEIN.vert, label: t('En ligne'), valeur: `${nombre(l.tauxPct, 1)} %` },
+//                 { label: t('Hors ligne'), valeur: l.minutesHorsLigne ? duree(l.minutesHorsLigne) : t('aucune coupure') },
+//                 ...(l.adresseIp ? [{ label: t('Adresse IP'), valeur: l.adresseIp }] : []),
+//               ]);
+//             }}>
+//             {l.coupures.map((c, i) => {
+//               const a = ms(c.debut);
+//               const b = ms(c.fin);
+//               return (
+//                 <span key={i} className="sv-frise__coupure" data-coupure="1"
+//                   style={{ left: x(a), width: Math.max(2, x(b) - x(a)) }}
+//                   onMouseMove={(e) => montrer(e, `${l.nom} — ${t('Hors ligne')}`, [
+//                     { couleur: PLEIN.rouge, label: t('Début'), valeur: dateHeureCourte(a) },
+//                     { label: t('Fin'), valeur: b >= fin - MIN ? t('en cours') : dateHeureCourte(b) },
+//                     { label: t('Durée'), valeur: duree((b - a) / MIN) },
+//                   ])} />
+//               );
+//             })}
+//           </div>
+//           {l.testee === false ? (
+//             <span className="sv-frise__taux" data-ton="neutre" title={t('Pas encore testé')}>—</span>
+//           ) : (
+//             <span className="sv-frise__taux" data-ton={l.tauxPct >= 99.5 ? 'succes' : l.tauxPct >= 95 ? 'attention' : 'danger'}>
+//               {nombre(l.tauxPct, 1)} %
+//             </span>
+//           )}
+//         </div>
+//       ))}
+//       <div className="sv-frise__axe" style={{ marginInlineStart: nomL, width: iw }} dir="ltr">
+//         {ticks.map((v) => <span key={v} style={{ left: x(v) }}>{format(v)}</span>)}
+//       </div>
+//       <ul className="sv-legende">
+//         <li><span className="sv-legende__marque" style={{ background: PLEIN.vert }} /><Wifi size={12} aria-hidden="true" />{t('En ligne')}</li>
+//         <li><span className="sv-legende__marque" style={{ background: PLEIN.rouge }} /><WifiOff size={12} aria-hidden="true" />{t('Hors ligne')}</li>
+//       </ul>
+//       <Bulle bulle={bulle} />
+//     </div>
+//   );
+// }
 
 function Classement({ lignes, onOuvrir }) {
   const max = Math.max(1, ...lignes.map((l) => l.nombre));
@@ -519,6 +563,7 @@ function Classement({ lignes, onOuvrir }) {
 
 export default function Supervision() {
   const navigate = useNavigate();
+  const [emplacementOutils] = useState(() => (typeof document !== 'undefined' ? document.getElementById('pvues-outils') : null));
   const [heures, setHeures] = useState(() => lire(CLE_PERIODE, 24, PERIODES));
   const [auto, setAuto] = useState(() => lire(CLE_AUTO, 60, RAFRAICHISSEMENTS));
   const [donnees, setDonnees] = useState(null);
@@ -650,43 +695,47 @@ export default function Supervision() {
     );
   };
 
-  return (
-    <div className="tb-container sv-page sv-v2">
-      <div className="rv2-haut">
-        <nav className="rv2-onglets" role="tablist" aria-label={t('Période')}>
-          {PERIODES.map((p) => (
-            <button key={p.cle} type="button" role="tab" aria-selected={heures === p.cle}
-              className={`rv2-onglet ${heures === p.cle ? 'is-actif' : ''}`}
-              onClick={() => { setHeures(p.cle); ecrire(CLE_PERIODE, p.cle); }}>
-              {p.cle === heures && <Clock size={14} aria-hidden="true" />}{t(p.label)}
-            </button>
-          ))}
-        </nav>
-        <div className="rv2-haut__droite">
-          {majLe && (
-            <span className="sv-maj" title={pret ? `${dateHeureCourte(debut)} → ${dateHeureCourte(fin)}` : undefined}>
-              <span className={`sv-maj__point ${auto ? 'is-live' : ''}`} aria-hidden="true" />
-              {t('Mis à jour à {h}', { h: new Date(majLe).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })}
-            </span>
-          )}
-          <label className="sv-auto" title={t('Rafraîchissement automatique')}>
-            <RefreshCw size={14} aria-hidden="true" />
-            <span className="vl-sr">{t('Rafraîchissement automatique')}</span>
-            <select value={auto} onChange={(e) => { const v = Number(e.target.value); setAuto(v); ecrire(CLE_AUTO, v); }}>
-              {RAFRAICHISSEMENTS.map((r) => <option key={r.cle} value={r.cle}>{t(r.label)}</option>)}
-            </select>
-          </label>
-          <button type="button" className={`rv2-btn sv-btn-alertes ${nbAlertes > 0 ? 'is-actif' : ''}`} onClick={() => setAlertesOuvert(true)}
-            title={t('Alertes SNMP, Syslog et coupures réseau')}>
-            <RadioTower size={14} aria-hidden="true" /> {t('Alertes machines')}
-            {nbAlertes > 0 && <span className="sv-btn-alertes__badge" aria-label={t('{n} à traiter', { n: nbAlertes })}>{nbAlertes > 99 ? '99+' : nbAlertes}</span>}
+  const barreHaut = (
+    <div className="rv2-haut">
+      <nav className="rv2-onglets" role="tablist" aria-label={t('Période')}>
+        {PERIODES.map((p) => (
+          <button key={p.cle} type="button" role="tab" aria-selected={heures === p.cle}
+            className={`rv2-onglet ${heures === p.cle ? 'is-actif' : ''}`}
+            onClick={() => { setHeures(p.cle); ecrire(CLE_PERIODE, p.cle); }}>
+            {p.cle === heures && <Clock size={14} aria-hidden="true" />}{t(p.label)}
           </button>
-          <button type="button" className="rv2-btn" onClick={charger} disabled={chargement}>
-            {chargement ? <LoaderCircle size={14} className="tb-tourne" aria-hidden="true" /> : <RefreshCw size={14} strokeWidth={2.4} aria-hidden="true" />}
-            {t('Rafraîchir')}
-          </button>
-        </div>
+        ))}
+      </nav>
+      <div className="rv2-haut__droite">
+        {majLe && (
+          <span className="sv-maj" title={pret ? `${dateHeureCourte(debut)} → ${dateHeureCourte(fin)}` : undefined}>
+            <span className={`sv-maj__point ${auto ? 'is-live' : ''}`} aria-hidden="true" />
+            {t('Mis à jour à {h}', { h: new Date(majLe).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })}
+          </span>
+        )}
+        <label className="sv-auto" title={t('Rafraîchissement automatique')}>
+          <RefreshCw size={14} aria-hidden="true" />
+          <span className="vl-sr">{t('Rafraîchissement automatique')}</span>
+          <select value={auto} onChange={(e) => { const v = Number(e.target.value); setAuto(v); ecrire(CLE_AUTO, v); }}>
+            {RAFRAICHISSEMENTS.map((r) => <option key={r.cle} value={r.cle}>{t(r.label)}</option>)}
+          </select>
+        </label>
+        <button type="button" className={`rv2-btn sv-btn-alertes ${nbAlertes > 0 ? 'is-actif' : ''}`} onClick={() => setAlertesOuvert(true)}
+          title={t('Alertes SNMP, Syslog et coupures réseau')}>
+          <RadioTower size={14} aria-hidden="true" /> {t('Alertes machines')}
+          {nbAlertes > 0 && <span className="sv-btn-alertes__badge" aria-label={t('{n} à traiter', { n: nbAlertes })}>{nbAlertes > 99 ? '99+' : nbAlertes}</span>}
+        </button>
+        <button type="button" className="rv2-btn" onClick={charger} disabled={chargement}>
+          {chargement ? <LoaderCircle size={14} className="tb-tourne" aria-hidden="true" /> : <RefreshCw size={14} strokeWidth={2.4} aria-hidden="true" />}
+          {t('Rafraîchir')}
+        </button>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="tb-container sv-page sv-v2 tbd-neo sv-neo">
+      {emplacementOutils ? createPortal(<div className="sv-neo sv-outils-haut">{barreHaut}</div>, emplacementOutils) : barreHaut}
       {erreur && <p className="tb-message tb-message--erreur">{erreur}</p>}
       {!donnees && !erreur && <div className="tb-chargement">{t('Chargement…')}</div>}
 
@@ -720,10 +769,17 @@ export default function Supervision() {
 
           {/* graphiques sans donnée sur la période : cachés, le panneau voisin prend la largeur */}
           {avecAlertes && (
-            <Panneau className="sv-l8" titre={t('Alertes reçues')}
+            <Panneau className={avecDispo ? 'sv-l6' : 'sv-l8'} titre={t('Alertes reçues')}
               aide={t('Alertes des machines (SNMP, Syslog, agents, surveillance réseau) reçues sur la période, par niveau.')}
               meta={t('par tranche de {d}', { d: duree(donnees.periode.pasAlertesMinutes) })}>
               <GraphiqueAlertes tranches={tranches} debut={debut} fin={fin} pasMinutes={donnees.periode.pasAlertesMinutes} />
+            </Panneau>
+          )}
+          {avecDispo && (
+            <Panneau className={avecAlertes ? 'sv-l6' : avecClassement ? 'sv-l8' : 'sv-l12'} titre={t('Disponibilité réseau')}
+              aide={t('Coupures constatées par la surveillance réseau et les agents, pour les équipements avec une adresse IP. Les moins disponibles en premier.')}
+              meta={t('{n} équipement(s)', { n: donnees.disponibilite.length })} corpsClass="sv-defile">
+              <AnneauxDisponibilite lignes={donnees.disponibilite} onOuvrir={ouvrir} />
             </Panneau>
           )}
 {/* Déplacé dans Paramétrages › Connexion des équipements :
@@ -776,15 +832,8 @@ export default function Supervision() {
             </Panneau>
           ))}
 
-          {avecDispo && (
-            <Panneau className={avecClassement ? 'sv-l8' : 'sv-l12'} titre={t('Disponibilité réseau')}
-              aide={t('Coupures constatées par la surveillance réseau et les agents, pour les équipements avec une adresse IP. Les moins disponibles en premier.')}
-              meta={t('{n} équipement(s)', { n: donnees.disponibilite.length })} corpsClass="sv-defile">
-              <FriseDisponibilite lignes={donnees.disponibilite} debut={debut} fin={fin} onOuvrir={ouvrir} />
-            </Panneau>
-          )}
           {avecClassement && (
-            <Panneau className={avecDispo ? 'sv-l4' : 'sv-l12'} titre={t('Équipements les plus en alerte')} aide={t('Nombre d’alertes reçues sur la période, répétitions comprises.')}>
+            <Panneau className={avecDispo && !avecAlertes ? 'sv-l4' : 'sv-l12'} titre={t('Équipements les plus en alerte')} aide={t('Nombre d’alertes reçues sur la période, répétitions comprises.')}>
               <Classement lignes={donnees.classement} onOuvrir={ouvrir} />
             </Panneau>
           )}

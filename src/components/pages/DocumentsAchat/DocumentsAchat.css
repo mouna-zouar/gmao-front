@@ -3,6 +3,7 @@
 .dac-type::before { content: ''; width: 8px; height: 8px; border-radius: 50%; }
 .dac-type--commande::before { background: var(--g-brand-500); }
 .dac-type--demande::before { background: var(--g-parc-500); }
+.dac-type--besoin::before { background: #d97706; }
 .dac-lien {
   display: inline; padding: 0; border: 0; background: none; text-align: start; font: inherit; color: var(--g-brand-700); cursor: pointer;
 }

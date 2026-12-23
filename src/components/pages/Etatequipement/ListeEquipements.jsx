@@ -8,7 +8,8 @@ import { PageListe, Badge } from '../../commun';
 import MenuPlus from '../../commun/MenuPlus';
 import equipementService from '../../../services/equipementService';
 import etatEquipementService from '../../../services/Etatequipementservice';
-import { commePage, lireRequete, obtenirEquipements, obtenirReferentiel, obtenirServices } from '../../../store/referentiels';
+// import { commePage, lireRequete, obtenirEquipements, obtenirReferentiel, obtenirServices } from '../../../store/referentiels';
+import { commePage, obtenirEquipements, obtenirReferentiel, obtenirServices } from '../../../store/referentiels';
 import { CRITICITE_DEFAUT, CRITICITE_LABELS, criticiteHex } from '../../../constants/Criticite';
 import ScannerQR from '../Equipements/ScannerQR';
 import { etatConnexion } from '../Equipements/etatConnexion';
@@ -24,13 +25,13 @@ const ETATS = {
   EN_REPARATION: { label: 'En réparation', ton: 'bleu', icone: Wrench },
   HORS_SERVICE: { label: 'Hors service', ton: 'orange', icone: CirclePause },
 };
-const RISQUES = {
-  CRITIQUE: { label: 'Critique', ton: 'rouge' },
-  ELEVE: { label: 'Élevé', ton: 'orange' },
-  MODERE: { label: 'Modéré', ton: 'ambre' },
-  FAIBLE: { label: 'Faible', ton: 'vert' },
-};
-const dispoTon = (v) => (v == null ? 'gris' : v >= 95 ? 'vert' : v >= 80 ? 'ambre' : 'rouge');
+// const RISQUES = {
+  // CRITIQUE: { label: 'Critique', ton: 'rouge' },
+  // ELEVE: { label: 'Élevé', ton: 'orange' },
+  // MODERE: { label: 'Modéré', ton: 'ambre' },
+  // FAIBLE: { label: 'Faible', ton: 'vert' },
+// };
+// const dispoTon = (v) => (v == null ? 'gris' : v >= 95 ? 'vert' : v >= 80 ? 'ambre' : 'rouge');
 const joursDepuis = (iso) => {
   const d = iso ? new Date(iso) : null;
   return d && !Number.isNaN(d.getTime()) ? Math.max(0, Math.floor((Date.now() - d.getTime()) / 86400000)) : null;
@@ -52,8 +53,8 @@ export default function ListeEquipements({ onPreventifs, vues }) {
   const peutModifier = aDroit(DROITS.EQUIPEMENT_MODIFIER);
   const navigate = useNavigate();
   const [etats, setEtats] = useState([]);
-  const [dispos, setDispos] = useState({});
-  const [risques, setRisques] = useState({});
+  // const [dispos, setDispos] = useState({});
+  // const [risques, setRisques] = useState({});
   const [connexions, setConnexions] = useState({});
   const [liaisons, setLiaisons] = useState({});
   const [chargement, setChargement] = useState(true);
@@ -100,8 +101,8 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     } finally {
       setChargement(false);
     }
-    lireRequete('disponibilites', {}).then((d) => setDispos(parId(d))).catch((e) => console.error('[GMAO équipements] Disponibilité :', e));
-    lireRequete('risques', { limite: 1000 }).then((d) => setRisques(parId(d))).catch((e) => console.error('[GMAO équipements] Risques :', e));
+    // lireRequete('disponibilites', {}).then((d) => setDispos(parId(d))).catch((e) => console.error('[GMAO équipements] Disponibilité :', e));
+    // lireRequete('risques', { limite: 1000 }).then((d) => setRisques(parId(d))).catch((e) => console.error('[GMAO équipements] Risques :', e));
     obtenirReferentiel('connexionsEquipements').then((d) => setConnexions(parId(d))).catch((e) => console.error('[GMAO équipements] Adresses IP :', e));
     // liaisons d'agent, regroupées par équipement (colonne « Connexion »)
     liaisonAgentService.liste().then((liste) => {
@@ -255,30 +256,30 @@ export default function ListeEquipements({ onPreventifs, vues }) {
         return <span title={c.detail || undefined}><Badge ton={c.ton}>{c.label}</Badge></span>;
       },
     },
-    {
-      cle: 'dispo', label: 'Disponibilité', valeur: (e) => dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct ?? null,
-      texte: (e) => { const v = dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct; return v == null ? '' : `${v.toFixed(1)} %`; },
-      rendu: (e) => {
-        const v = dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct;
-        if (v == null) return <span className="cl-tiret">—</span>;
-        return (
-          <span className={`leq-dispo leq-ton--${dispoTon(v)}`} title={t('Taux de disponibilité sur les 12 derniers mois')}>
-            <b>{v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</b>
-            <span className="leq-jauge"><span style={{ width: `${Math.max(0, Math.min(100, v))}%` }} /></span>
-          </span>
-        );
-      },
-    },
-    {
-      cle: 'risque', label: 'Risque', valeur: (e) => risques[e.lotArticleImmobilistationId]?.scoreRisque ?? null,
-      texte: (e) => { const r = risques[e.lotArticleImmobilistationId]; return r ? `${r.scoreRisque} · ${t(RISQUES[r.niveauRisque]?.label || r.niveauRisque)}` : ''; },
-      rendu: (e) => {
-        const r = risques[e.lotArticleImmobilistationId];
-        if (!r) return <span className="cl-tiret">—</span>;
-        const d = RISQUES[r.niveauRisque] || { label: r.niveauRisque, ton: 'gris' };
-        return <Badge ton={d.ton}><b>{r.scoreRisque}</b> · {t(d.label)}</Badge>;
-      },
-    },
+    // {
+      // cle: 'dispo', label: 'Disponibilité', valeur: (e) => dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct ?? null,
+      // texte: (e) => { const v = dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct; return v == null ? '' : `${v.toFixed(1)} %`; },
+      // rendu: (e) => {
+        // const v = dispos[e.lotArticleImmobilistationId]?.tauxDisponibilitePct;
+        // if (v == null) return <span className="cl-tiret">—</span>;
+        // return (
+          // <span className={`leq-dispo leq-ton--${dispoTon(v)}`} title={t('Taux de disponibilité sur les 12 derniers mois')}>
+            // <b>{v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} %</b>
+            // <span className="leq-jauge"><span style={{ width: `${Math.max(0, Math.min(100, v))}%` }} /></span>
+          // </span>
+        // );
+      // },
+    // },
+    // {
+      // cle: 'risque', label: 'Risque', valeur: (e) => risques[e.lotArticleImmobilistationId]?.scoreRisque ?? null,
+      // texte: (e) => { const r = risques[e.lotArticleImmobilistationId]; return r ? `${r.scoreRisque} · ${t(RISQUES[r.niveauRisque]?.label || r.niveauRisque)}` : ''; },
+      // rendu: (e) => {
+        // const r = risques[e.lotArticleImmobilistationId];
+        // if (!r) return <span className="cl-tiret">—</span>;
+        // const d = RISQUES[r.niveauRisque] || { label: r.niveauRisque, ton: 'gris' };
+        // return <Badge ton={d.ton}><b>{r.scoreRisque}</b> · {t(d.label)}</Badge>;
+      // },
+    // },
     {
       cle: 'criticite', label: 'Criticité', filtre: 'liste', valeur: (e) => t(CRITICITE_LABELS[e.criticite || CRITICITE_DEFAUT]),
       // lecture seule dans la liste : la criticité se modifie dans la fiche de l'équipement
@@ -312,7 +313,8 @@ export default function ListeEquipements({ onPreventifs, vues }) {
         return <span title={titre}><Badge ton={ton}>{fin.toLocaleDateString(locale())}</Badge></span>;
       },
     },
-  ], [etiquettes, connexions, liaisons, dispos, risques, enregistrement, serviceDe, nomsServices, peutModifier, infos, navigate]); 
+  // ], [etiquettes, connexions, liaisons, dispos, risques, enregistrement, serviceDe, nomsServices, peutModifier, infos, navigate]);
+  ], [etiquettes, connexions, liaisons, enregistrement, serviceDe, nomsServices, peutModifier, infos, navigate]); 
   const colonnesPermises = peutEtiquettes ? colonnes : colonnes.filter((c) => c.cle !== 'etiquette');
 
 

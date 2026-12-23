@@ -1,5 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+// import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import {
   Activity, CircleDollarSign, LayoutDashboard, LoaderCircle,
@@ -17,9 +19,10 @@ import ActiviteTechniciens from './ActiviteTechniciens';
 import { t, locale } from '../../../i18n';
 import '../Supervision/Supervision.css';
 import './TableauDeBord.css';
-import FiltreLieu, { useCarteLieux } from '../../ui/FiltreLieu/FiltreLieu';
+// import FiltreLieu, { useCarteLieux } from '../../ui/FiltreLieu/FiltreLieu';
 import { lireRequete, lireRequeteEnCache } from '../../../store/referentiels';
 import { dateCalcul } from '../../commun/tableauPerso/outilsPerso';
+import { ColonnesGroupees } from '../../commun/tableauPerso/GraphiquesPerso';
 
 const SERIES = [
   { cle: 'reclamations', label: 'Réclamations reçues', couleur: '#0794a4' },
@@ -86,6 +89,31 @@ const heures = (h) => {
   if (h < 48) return t('{n} h', { n: nb(h, 1) });
   return t('{n} j', { n: nb(h / 24, 1) });
 };
+const SERIES_CREES_CLOTURES = [
+  { cle: 'crees', label: 'Créés', couleur: '#0794a4' },
+  { cle: 'clotures', label: 'Clôturés', couleur: '#2e3f5a' },
+];
+const ETATS_REC_SUIVI = [
+  { cle: 'ouvertes', label: 'Nouvelles', ton: 'bleu' },
+  { cle: 'enFile', label: 'En file', ton: 'ambre' },
+  { cle: 'enCours', label: 'En cours', ton: 'vert' },
+  { cle: 'enAttenteValidation', label: 'En attente de validation', ton: 'orange' },
+  { cle: 'resolues', label: 'Résolues', ton: 'teal' },
+];
+
+function MiniChiffres({ items }) {
+  return (
+    <dl className="tb-mini">
+      {items.map((x) => (
+        <div key={x.label} className={x.ton ? `tb-mini--${x.ton}` : ''}>
+          <dt>{x.label}</dt>
+          <dd>{x.valeur}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 const dateCourte = (iso, pas) => {
   const d = new Date(`${iso}T00:00:00`);
   if (pas === 'MOIS') return d.toLocaleDateString(locale(), { month: 'short', year: '2-digit' });
@@ -199,66 +227,66 @@ function GraphiqueCouts({ parMois }) {
   );
 }
 
-const tonPreventif = (v) => (v == null ? 'gris' : v >= 60 ? 'vert' : v >= 40 ? 'ambre' : 'rouge');
-const tonDispo = (v) => (v == null ? 'gris' : v >= 95 ? 'vert' : v >= 85 ? 'ambre' : 'rouge');
+// const tonPreventif = (v) => (v == null ? 'gris' : v >= 60 ? 'vert' : v >= 40 ? 'ambre' : 'rouge');
+// const tonDispo = (v) => (v == null ? 'gris' : v >= 95 ? 'vert' : v >= 85 ? 'ambre' : 'rouge');
 
-const GRAPHIQUES_SERVICES = [
-  { cle: 'nbBons', titre: 'Bons par service', format: (v) => nb(v), ton: () => 'teal' },
-  { cle: 'disponibilitePct', titre: 'Disponibilité', format: (v) => pct(v), ton: tonDispo, max: 100 },
-  { cle: 'partPreventifPct', titre: 'Part de préventif', format: (v) => pct(v), ton: tonPreventif, max: 100 },
-  { cle: 'delaiInterventionHeures', titre: 'Délai d’intervention', format: (v) => heures(v), ton: () => 'bleu' },
-];
+// const GRAPHIQUES_SERVICES = [
+//   { cle: 'nbBons', titre: 'Bons par service', format: (v) => nb(v), ton: () => 'teal' },
+//   { cle: 'disponibilitePct', titre: 'Disponibilité', format: (v) => pct(v), ton: tonDispo, max: 100 },
+//   { cle: 'partPreventifPct', titre: 'Part de préventif', format: (v) => pct(v), ton: tonPreventif, max: 100 },
+//   { cle: 'delaiInterventionHeures', titre: 'Délai d’intervention', format: (v) => heures(v), ton: () => 'bleu' },
+// ];
 
-function BulleService({ l }) {
-  const lignes = [
-    ['Bons', nb(l.nbBons)], ['Préventif / curatif', pct(l.partPreventifPct)], ['Délai d’intervention', heures(l.delaiInterventionHeures)],
-    ['MTBF', heures(l.mtbfHeures)], ['MTTR', heures(l.mttrHeures)], ['Disponibilité', pct(l.disponibilitePct)],
-  ];
-  return (
-    <div className="tb-svc-bulle" role="tooltip">
-      <strong dir="auto">{t(l.libelle)}</strong>
-      <dl>{lignes.map(([k, v]) => <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>)}</dl>
-    </div>
-  );
-}
+// function BulleService({ l }) {
+//   const lignes = [
+//     ['Bons', nb(l.nbBons)], ['Préventif / curatif', pct(l.partPreventifPct)], ['Délai d’intervention', heures(l.delaiInterventionHeures)],
+//     ['MTBF', heures(l.mtbfHeures)], ['MTTR', heures(l.mttrHeures)], ['Disponibilité', pct(l.disponibilitePct)],
+//   ];
+//   return (
+//     <div className="tb-svc-bulle" role="tooltip">
+//       <strong dir="auto">{t(l.libelle)}</strong>
+//       <dl>{lignes.map(([k, v]) => <Fragment key={k}><dt>{t(k)}</dt><dd>{v}</dd></Fragment>)}</dl>
+//     </div>
+//   );
+// }
 
-function GraphiquesServices({ services }) {
-  return (
-    <div className="tb-svc-grille">
-      {GRAPHIQUES_SERVICES.map((g) => {
-        const lignes = services.filter((l) => Number(l[g.cle]) > 0);
-        if (!lignes.length) return null;
-        const max = g.max || Math.max(...lignes.map((l) => Number(l[g.cle])));
-        return (
-          <figure key={g.cle} className="tb-svc">
-            <figcaption>{t(g.titre)}</figcaption>
-            <ul className="tb-vcols">
-              {lignes.map((l) => (
-                <li key={l.cle} className="tb-vcol" tabIndex={0}>
-                  <b className="tb-vcol-valeur">{g.format(l[g.cle])}</b>
-                  <span className="tb-vcol-piste">
-                    <span className={`tb-vcol-barre tb-gv--${g.ton(l[g.cle])}`} style={{ height: `${Math.max(3, Math.min(100, (Number(l[g.cle]) / max) * 100))}%` }} />
-                  </span>
-                  <span className="tb-vcol-nom" dir="auto" title={t(l.libelle)}>{t(l.libelle)}</span>
-                  <BulleService l={l} />
-                </li>
-              ))}
-            </ul>
-          </figure>
-        );
-      })}
-    </div>
-  );
-}
+// function GraphiquesServices({ services }) {
+//   return (
+//     <div className="tb-svc-grille">
+//       {GRAPHIQUES_SERVICES.map((g) => {
+//         const lignes = services.filter((l) => Number(l[g.cle]) > 0);
+//         if (!lignes.length) return null;
+//         const max = g.max || Math.max(...lignes.map((l) => Number(l[g.cle])));
+//         return (
+//           <figure key={g.cle} className="tb-svc">
+//             <figcaption>{t(g.titre)}</figcaption>
+//             <ul className="tb-vcols">
+//               {lignes.map((l) => (
+//                 <li key={l.cle} className="tb-vcol" tabIndex={0}>
+//                   <b className="tb-vcol-valeur">{g.format(l[g.cle])}</b>
+//                   <span className="tb-vcol-piste">
+//                     <span className={`tb-vcol-barre tb-gv--${g.ton(l[g.cle])}`} style={{ height: `${Math.max(3, Math.min(100, (Number(l[g.cle]) / max) * 100))}%` }} />
+//                   </span>
+//                   <span className="tb-vcol-nom" dir="auto" title={t(l.libelle)}>{t(l.libelle)}</span>
+//                   <BulleService l={l} />
+//                 </li>
+//               ))}
+//             </ul>
+//           </figure>
+//         );
+//       })}
+//     </div>
+//   );
+// }
 
-function IndicateursPerformance({ rapport }) {
-  const services = (rapport.lignes || []).filter((l) => l.nbBons > 0 || l.nbEquipements > 0).slice(0, 5);
-  return (
-    <>
-      {services.length > 0 && <GraphiquesServices services={services} />}
-    </>
-  );
-}
+// function IndicateursPerformance({ rapport }) {
+//   const services = (rapport.lignes || []).filter((l) => l.nbBons > 0 || l.nbEquipements > 0).slice(0, 5);
+//   return (
+//     <>
+//       {services.length > 0 && <GraphiquesServices services={services} />}
+//     </>
+//   );
+// }
 
 function SlaParPriorite({ lignes }) {
   return (
@@ -286,6 +314,35 @@ function SlaParPriorite({ lignes }) {
   );
 }
 
+const TITRES_NAV = {
+  activite: 'Activité de maintenance',
+  bonsOuverts: 'Bons ouverts',
+  retards: 'Bons en retard (SLA)',
+  arrets: 'Équipements à l’arrêt',
+  slaPriorite: 'Délais SLA par priorité',
+  preventif: 'Préventif et curatif',
+  etatEquipements: 'État des équipements',
+  reclamationsSuivi: 'Suivi des réclamations',
+  preventifSuivi: 'Suivi du préventif',
+  demandeurs: 'Principaux demandeurs',
+  bonsParService: 'Bons par service',
+  couts: 'Coûts de maintenance par mois',
+  plusCouteux: 'Équipements les plus coûteux',
+  performance: 'Performance des employés',
+  techniciens: 'Activité des techniciens',
+  indicateurs: 'Indicateurs de performance',
+  plusAnciens: 'Bons ouverts depuis le plus longtemps',
+};
+
+const GROUPES_NAV = [
+  { label: 'Bons de maintenance', ids: ['activite', 'bonsOuverts', 'retards', 'slaPriorite', 'plusAnciens', 'bonsParService'] },
+  { label: 'Préventif', ids: ['preventif', 'preventifSuivi'] },
+  { label: 'Réclamations', ids: ['reclamationsSuivi', 'demandeurs'] },
+  { label: 'Équipements', ids: ['arrets', 'etatEquipements'] },
+  { label: 'Coûts', ids: ['couts', 'plusCouteux'] },
+  { label: 'Équipe', ids: ['performance', 'techniciens'] },
+];
+
 export default function TableauDeBord() {
   const navigate = useNavigate();
   const utilisateur = useSelector(selectUtilisateur);
@@ -293,12 +350,14 @@ export default function TableauDeBord() {
   const [edition, setEdition] = useState(false);
 
   const [jours, setJours] = useState(() => lire(CLE_PERIODE, 30, PERIODES));
-  const [lieuId, setLieuId] = useState('');
-  const carteLieux = useCarteLieux();
+  // const [lieuId, setLieuId] = useState('');
+  const lieuId = '';
+  // const carteLieux = useCarteLieux();
   const [donnees, setDonnees] = useState(() => lireRequeteEnCache('tableauDeBord', { jours: lire(CLE_PERIODE, 30, PERIODES), lieuId: null }));
   const [chargement, setChargement] = useState(false);
   const [erreur, setErreur] = useState(null);
-  const [majLe, setMajLe] = useState(null);
+  // const [majLe, setMajLe] = useState(null);
+  const [, setMajLe] = useState(null);
   const enCours = useRef(false);
 
   const charger = useCallback(async (recalculer = false) => {
@@ -332,13 +391,29 @@ export default function TableauDeBord() {
   const ouvrirReclamation = (id) => id && navigate(`/reclamations?id=${id}`);
 
   const d = donnees || {};
+  const [demandeurs, setDemandeurs] = useState(null);
+  useEffect(() => {
+    let annule = false;
+    lireRequete('tableauReclamations', { jours, lieuId: null })
+      .then((r) => { if (!annule) setDemandeurs(r?.detail?.topDemandeurs ?? []); })
+      .catch(() => { if (!annule) setDemandeurs([]); });
+    return () => { annule = true; };
+  }, [jours]);
+  const [bonsServices, setBonsServices] = useState(null);
+  useEffect(() => {
+    let annule = false;
+    lireRequete('tableauBons', { jours, lieuId: null })
+      .then((r) => { if (!annule) setBonsServices(r?.detail?.parService ?? []); })
+      .catch(() => { if (!annule) setBonsServices([]); });
+    return () => { annule = true; };
+  }, [jours]);
   const rec = d.reclamations;
   const bons = d.bons;
   const sla = d.sla;
   const couts = d.couts;
   const eq = d.equipements;
   const dispo = d.disponibilite;
-  const perf = d.performance;
+  // const perf = d.performance;
 //   const al = d.alertes;
 //   const rv = d.renouvellement;
   const pas = d.periode?.pas;
@@ -393,12 +468,12 @@ export default function TableauDeBord() {
   };
 
   const cartesRendues = {
-    indicateurs: perf?.global ? (
-      <Carte titre={t('Indicateurs de performance')} pastille={libellePeriode}>
-        <IndicateursPerformance rapport={perf} />
-        <p className="tb-note"><Link to="/indicateurs">{t('Voir le détail par service, famille ou équipement')}</Link></p>
-      </Carte>
-    ) : null,
+    // indicateurs: perf?.global ? (
+    //   <Carte titre={t('Indicateurs de performance')} pastille={libellePeriode}>
+    //     <IndicateursPerformance rapport={perf} />
+    //     <p className="tb-note"><Link to="/indicateurs">{t('Voir le détail par service, famille ou équipement')}</Link></p>
+    //   </Carte>
+    // ) : null,
     activite: (
       <Carte titre={t('Activité de maintenance')} pastille={pas === 'MOIS' ? t('par mois') : pas === 'SEMAINE' ? t('par semaine') : t('par jour')}>
         {d.activite ? (d.activite.some((x) => x.reclamations + x.bonsCrees + x.bonsClotures)
@@ -475,6 +550,55 @@ export default function TableauDeBord() {
         ) : <Vide>{t('Aucun bon créé sur la période.')}</Vide>) : indispo('bons')}
       </Carte>
     ),
+    reclamationsSuivi: (
+      <Carte titre={t('Suivi des réclamations')} pastille={rec ? t('{n} reçues', { n: nb(rec.recuesPeriode) }) : null}>
+        {rec ? (
+          <>
+            <Repartition label={t('Réclamations par état')}
+              items={ETATS_REC_SUIVI.map((x) => ({ ...x, valeur: rec[x.cle] || 0, onOuvrir: () => navigate('/reclamations') }))} />
+            <MiniChiffres items={[
+              { label: t('Non affectées'), valeur: nb(rec.nonAffectees), ton: rec.nonAffectees ? 'orange' : null },
+              { label: t('En attente de validation'), valeur: nb(rec.enAttenteValidation) },
+              { label: t('Délai moyen de résolution'), valeur: rec.delaiMoyenResolutionJours == null ? '—' : t('{n} j', { n: nb(rec.delaiMoyenResolutionJours, 1) }) },
+            ]} />
+          </>
+        ) : indispo('reclamations')}
+      </Carte>
+    ),
+    preventifSuivi: (
+      <Carte titre={t('Suivi du préventif')}
+        pastille={bons?.preventifsPeriode ? t('{p} réalisé', { p: pct((bons.preventifsEffectues / bons.preventifsPeriode) * 100) }) : null}>
+        {bons ? (
+          <>
+            <Barres lignes={[
+              { cle: 'prevus', nom: t('Préventifs prévus'), valeur: bons.preventifsPeriode || 0, ton: 'bleu' },
+              { cle: 'effectues', nom: t('Préventifs effectués'), valeur: bons.preventifsEffectues || 0, ton: 'teal' },
+              { cle: 'restants', nom: t('Préventifs restants'), valeur: Math.max(0, (bons.preventifsPeriode || 0) - (bons.preventifsEffectues || 0)), ton: 'ambre' },
+            ]} />
+            <MiniChiffres items={[
+              { label: t('Taux de réalisation'), valeur: bons.preventifsPeriode ? pct((bons.preventifsEffectues / bons.preventifsPeriode) * 100) : '—' },
+              { label: t('Part de préventif'), valeur: pct(bons.partPreventifPct) },
+              { label: t('Délai moyen de clôture'), valeur: Number(bons.delaiMoyenClotureHeures) > 0 ? heures(bons.delaiMoyenClotureHeures) : '—' },
+            ]} />
+          </>
+        ) : indispo('bons')}
+      </Carte>
+    ),
+    demandeurs: (
+      <Carte titre={t('Principaux demandeurs')} pastille={libellePeriode}>
+        {demandeurs
+          ? <Barres lignes={demandeurs.map((x) => ({ cle: x.nom, nom: x.nom, valeur: x.recues, ton: 'bleu' }))} />
+          : <Vide>{t('Chargement…')}</Vide>}
+      </Carte>
+    ),
+    bonsParService: (
+      <Carte titre={t('Bons par service')} pastille={libellePeriode}>
+        {bonsServices
+          ? <ColonnesGroupees series={SERIES_CREES_CLOTURES}
+            lignes={bonsServices.map((x) => ({ cle: x.nom, nom: x.nom, crees: x.crees, clotures: x.clotures }))} />
+          : <Vide>{t('Chargement…')}</Vide>}
+      </Carte>
+    ),
     etatEquipements: (
       <Carte titre={t('État des équipements')} pastille={eq ? t('{n} équipements', { n: nb(eq.total) }) : null}>
         {eq ? (
@@ -532,15 +656,24 @@ export default function TableauDeBord() {
     techniciens: <ActiviteTechniciens jours={jours} libellePeriode={libellePeriode} onOuvrirBon={ouvrirBon} onOuvrirReclamation={ouvrirReclamation} />,
   };
 
+  const allerA = (idCible) => {
+    const el = document.getElementById(idCible);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('tb-cible');
+    setTimeout(() => el.classList.remove('tb-cible'), 1600);
+  };
+
   return (
-    <div className={`tb-container ${edition ? 'tb-container--edition' : ''}`}>
+    <div className={`tb-container tbd-neo ${edition ? 'tb-container--edition' : ''}`}>
       <div className="tb-header">
         <div className="tb-header-icone"><LayoutDashboard size={24} strokeWidth={2} aria-hidden="true" /></div>
         <div className="tb-header-texte">
-          <h1>{t('Tableau de bord de la Gestion de Maintenance Assistée par Ordinateur')}</h1>
+          {/* <h1>{t('Tableau de bord de la Gestion de Maintenance Assistée par Ordinateur')}</h1> */}
+          <h1>{t('Tableau de bord GMAO')}</h1>
         </div>
         <div className="tb-header-actions">
-          <FiltreLieu carte={carteLieux} valeur={lieuId} onChange={setLieuId} className="fl-select" />
+          {/* <FiltreLieu carte={carteLieux} valeur={lieuId} onChange={setLieuId} className="fl-select" /> */}
           <div className="tb-periodes" role="group" aria-label={t('Période')}>
             {PERIODES.map((p) => (
               <button key={p.cle} type="button" aria-pressed={jours === p.cle}
@@ -550,31 +683,50 @@ export default function TableauDeBord() {
           <button type="button" className={`tb-btn ${edition ? 'is-actif' : ''}`} onClick={() => setEdition((e) => !e)} aria-pressed={edition}>
             <Settings2 size={14} strokeWidth={2.4} aria-hidden="true" /> {t('Personnaliser')}
           </button>
-          <button type="button" className="tb-btn" onClick={() => charger(true)} disabled={chargement}>
-            {chargement ? <LoaderCircle size={14} className="tb-tourne" aria-hidden="true" /> : <RefreshCw size={14} strokeWidth={2.4} aria-hidden="true" />}
-            {t('Rafraîchir')}
+          <button type="button" className="tb-btn tb-btn--icone" onClick={() => charger(true)} disabled={chargement}
+            title={t('Rafraîchir')} aria-label={t('Rafraîchir')}>
+            {chargement ? <LoaderCircle size={16} className="tb-tourne" aria-hidden="true" /> : <RefreshCw size={16} strokeWidth={2.2} aria-hidden="true" />}
+            {/* {t('Rafraîchir')} */}
           </button>
         </div>
       </div>
 
+      {/*
       {majLe && (
         <p className="tb-maj">
           {t('Mis à jour à {h}', { h: new Date(majLe).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}
           {d.periode && <> · {t('période : {p}', { p: libellePeriode })}</>}
         </p>
       )}
+      */}
       {erreur && <p className="tb-message tb-message--erreur">{erreur}</p>}
       {indisponibles.length > 0 && (
         <p className="tb-message tb-message--attention">{t('Certaines données n’ont pas pu être chargées : {l}.', { l: indisponibles.join(', ') })}</p>
       )}
       {/* <AccesGmao compteurs={compteurs} /> */}
 
+      {/*
+      {donnees && !edition && (
+        <nav className="tb-nav" aria-label={t('Aller à un indicateur')}>
+          <button type="button" className="tb-nav__lien" onClick={() => allerA('tbd-stats')}>{t('Chiffres clés')}</button>
+          {PROFIL_GENERAL.cartes.filter((c) => cartesRendues[c.id] && TITRES_NAV[c.id]).map((c) => (
+            <button key={c.id} type="button" className="tb-nav__lien" onClick={() => allerA(`tbd-carte-${c.id}`)}>{t(TITRES_NAV[c.id])}</button>
+          ))}
+        </nav>
+      )}
+      */}
+
 
       {!donnees && !erreur && <ChargementTableau />}
 
       {donnees && (
         <ZonePerso profil={PROFIL_GENERAL} disposition={disposition} actions={actions} edition={edition} onTerminer={() => setEdition(false)}
-          donnees={d} statsRendus={statsRendus} cartesRendues={cartesRendues} />
+          donnees={d} statsRendus={statsRendus} cartesRendues={cartesRendues}
+          libelleNavigation={t('Aller à un indicateur')} onAller={(id) => allerA(`tbd-carte-${id}`)}
+          navigation={PROFIL_GENERAL.cartes.filter((c) => cartesRendues[c.id] && TITRES_NAV[c.id])
+            .map((c) => ({ id: c.id, label: t(TITRES_NAV[c.id]), rang: GROUPES_NAV.findIndex((g) => g.ids.includes(c.id)) }))
+            .sort((a, b) => (a.rang < 0 ? 99 : a.rang) - (b.rang < 0 ? 99 : b.rang))
+            .map(({ rang, ...n }) => ({ ...n, groupe: rang < 0 ? t('Autres') : t(GROUPES_NAV[rang].label) }))} />
       )}
     </div>
   );

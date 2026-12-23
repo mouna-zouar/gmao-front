@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import Pagination from '../../commun/Pagination';
 import {
   AlertTriangle, ArrowRight, CalendarClock, ClipboardList, Hourglass, MessageCircle, Plus, Sparkles, Wrench,
 } from 'lucide-react';
@@ -47,8 +49,14 @@ export default function EspaceAujourdhui({
   chargement, compteurs, travaux, onAller, onOuvrirTravail, onSignaler, personnelId, onOuvrirPriorite,
 }) {
   const urgents = travaux.filter((tr) => tr.statut && tr.statut.niveau !== 'plus-tard');
-  const aFaire = (urgents.length ? urgents : travaux).slice(0, 7);
-  const reste = travaux.length - aFaire.length;
+  // const aFaire = (urgents.length ? urgents : travaux).slice(0, 7);
+  // const reste = travaux.length - aFaire.length;
+  const [page, setPage] = useState(0);
+  const parPage = 6;
+  const tousAFaire = urgents.length ? urgents : travaux;
+  const pageEff = Math.min(page, Math.max(1, Math.ceil(tousAFaire.length / parPage)) - 1);
+  const aFaire = tousAFaire.slice(pageEff * parPage, (pageEff + 1) * parPage);
+  const reste = travaux.length - tousAFaire.length;
 
   return (
     <div className="ep2-aujourdhui">
@@ -90,6 +98,7 @@ export default function EspaceAujourdhui({
               <ul className="ep2-afaire-liste">
                 {aFaire.map((tr) => <LigneAFaire key={tr.cle} travail={tr} onOuvrir={onOuvrirTravail} />)}
               </ul>
+              <Pagination page={pageEff} taille={parPage} total={tousAFaire.length} onPage={setPage} compact masquerSiUnePage className="ep2-pagination" />
               {reste > 0 && (
                 <button type="button" className="ep2-lien" onClick={() => onAller('taches')}>
                   {reste === 1 ? t('Voir 1 autre travail') : t('Voir les {n} autres travaux', { n: reste })} <ArrowRight size={14} />

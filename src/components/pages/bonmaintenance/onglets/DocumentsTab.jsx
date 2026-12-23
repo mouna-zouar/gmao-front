@@ -12,6 +12,7 @@ import {
   Check,
   AlertTriangle,
   History,
+  ClipboardList,
 } from 'lucide-react';
 import bonMaintenanceDocumentAchatService from '../../../../services/Bonmaintenancedocumentachatservice';
 import Modale from '../../../commun/Modale';
@@ -69,7 +70,8 @@ function CircuitAchat({ piece }) {
   );
 }
 
-export function DocumentsTab({ bonMaintenanceId, bon }) {
+// export function DocumentsTab({ bonMaintenanceId, bon }) {
+export function DocumentsTab({ bonMaintenanceId, bon, onCreerPiece = null, creationBloquee = null }) {
   const [documents, setDocuments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
@@ -269,6 +271,16 @@ export function DocumentsTab({ bonMaintenanceId, bon }) {
           <h3>{t("Documents d'achat")}</h3>
           <span className="bmd-panel-count">{documents.length}</span>
         </div>
+        {onCreerPiece && (
+          <div className="bmd-panel-actions bmd-achat-creer">
+            <button type="button" className="bmd-achat-creer__btn" onClick={() => onCreerPiece('DEMANDE')} disabled={!!creationBloquee} title={creationBloquee || undefined}>
+              <PackageSearch size={15} aria-hidden="true" /> {t('Demande de fourniture')}
+            </button>
+            <button type="button" className="bmd-achat-creer__btn" onClick={() => onCreerPiece('BESOIN')} disabled={!!creationBloquee} title={creationBloquee || undefined}>
+              <ClipboardList size={15} aria-hidden="true" /> {t('Expression des besoins')}
+            </button>
+          </div>
+        )}
       </div>
 
       {messageCubix && (

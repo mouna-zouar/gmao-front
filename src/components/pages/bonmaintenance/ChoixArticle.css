@@ -61,3 +61,17 @@
 .cha-article-liste { display: flex; flex-direction: column; gap: 2px; }
 .cha-article-liste__ligne { display: flex; flex-direction: column; gap: 1px; }
 .cha-article-liste { gap: 6px; }
+.cha-article__nom--case { position: relative; padding-inline-start: 28px; }
+.cha-article__nom--case .cha-case { position: absolute; inset-inline-start: 0; top: 50%; transform: translateY(-50%); }
+.cha-case { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; border: 1.5px solid #cbd5e1; border-radius: 5px; background: #fff; color: #fff; transition: background .15s, border-color .15s; }
+.cha-case.is-coche { background: #0794a4; border-color: #0794a4; }
+.cha-selection { position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 10px 8px 14px; border: 1px solid #cfe3e7; border-radius: 10px; background: #f3fbfc; font-size: 13px; font-weight: 600; color: #075e68; }
+.cha-selection > span { flex: 1; }
+.cha-selection__ajouter { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 0; border-radius: 8px; background: #0794a4; color: #fff; font: 600 13px var(--g-police, inherit); cursor: pointer; }
+.cha-selection__ajouter:hover { background: #067c8a; }
+.cha-selection__ajouter:focus-visible { outline: 2px solid #0794a4; outline-offset: 2px; }
+.cha-besoin { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 8px 8px 8px 14px; border: 1px dashed #cfe3e7; border-radius: 10px; background: #fff; font-size: 13px; color: #475569; }
+.cha-besoin > span { flex: 1; }
+.cha-besoin__bouton { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid #9bd8df; border-radius: 8px; background: #effafb; color: #075e68; font: 600 13px var(--g-police, inherit); cursor: pointer; white-space: nowrap; }
+.cha-besoin__bouton:hover { background: #dff4f6; }
+.cha-besoin__bouton:focus-visible { outline: 2px solid #0794a4; outline-offset: 2px; }

@@ -44,6 +44,7 @@ import { FenetreValidateurs } from './ValidationBon';
 // import { FenetreValidateurs, BoutonsDecision } from './ValidationBon';
 import { useCarteLieux, useFiltreLieu } from '../../ui/FiltreLieu/FiltreLieu';
 import bonMaintenanceFullService from '../../../services/Bonmaintenancefullservice';
+import bonMaintenanceService from '../../../services/Bonmaintenanceservice';
 import bonMaintenancePieceService from '../../../services/Bonmaintenancepieceservice';
 import { prioriteLabel, prioriteRang, prioriteColor } from '../../../constants/Priorite';
 import { libelleTypeEntretien } from '../../../constants/FicheIntervention';
@@ -753,7 +754,8 @@ export default function BonsMaintenance() {
   const figeBon = (b) => Number(b.etat) === 4 || Number(b.etat) === 10;
   const actionsLigne = (b) => [
     { cle: 'ouvrir', label: t('Ouvrir'), icone: Eye, onClick: () => ouvrirBon(b) },
-    aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'modifier', label: t('Modifier'), icone: Edit, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setViewMode('edit'); } },
+    // aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'modifier', label: t('Modifier'), icone: Edit, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setViewMode('edit'); } },
+    aDroit(DROITS.BON_AJOUTER_MODIFIER) && { cle: 'modifier', label: t('Modifier'), icone: Edit, desactive: figeBon(b), onClick: () => ouvrirModification(b) },
     aDroit(DROITS.BON_ARTICLES) && { cle: 'demander', label: t('Demande de fourniture'), icone: PackageSearch, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setDemanderOpen(true); } },
     aDroit(DROITS.BON_ARTICLES) && { cle: 'commander', label: t('Commande fournisseur'), icone: ShoppingCart, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setCommanderOpen(true); } },
     aDroit(DROITS.BON_ARTICLES) && { cle: 'besoin', label: t('Expression des besoins'), icone: ClipboardList, desactive: figeBon(b), onClick: () => { setSelectedBon(b); setBesoinOpen(true); } },
@@ -970,7 +972,18 @@ export default function BonsMaintenance() {
   };
 
   const openCreate = () => { setSelectedBon(null); setModalOpen(true); };
-  const openEdit = () => { if (selectedBon) setViewMode('edit'); };
+  // const openEdit = () => { if (selectedBon) setViewMode('edit'); };
+  const ouvrirModification = async (b) => {
+    setSelectedBon(b);
+    try {
+      const complet = await bonMaintenanceService.getById(b.id);
+      if (complet?.id) setSelectedBon(complet);
+    } catch (err) {
+      console.error('Chargement du bon :', err);
+    }
+    setModalOpen(true);
+  };
+  const openEdit = () => { if (selectedBon) ouvrirModification(selectedBon); };
   const bonFige = !!selectedBon && (Number(selectedBon.etat) === 4 || Number(selectedBon.etat) === 10);
   const raisonFige = !bonFige ? undefined : Number(selectedBon.etat) === 10
     ? t('Ce bon est annulé : il ne peut plus être modifié.') : t('Ce bon est effectué : il ne peut plus être modifié.');

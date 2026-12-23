@@ -47,7 +47,7 @@ export default function ConnexionEquipements() {
   }, [charger]);
 
   return (
-    <div className="tb-container sv-page sv-v2">
+    <div className="tb-container sv-page sv-v2 tbd-neo sv-neo">
       {erreur && <p className="sv-erreur" role="alert">{erreur}</p>}
       <div className="sv-grille-panneaux">
         {agents == null ? (

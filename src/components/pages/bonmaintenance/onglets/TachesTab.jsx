@@ -32,6 +32,7 @@ import {
   useConfirmModal,
   PanelHeader,
   EquipementDuBon,
+  BarreActionsLigne,
 } from '../BmdCommun';
 import bonMaintenanceTacheService from '../../../../services/Bonmaintenancetacheservice';
 import api from '../../../../services/api';
@@ -104,6 +105,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const [form, setForm] = useState(emptyTacheForm);
   const [editingId, setEditingId] = useState(null);
   const [selectedId, setSelectedId] = useState(null);
+  const [ligneChoisieId, setLigneChoisieId] = useState(null);
   // const [repartition, setRepartition] = useState(false);
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
   const maintenantT = useMaintenant(taches.some((x) => tempsPasse(x, TACHE_EN_COURS)?.enCours));
@@ -523,7 +525,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
   const tachesTriees = [...taches].sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0));
 
   const colonnes = [
-    { key: 'ordre', label: t("N°"), width: 56, render: (tache) => tache.ordre },
+    // { key: 'ordre', label: t("N°"), width: 56, render: (tache) => tache.ordre },
     {
       key: 'designation',
       label: t("Désignation"),
@@ -580,6 +582,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
     <div>
       <PanelHeader
         titre={t("Tâches")}
+        sansTitre
         count={taches.length}
         extra={tempsTotalTaches && (
           <span className="bmd-panel-cout-total bmd-temps-total" title={t("Somme du temps passé sur toutes les tâches")}>
@@ -589,6 +592,9 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
         showForm={showForm}
         onToggle={() => (showForm ? resetForm() : (blocageAvantTaches ? setMessageGamme(blocageAvantTaches) : ouvrirNouvelle()))}
         labelAjout="Ajouter une tâche"
+        barreActions={<BarreActionsLigne ligne={tachesTriees.find((x) => x.id === ligneChoisieId)} onVoir={(tache) => setSelectedId(tache.id)} onModifier={startEdit}
+          onSupprimer={(l) => { setLigneChoisieId(null); handleDelete(l.id); }}
+          peutSupprimer={(() => { const l = tachesTriees.find((x) => x.id === ligneChoisieId); return !l || ((l) => Number(l.etat) !== 4)(l); })()} />}
         actions={(
           <>
             {/* <button type="button" className="bmd-add-btn bmd-add-btn--clair" onClick={repartirTaches}
@@ -628,9 +634,10 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
           await load();
         }} />
 
-      <Modale ouvert={showForm} onFermer={resetForm} taille="lg" className="bmd-modale-sous" icone={ClipboardList}
-        titre={editingId ? t("Modifier : tâche") : t("Ajouter : tâche")}>
+      {/* <Modale ouvert={showForm} onFermer={resetForm} taille="lg" className="bmd-modale-sous" icone={ClipboardList}
+        titre={editingId ? t("Modifier : tâche") : t("Ajouter : tâche")}> */}
       {showForm && (
+      <div className="bmd-tache-page">
         <BmfFormulaire
           // titre={editingId ? t("Modifier la tâche") : t("Nouvelle tâche")}
           intro={t("Une tâche, c'est un travail précis à faire sur l'équipement.")}
@@ -825,12 +832,16 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
             onAnnuler={resetForm}
           />
         </BmfFormulaire>
+      </div>
       )}
-      </Modale>
+      {/* </Modale> */}
 
+      {!showForm && (
       <BmdDataTable
-        onDeleteRow={(ligne) => handleDelete(ligne.id)}
-        peutSupprimerLigne={(ligne) => Number(ligne.etat) !== 4}
+        // onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        selection={ligneChoisieId}
+        onSelection={setLigneChoisieId}
+        // peutSupprimerLigne={(ligne) => Number(ligne.etat) !== 4}
         columns={colonnes}
         rows={tachesTriees}
         loading={loading}
@@ -841,6 +852,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
         searchPlaceholder={t("Filtrer par désignation, intervenant...")}
         getSearchText={(tache) => [tache.designation, tache.nom, nomResponsable(tache)].join(' ')}
       />
+      )}
       <Modale ouvert={!!selected} onFermer={() => setSelectedId(null)} taille="lg" className="bmd-modale-sous bmd-modale-detail"
         icone={ClipboardList} titre={t("Détail : tâche")}>
         {detailJsx}

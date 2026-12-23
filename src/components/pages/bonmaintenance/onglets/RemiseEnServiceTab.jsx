@@ -21,6 +21,7 @@ import {
   FicheEquipement,
   EquipementDuBon,
   nomPersonnel,
+  BarreActionsLigne,
 } from '../BmdCommun';
 import bonMaintenanceControleEquipementService from '../../../../services/bonMaintenanceControleEquipementService';
 import bonMaintenanceRemiseEnServiceService from '../../../../services/bonMaintenanceRemiseEnServiceService';
@@ -66,6 +67,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
   const [immobilisations, setImmobilisations] = useState([]);
   const [form, setForm] = useState(emptyRemiseForm);
   const [selectedId, setSelectedId] = useState(null);
+  const [ligneChoisieId, setLigneChoisieId] = useState(null);
   const [editingId, setEditingId] = useState(null);
   const [demandeEnCours, setDemandeEnCours] = useState(false);
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
@@ -376,10 +378,13 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
     <div>
       <PanelHeader
         titre={t("Remise en service")}
+        sansTitre
         count={decisions.length}
         showForm={showForm}
         onToggle={() => (showForm ? fermerForm() : openForm())}
         labelAjout="Ajouter une décision"
+        barreActions={<BarreActionsLigne ligne={decisions.find((x) => x.id === ligneChoisieId)} onVoir={(d) => setSelectedId(d.id)} onModifier={startEdit}
+          onSupprimer={(l) => { setLigneChoisieId(null); handleDelete(l.id); }} />}
       />
 
       {!showForm && !loading && clotureSansRemise && (
@@ -424,9 +429,10 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         </div>
       ))}
 
-      <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Power}
-        titre={editingId ? t("Modifier : remise en service") : t("Remise en service")}>
+      {/* <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Power}
+        titre={editingId ? t("Modifier : remise en service") : t("Remise en service")}> */}
       {showForm && (
+      <div className="bmd-tache-page">
         <BmfFormulaire
           titre={editingId ? t("Modifier la décision") : t("Remise en service")}
           intro={t("Décidez si l'équipement peut retourner dans son service.")}
@@ -523,11 +529,15 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
 
           <BmfActions enregistrement={saving} label={editingId ? t("Enregistrer les modifications") : t("Enregistrer la décision")} onAnnuler={fermerForm} />
         </BmfFormulaire>
+      </div>
       )}
-      </Modale>
+      {/* </Modale> */}
 
+      {!showForm && (
       <BmdDataTable
-        onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        // onDeleteRow={(ligne) => handleDelete(ligne.id)}
+        selection={ligneChoisieId}
+        onSelection={setLigneChoisieId}
         columns={colonnes}
         rows={decisions}
         loading={loading}
@@ -536,6 +546,7 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         searchPlaceholder={t("Filtrer par personne, observation...")}
         getSearchText={(d) => [d.autoriseParNom, d.demandeParNom, d.observations, libelleImmo(d.lotArticleImmobilistationId), d.conforme == null ? 'demandée' : d.conforme ? 'autorisée' : 'refusée'].join(' ')}
       />
+      )}
       <Modale ouvert={!!selected} onFermer={() => setSelectedId(null)} taille="lg" className="bmd-modale-sous bmd-modale-detail"
         icone={Power} titre={t("Détail : remise en service")}>
         {detailJsx}

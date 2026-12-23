@@ -145,8 +145,11 @@ export default function EquipementConnexion({ equipementId, Bloc, Pastille }) {
       titre={t('Connexion réseau')}
       icone={Network}
       action={!edition && !chargement && (
-        <button type="button" className="eq-lien" onClick={ouvrir}>
-          <Pencil size={15} /> {connexion ? t('Modifier') : t('Ajouter')}
+        // <button type="button" className="eq-lien" onClick={ouvrir}>
+        //   <Pencil size={15} /> {connexion ? t('Modifier') : t('Ajouter')}
+        // </button>
+        <button type="button" className="eqa-btn eqa-btn--plein" onClick={ouvrir}>
+          <Pencil size={16} /> {connexion ? t('Modifier') : t('Ajouter')}
         </button>
       )}
     >

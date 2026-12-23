@@ -653,8 +653,11 @@ export default function EquipementLiaisonAgent({ equipementId, Bloc, Pastille, p
       titre={t('Liaison avec l’agent')}
       icone={Cable}
       action={!form && !chargement && (
-        <button type="button" className="eq-lien" onClick={() => ouvrir(null)}>
-          <Plus size={15} /> {t('Ajouter')}
+        // <button type="button" className="eq-lien" onClick={() => ouvrir(null)}>
+        //   <Plus size={15} /> {t('Ajouter')}
+        // </button>
+        <button type="button" className="eqa-btn eqa-btn--plein" onClick={() => ouvrir(null)}>
+          <Plus size={16} /> {t('Ajouter')}
         </button>
       )}
     >

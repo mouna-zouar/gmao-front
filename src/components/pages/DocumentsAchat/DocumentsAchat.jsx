@@ -8,7 +8,7 @@ import ConfirmModal from '../../ui/modals/ConfirmModal';
 import bonMaintenanceDocumentAchatService from '../../../services/Bonmaintenancedocumentachatservice';
 import { obtenirDepots, obtenirPrestataires } from '../../../store/referentiels';
 import {
-  CODE_COMMANDE, CODE_DEMANDE, TYPES_PIECE, auteurAchat, estDocumentAchat, imprimerDocumentAchat, libelleStatutAchat, messageTransfert,
+  CODE_BESOIN, CODE_COMMANDE, CODE_DEMANDE, TYPES_PIECE, auteurAchat, estDocumentAchat, imprimerDocumentAchat, libelleStatutAchat, messageTransfert,
   aValiderAchat, messageValidation, statutAchat, tonStatutAchat, transfererAuStock, validerEtEnvoyer,
 } from '../bonmaintenance/circuitAchat';
 import FicheDocumentAchat from './FicheDocumentAchat';
@@ -95,7 +95,7 @@ export default function DocumentsAchat() {
   const charger = useCallback(async () => {
     try {
       const liste = await bonMaintenanceDocumentAchatService.getAll();
-      setDocuments((liste ?? []).filter((d) => estDocumentAchat(d.piece)));
+      setDocuments((liste ?? []).filter((d) => estDocumentAchat(d.piece) || d.piece?.codePieceType === CODE_BESOIN));
       setErreur(null);
     } catch (err) {
       setErreur(err?.response?.data?.message || t('Impossible de charger les documents d’achat.'));
@@ -107,7 +107,7 @@ export default function DocumentsAchat() {
   useEffect(() => {
     let annule = false;
     bonMaintenanceDocumentAchatService.getAll()
-      .then((liste) => { if (!annule) { setDocuments((liste ?? []).filter((d) => estDocumentAchat(d.piece))); setErreur(null); } })
+      .then((liste) => { if (!annule) { setDocuments((liste ?? []).filter((d) => estDocumentAchat(d.piece) || d.piece?.codePieceType === CODE_BESOIN)); setErreur(null); } })
       .catch((err) => { if (!annule) setErreur(err?.response?.data?.message || t('Impossible de charger les documents d’achat.')); })
       .finally(() => { if (!annule) setChargement(false); });
     return () => { annule = true; };
@@ -155,7 +155,7 @@ export default function DocumentsAchat() {
     },
     {
       cle: 'type', label: 'Type', filtre: 'liste', valeur: (d) => t(TYPES_PIECE[d.piece?.codePieceType] || ''),
-      rendu: (d) => <span className={`dac-type dac-type--${d.piece?.codePieceType === CODE_COMMANDE ? 'commande' : 'demande'}`}>{t(TYPES_PIECE[d.piece?.codePieceType] || '')}</span>,
+      rendu: (d) => <span className={`dac-type dac-type--${d.piece?.codePieceType === CODE_COMMANDE ? 'commande' : d.piece?.codePieceType === CODE_BESOIN ? 'besoin' : 'demande'}`}>{t(TYPES_PIECE[d.piece?.codePieceType] || '')}</span>,
     },
     {
       cle: 'bon', label: 'Bon', valeur: (d) => [d.bonNum, d.bonTitre].filter(Boolean).join(' · '),
@@ -296,6 +296,7 @@ export default function DocumentsAchat() {
               <option value="tous">{t('Tous les types')}</option>
               <option value={CODE_COMMANDE}>{t(TYPES_PIECE[CODE_COMMANDE])}</option>
               <option value={CODE_DEMANDE}>{t(TYPES_PIECE[CODE_DEMANDE])}</option>
+              <option value={CODE_BESOIN}>{t(TYPES_PIECE[CODE_BESOIN])}</option>
             </select>
             <select value={periode} onChange={(e) => setPeriode(e.target.value)} aria-label={t('Période')}>
               {PERIODES.map((p) => <option key={p.id} value={p.id}>{t(p.label)}</option>)}

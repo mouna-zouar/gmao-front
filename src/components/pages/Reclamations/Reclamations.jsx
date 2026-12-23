@@ -8,7 +8,7 @@ import {
   Edit,
   Trash2,
   Eye,
-  Link,
+  // Link,
   XCircle,
   Search,
   Filter,
@@ -887,17 +887,17 @@ export default function Reclamations() {
           onChoisir={lancerAction}
         />
 
-        {aDroit(DROITS.BON_AJOUTER_MODIFIER) && (
-        <button
-          className={`reclamations-action-btn associer ${!selectedReclamation || reclamationVerrouillee(selectedReclamation) ? 'disabled' : ''}`}
-          disabled={!selectedReclamation || reclamationVerrouillee(selectedReclamation)}
-          onClick={openAssociate}
-          title={t("Lier un bon de maintenance existant (vaut prise en charge)")}
-        >
-          <Link size={18} />
-          <span>{t("Associer")}</span>
-        </button>
-        )}
+        {/* {aDroit(DROITS.BON_AJOUTER_MODIFIER) && ( */}
+        {/* <button */}
+        {/* className={`reclamations-action-btn associer ${!selectedReclamation || reclamationVerrouillee(selectedReclamation) ? 'disabled' : ''}`} */}
+        {/* disabled={!selectedReclamation || reclamationVerrouillee(selectedReclamation)} */}
+        {/* onClick={openAssociate} */}
+        {/* title={t("Lier un bon de maintenance existant (vaut prise en charge)")} */}
+        {/* > */}
+        {/* <Link size={18} /> */}
+        {/* <span>{t("Associer")}</span> */}
+        {/* </button> */}
+        {/* )} */}
 
         <button
           className={`reclamations-action-btn remise ${!bonDeLaSelection ? 'disabled' : ''}`}

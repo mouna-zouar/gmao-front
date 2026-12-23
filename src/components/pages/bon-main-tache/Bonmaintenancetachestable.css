@@ -529,3 +529,17 @@ th[aria-sort="descending"] .bmk-th-fleche { color: var(--teal-600); }
 .bmk-table tbody tr.is-critique:hover td { background: color-mix(in srgb, #d9434b 11%, white); }
 .bmk-table tbody tr.is-critique td:first-child { box-shadow: inset 4px 0 0 #d9434b; }
 .bmk-table tbody tr.is-critique .bmk-td-bon { color: #b4232b; }
+
+.bmk-groupe-bon { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin: 6px 2px 2px; padding-top: 6px; border-top: 1px dashed #dbe3ea; font-size: 11.5px; color: #64748b; }
+.bmk-column-body > .bmk-groupe-bon:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.bmk-groupe-bon strong { flex-shrink: 0; font-size: 12px; font-weight: 700; color: #075e68; }
+.bmk-groupe-bon span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bmk-groupe-bon.is-critique strong { color: #b91c1c; }
+.bmk-column-body .bmk-card .bmk-card-bon { display: none; }
+
+button.bmk-groupe-bon { width: calc(100% - 4px); border-inline: 0; border-bottom: 0; background: none; font: inherit; font-size: 11.5px; text-align: start; cursor: pointer; }
+button.bmk-groupe-bon:hover strong { text-decoration: underline; }
+button.bmk-groupe-bon:focus-visible, .bmk-lien-bon:focus-visible { outline: 2px solid #0794a4; outline-offset: 2px; border-radius: 4px; }
+.bmk-lien-bon { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: #075e68; cursor: pointer; white-space: nowrap; }
+.bmk-lien-bon:hover { text-decoration: underline; }
+.bmk-lien-bon.is-critique { color: #b91c1c; }

@@ -13,6 +13,7 @@ import {
 import reclamationBonMaintenanceService from '../../../services/Reclamationbonmaintenanceservice';
 import { t, locale } from '../../../i18n';
 import Modale from '../../commun/Modale';
+import Pagination from '../../commun/Pagination';
 import './Associatebonmaintenancemodal.css';
 import { useStore } from 'react-redux';
 import { useExecuter } from '../../../store/hooks';
@@ -59,6 +60,8 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
   const [recherche, setRecherche] = useState('');
   const [filtre, setFiltre] = useState('actifs');
   const [justeAjouteId, setJusteAjouteId] = useState(null);
+  const [page, setPage] = useState(0);
+  const [taille, setTaille] = useState(10);
   const rechercheRef = useRef(null);
 
   useEffect(() => {
@@ -90,6 +93,7 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
     setBonToLink(null);
     setRecherche('');
     setFiltre('actifs');
+    setPage(0);
     setConfirmRetraitId(null);
     setJusteAjouteId(null);
   }, [isOpen, reclamation]);
@@ -121,6 +125,10 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
         return new Date(b.date ?? 0) - new Date(a.date ?? 0);
       });
   }, [allBons, linkedIds, filtre, recherche, reclamation?.lotArticleImmobilistationId]);
+
+  const nbPages = Math.max(1, Math.ceil(proposes.length / taille));
+  const pageEff = Math.min(page, nbPages - 1);
+  const proposesPage = proposes.slice(pageEff * taille, (pageEff + 1) * taille);
 
   const compteParFiltre = useMemo(() => {
     const libres = allBons.filter((b) => !linkedIds.has(b.id));
@@ -255,11 +263,11 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
                 ref={rechercheRef}
                 type="text"
                 value={recherche}
-                onChange={(e) => setRecherche(e.target.value)}
+                onChange={(e) => { setRecherche(e.target.value); setPage(0); }}
                 placeholder={t("Numéro ou titre du bon, par exemple BM-0012")}
               />
               {recherche && (
-                <button type="button" className="asb-recherche-effacer" onClick={() => setRecherche('')} aria-label={t("Effacer la recherche")}>
+                <button type="button" className="asb-recherche-effacer" onClick={() => { setRecherche(''); setPage(0); }} aria-label={t("Effacer la recherche")}>
                   <X size={15} />
                 </button>
               )}
@@ -273,7 +281,7 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
                   role="tab"
                   aria-selected={filtre === f.key}
                   className={`asb-filtre ${filtre === f.key ? 'is-actif' : ''}`}
-                  onClick={() => setFiltre(f.key)}
+                  onClick={() => { setFiltre(f.key); setPage(0); }}
                 >
                   {t(f.label)}
                   <span>{compteParFiltre[f.key] ?? 0}</span>
@@ -292,14 +300,14 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
                     : t("Aucun bon disponible dans cette catégorie.")}
                 </p>
                 {filtre !== 'tous' && (
-                  <button type="button" className="asb-lien" onClick={() => setFiltre('tous')}>
+                  <button type="button" className="asb-lien" onClick={() => { setFiltre('tous'); setPage(0); }}>
                     {t("Voir tous les bons")}
                   </button>
                 )}
               </div>
             ) : (
               <ul className="asb-liste" role="listbox" aria-label={t("Bons disponibles")}>
-                {proposes.map((b) => {
+                {proposesPage.map((b) => {
                   const choisi = bonToLink?.id === b.id;
                   return (
                     <li key={b.id}>
@@ -330,6 +338,10 @@ const AssociateBonMaintenanceModal = ({ isOpen, onClose, reclamation }) => {
                   );
                 })}
               </ul>
+            )}
+            {proposes.length > 0 && (
+              <Pagination page={pageEff} taille={taille} total={proposes.length} onPage={setPage}
+                onTaille={(n) => { setTaille(n); setPage(0); }} tailles={[10, 25, 50]} masquerSiUnePage={proposes.length <= 10} className="asb-pagination" />
             )}
           </section>
         </div>

@@ -157,6 +157,7 @@ export default function RapportDuBon({ bon, equipementNom, rapportIA, onChange, 
         <section className="rl-liste" aria-label={t('Rapports du bon')}>
           <h3 className="rl-liste-titre">{t('Rapports du bon')}</h3>
           <ul>
+            {(bon?.etat === ETAT_EFFECTUE || ia) && (
             <LigneRapport
               icone={Sparkles}
               titre={t('Rapport de l’assistant')}
@@ -169,6 +170,7 @@ export default function RapportDuBon({ bon, equipementNom, rapportIA, onChange, 
               onOuvrir={() => { setImprimerAuChargement(false); setOuvert('ia'); }}
               onImprimer={ia ? () => { setImprimerAuChargement(true); setOuvert('ia'); } : null}
             />
+            )}
             <LigneRapport
               icone={FileText}
               titre={t('Rapport libre (Word)')}

@@ -415,11 +415,13 @@ export default function Layout({ children }) {
           */}
           {sectionsAffichees.map((section) => (
           <div key={section.id} className={`sidebar__section sidebar__section--${section.id}`}>
+          {/*
           {!avecModules && (sidebarOpen ? (
             <span className={`sidebar__section-label sidebar__section-label--${section.id}`}>{t(section.label)}</span>
           ) : (
             <div className="sidebar__section-mini"><span>{t(section.label)}</span></div>
           ))}
+          */}
           {section.items.map((item) => (
             <div key={item.id} className="nav-item-wrap">
               <button

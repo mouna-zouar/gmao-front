@@ -22,7 +22,8 @@ import '../../ui/modals/ConfirmModal.css';
 import '../Reclamations/Reclamations.css';
 import BonMaintenanceDetails from '../bonmaintenance/BonMaintenanceDetailsDiffere';
 import { t, tp, locale } from '../../../i18n';
-import EspaceKanban from './EspaceKanban';
+// import EspaceKanban from './EspaceKanban';
+import { TableauTaches } from './TableauTaches';
 import MesFormations from '../Formations/MesFormations';
 import formationService from '../../../services/formationService';
 import { MiniCalendrier, ASurveiller } from './EspaceAgenda';
@@ -348,7 +349,8 @@ export default function EspacePersonnel() {
 
   const aideOnglet = {
     bons: t('Groupés par état : ce qui est en cours d’abord'),
-    taches: t('Glissez les cartes d’une colonne à l’autre'),
+    // taches: t('Glissez les cartes d’une colonne à l’autre'),
+    taches: t('Changez l’état d’une tâche avec la liste « Déplacer vers… »'),
     demandes: t('Où en sont les pannes que vous avez signalées, jusqu\'à la réparation'),
     discussions: t('Les messages arrivent en direct'),
     formations: t('Vos formations et leurs résultats'),
@@ -525,7 +527,16 @@ export default function EspacePersonnel() {
                 <span>{t('Aucune tâche ne vous est affectée.')}</span>
               </div>
             ) : (
-              <EspaceKanban
+              <>
+              {/* <EspaceKanban */}
+              {/* taches={data.taches} */}
+              {/* bonsParId={bonsParId} */}
+              {/* enCours={tachesEnCours} */}
+              {/* onDeplacer={deplacerTache} */}
+              {/* onApercu={(tache) => openDetails(tache, 'taches')} */}
+              {/* onOuvrirBon={ouvrirBon} */}
+              {/* /> */}
+              <TableauTaches
                 taches={data.taches}
                 bonsParId={bonsParId}
                 enCours={tachesEnCours}
@@ -533,6 +544,7 @@ export default function EspacePersonnel() {
                 onApercu={(tache) => openDetails(tache, 'taches')}
                 onOuvrirBon={ouvrirBon}
               />
+              </>
             )
           ) : null}
         </div>

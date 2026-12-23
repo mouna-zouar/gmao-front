@@ -1,13 +1,15 @@
-import { useState, useEffect, useMemo } from 'react';
+import { Fragment, useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { DROITS, useDroits } from '../../../constants/privileges';
 import bonMaintenanceTacheService from '../../../services/Bonmaintenancetacheservice';
 import { useAppSelector, useExecuter } from '../../../store/hooks';
 import { bons as moduleBons } from '../../../store/modules/bons';
 import ConfirmModal from '../../ui/modals/ConfirmModal';
 import Pagination from '../../commun/Pagination';
+import PageListe from '../../commun/PageListe';
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { t, locale } from '../../../i18n';
-import {  Search, SquareKanban, Table2, TriangleAlert } from 'lucide-react';
+import {  Search, SquareKanban, Table2, TriangleAlert, CircleDot, Play, Pause, CheckCircle2, XCircle } from 'lucide-react';
 import './Bonmaintenancetachestable.css';
 
 const COLONNES = [
@@ -68,6 +70,8 @@ function formatDateTime(iso) {
 
 export default function BonMaintenanceTachesKanban() {
   const peutChanger = useDroits()(DROITS.TACHE_ETAT);
+  const navigate = useNavigate();
+  const ouvrirBon = (x) => { if (x.bonMaintenanceId != null) navigate(`/bons-maintenance?id=${x.bonMaintenanceId}`); };
   const [taches, setTaches] = useState([]);
   const executer = useExecuter();
   const listeBons = useAppSelector(moduleBons.selecteurs.elements);
@@ -75,6 +79,7 @@ export default function BonMaintenanceTachesKanban() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [savingId, setSavingId] = useState(null);
+  const [selId, setSelId] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [vue, setVue] = useState(lireVue);
   const [filtreEtat, setFiltreEtat] = useState('tous');
@@ -200,6 +205,7 @@ export default function BonMaintenanceTachesKanban() {
   const filteredTaches = useMemo(() => {
     const terme = searchTerm.trim().toLowerCase();
     return taches.filter((tache) => {
+      if (bonsParId[tache.bonMaintenanceId]?.etat === 4) return false;
       if (filtreIntervenant === 'aucun' && tache.intervenantNom) return false;
       if (filtreIntervenant !== 'tous' && filtreIntervenant !== 'aucun' && tache.intervenantNom !== filtreIntervenant) return false;
       if (!terme) return true;
@@ -220,9 +226,13 @@ export default function BonMaintenanceTachesKanban() {
     filteredTaches.forEach((tache) => {
       if (map[tache.etat]) map[tache.etat].push(tache);
     });
-    Object.values(map).forEach((list) => list.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)));
+    // Object.values(map).forEach((list) => list.sort((a, b) => (a.ordre ?? 0) - (b.ordre ?? 0)));
+    const critique = (x) => (bonsParId[x.bonMaintenanceId]?.priorite === 'P1' ? 0 : 1);
+    Object.values(map).forEach((list) => list.sort((a, b) => (critique(a) - critique(b))
+      || ((b.bonMaintenanceId ?? 0) - (a.bonMaintenanceId ?? 0))
+      || ((a.ordre ?? 0) - (b.ordre ?? 0))));
     return map;
-  }, [filteredTaches]);
+  }, [filteredTaches, bonsParId]);
 
   const nomBon = (tache) => {
     const bon = bonsParId[tache.bonMaintenanceId];
@@ -272,6 +282,139 @@ export default function BonMaintenanceTachesKanban() {
     </select>
   );
 
+  const fenetres = (
+    <>
+        <ConfirmModal
+          show={confirmModal.show}
+          onClose={closeConfirmModal}
+          onConfirm={confirmModal.onConfirm}
+          type="danger"
+          title={confirmModal.title}
+          message={confirmModal.message}
+          confirmText={confirmModal.confirmText}
+          error={confirmModal.error}
+          confirming={confirmModal.confirming}
+        />
+
+        {errorModal.show && (
+          <div className="modal-overlay confirm-overlay" onClick={() => setErrorModal({ show: false, title: '', message: '' })}>
+            <div className="confirm-modal-container" onClick={(e) => e.stopPropagation()}>
+              <div className="confirm-modal-content">
+                <div className="confirm-modal-icon-wrapper">
+                  <TriangleAlert size={48} strokeWidth={2} className="modal-confirm-icon danger" aria-hidden="true" />
+                </div>
+                <div className="confirm-modal-text">
+                  <h3>{errorModal.title}</h3>
+                  <p>{errorModal.message}</p>
+                </div>
+              </div>
+              <div className="confirm-modal-footer">
+                <button
+                  type="button"
+                  className="confirm-btn primary danger"
+                  onClick={() => setErrorModal({ show: false, title: '', message: '' })}
+                >
+                  {t("Fermer")}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+    </>
+  );
+
+  const libelleEtat = (etat) => t(COLONNES.find((c) => c.etat === etat)?.label || '—');
+  const colonnesListe = [
+    {
+      cle: 'bon', label: 'Bon', valeur: (x) => nomBon(x),
+      rendu: (x) => (
+        <button type="button" className={`bmk-lien-bon${estCritique(x) ? ' is-critique' : ''}`} onClick={(e) => { e.stopPropagation(); ouvrirBon(x); }}
+          title={estCritique(x) ? t('Bon critique : priorité P1 Immédiate') : t('Ouvrir le bon')}>
+          {nomBon(x)}
+        </button>
+      ),
+    },
+    { cle: 'designation', label: 'Désignation', valeur: (x) => x.designation || '' },
+    { cle: 'equipement', label: 'Équipement', valeur: (x) => equipementDe(x), rendu: (x) => equipementDe(x) || '—' },
+    {
+      cle: 'intervenant', label: 'Intervenant', filtre: 'liste', valeur: (x) => x.intervenantNom || t('Non affectée'),
+      rendu: (x) => x.intervenantNom || <span className="bmk-sans-intervenant">{t('Non affectée')}</span>,
+    },
+    {
+      cle: 'debut', label: 'Début', valeur: (x) => (x.dateDebut ? new Date(x.dateDebut).getTime() : null),
+      texte: (x) => formatDateTime(x.dateDebut), rendu: (x) => formatDateTime(x.dateDebut),
+    },
+    {
+      cle: 'fin', label: 'Fin', valeur: (x) => (x.dateFin ? new Date(x.dateFin).getTime() : null),
+      texte: (x) => formatDateTime(x.dateFin), rendu: (x) => formatDateTime(x.dateFin),
+    },
+    { cle: 'qte', label: 'Qté', alignement: 'droite', valeur: (x) => x.qte ?? null, rendu: (x) => x.qte ?? '—' },
+    {
+      cle: 'etat', label: 'État', filtre: 'liste', valeur: (x) => libelleEtat(x.etat),
+      rendu: (x) => <BadgeStatut type="tache" valeur={x.etat} taille="petit" />,
+    },
+    // { cle: 'changer', label: "Changer l'état", triable: false, recherche: false, rendu: (x) => selectEtat(x) },
+  ];
+
+  const tacheChoisie = selId != null ? filteredTaches.find((x) => x.id === selId) || null : null;
+  const ACTIONS_ETAT = [
+    { etat: 1, icone: CircleDot, classe: 'cl-action--bleu' },
+    { etat: 3, icone: Play, classe: 'cl-action--teal' },
+    { etat: 2, icone: Pause, classe: 'cl-action--orange' },
+    { etat: 4, icone: CheckCircle2, classe: 'cl-action--vert' },
+    { etat: 10, icone: XCircle, classe: 'cl-action--rouge' },
+  ];
+  const actionsEtat = peutChanger ? ACTIONS_ETAT.map((a) => ({
+    label: libelleEtat(a.etat),
+    icone: a.icone,
+    classe: a.classe,
+    besoinSelection: true,
+    desactive: !tacheChoisie || tacheChoisie.etat === a.etat || savingId === tacheChoisie?.id,
+    aide: t('Changer l’état de la tâche sélectionnée'),
+    onClick: () => { if (tacheChoisie) deplacerTache(tacheChoisie, a.etat); },
+  })) : [];
+
+  if (vue === 'tableau') {
+    return (
+      <>
+        <PageListe
+          sansEntete
+          selection={tacheChoisie}
+          onSelection={(x) => setSelId(x?.id ?? null)}
+          actions={actionsEtat}
+          colonnes={colonnesListe}
+          lignes={filteredTaches}
+          chargement={loading}
+          erreur={error}
+          cleStockage="taches-bons"
+          nomExport="taches-des-bons"
+          recherchePlaceholder={t("Rechercher une tâche, un bon, un équipement ou un intervenant...")}
+          vide={{ aucun: t('Aucune tâche'), aucunFiltre: t('Aucune tâche ne correspond à ces filtres.') }}
+          filtres={(
+            <select className="bmk-filtre-etat" value={filtreIntervenant} onChange={(e) => setFiltreIntervenant(e.target.value)} aria-label={t('Filtrer par intervenant')}>
+              <option value="tous">{t('Tous les intervenants')}</option>
+              {intervenantsListe.map((nom) => (
+                <option key={nom} value={nom}>{t('{nom} ({n})', { nom, n: taches.filter((x) => x.intervenantNom === nom && x.etat !== 10 && bonsParId[x.bonMaintenanceId]?.etat !== 4).length })}</option>
+              ))}
+              {sansIntervenant && <option value="aucun">{t('Sans intervenant')}</option>}
+            </select>
+          )}
+          finActions={(
+                <div className="bmk-vues" role="group" aria-label={t("Affichage")}>
+                  <button type="button" className={`bmk-vue ${vue === 'tableau' ? 'is-active' : ''}`} aria-pressed={vue === 'tableau'} onClick={() => changerVue('tableau')}>
+                    <IconeTableau /> {t('Tableau')}
+                  </button>
+                  <button type="button" className={`bmk-vue ${vue === 'kanban' ? 'is-active' : ''}`} aria-pressed={vue === 'kanban'} onClick={() => changerVue('kanban')}>
+                    <IconeKanban /> {t('Kanban')}
+                  </button>
+                </div>
+          )}
+        />
+        {fenetres}
+      </>
+    );
+  }
+
   return (
     <div className="bmk-container">
       <div className="bmk-toolbar">
@@ -298,7 +441,7 @@ export default function BonMaintenanceTachesKanban() {
         <select className="bmk-filtre-etat" value={filtreIntervenant} onChange={(e) => setFiltreIntervenant(e.target.value)} aria-label={t('Filtrer par intervenant')}>
           <option value="tous">{t('Tous les intervenants')}</option>
           {intervenantsListe.map((nom) => (
-            <option key={nom} value={nom}>{t('{nom} ({n})', { nom, n: taches.filter((x) => x.intervenantNom === nom && x.etat !== 10).length })}</option>
+            <option key={nom} value={nom}>{t('{nom} ({n})', { nom, n: taches.filter((x) => x.intervenantNom === nom && x.etat !== 10 && bonsParId[x.bonMaintenanceId]?.etat !== 4).length })}</option>
           ))}
           {sansIntervenant && <option value="aucun">{t('Sans intervenant')}</option>}
         </select>
@@ -389,10 +532,17 @@ export default function BonMaintenanceTachesKanban() {
                   {cartes.length === 0 ? (
                     <div className="bmk-column-empty">{t("Aucune tâche")}</div>
                   ) : (
-                    cartesVisibles.map((tache) => {
+                    cartesVisibles.map((tache, idx) => {
+                      const nouveauBon = idx === 0 || cartesVisibles[idx - 1].bonMaintenanceId !== tache.bonMaintenanceId;
                       return (
+                        <Fragment key={tache.id}>
+                        {nouveauBon && (
+                          <button type="button" className={`bmk-groupe-bon${estCritique(tache) ? ' is-critique' : ''}`} onClick={() => ouvrirBon(tache)} title={t('Ouvrir le bon')}>
+                            <strong>{nomBon(tache)}</strong>
+                            {equipementDe(tache) && <span>{equipementDe(tache)}</span>}
+                          </button>
+                        )}
                         <article
-                          key={tache.id}
                           className={`bmk-card ${draggingId === tache.id ? 'is-dragging' : ''} ${savingId === tache.id ? 'is-saving' : ''} ${estCritique(tache) ? 'is-critique' : ''}`}
                           title={estCritique(tache) ? t('Bon critique : priorité P1 Immédiate') : undefined}
                           draggable={peutChanger && savingId !== tache.id}
@@ -419,6 +569,7 @@ export default function BonMaintenanceTachesKanban() {
                             {selectEtat(tache)}
                           </div>
                         </article>
+                        </Fragment>
                       );
                     })
                   )}
@@ -434,42 +585,7 @@ export default function BonMaintenanceTachesKanban() {
         </div>
       )}
 
-      <ConfirmModal
-        show={confirmModal.show}
-        onClose={closeConfirmModal}
-        onConfirm={confirmModal.onConfirm}
-        type="danger"
-        title={confirmModal.title}
-        message={confirmModal.message}
-        confirmText={confirmModal.confirmText}
-        error={confirmModal.error}
-        confirming={confirmModal.confirming}
-      />
-
-      {errorModal.show && (
-        <div className="modal-overlay confirm-overlay" onClick={() => setErrorModal({ show: false, title: '', message: '' })}>
-          <div className="confirm-modal-container" onClick={(e) => e.stopPropagation()}>
-            <div className="confirm-modal-content">
-              <div className="confirm-modal-icon-wrapper">
-                <TriangleAlert size={48} strokeWidth={2} className="modal-confirm-icon danger" aria-hidden="true" />
-              </div>
-              <div className="confirm-modal-text">
-                <h3>{errorModal.title}</h3>
-                <p>{errorModal.message}</p>
-              </div>
-            </div>
-            <div className="confirm-modal-footer">
-              <button
-                type="button"
-                className="confirm-btn primary danger"
-                onClick={() => setErrorModal({ show: false, title: '', message: '' })}
-              >
-                {t("Fermer")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {fenetres}
     </div>
   );
 }
