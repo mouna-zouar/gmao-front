@@ -9,7 +9,8 @@ import authService from '../../../services/Authservice';
 import ReclamationModal from '../../ui/modals/Reclamationmodal';
 import ReclamationCreeeModal from '../../ui/modals/ReclamationCreeeModal';
 import { Modale } from '../../commun';
-import EspaceTableau from '../EspacePersonnel/EspaceTableau';
+// import EspaceTableau from '../EspacePersonnel/EspaceTableau';
+import PageListe from '../../commun/PageListe';
 import { t, locale } from '../../../i18n';
 import './MesDemandes.css';
 import { useExecuter } from '../../../store/hooks';
@@ -52,6 +53,7 @@ function personnelConnecte() {
 const RANG_ETAPE = { EN_PAUSE: 0, EN_REPARATION: 1, PRISE_EN_CHARGE: 2, ENVOYEE: 3, REPAREE: 4, REFUSEE: 5, ANNULEE: 6, ANNULEE_DEMANDEUR: 7 };
 
 function TableauDemandes({ demandes, cible, onOuvrir, onAnnuler }) {
+  const [choisie, setChoisie] = useState(() => demandes.find((d) => d.reclamationId === cible) || null);
   const sansClic = (fn) => (e) => { e.stopPropagation(); fn(); };
   const colonnes = [
     {
@@ -59,7 +61,7 @@ function TableauDemandes({ demandes, cible, onOuvrir, onAnnuler }) {
       rendu: (d) => <strong className="ept-ref">{d.reclamationNum || t('Sans numéro')}</strong>,
     },
     {
-      cle: 'date', label: 'Date', largeur: 150, valeur: (d) => (d.dateDemande ? new Date(d.dateDemande).getTime() : null),
+      cle: 'date', label: 'Date', largeur: 150, valeur: (d) => (d.dateDemande ? new Date(d.dateDemande).getTime() : null), texte: (d) => formaterDate(d.dateDemande) || '',
       rendu: (d) => <span className="ept-date">{formaterDate(d.dateDemande)}</span>,
     },
     {
@@ -77,7 +79,7 @@ function TableauDemandes({ demandes, cible, onOuvrir, onAnnuler }) {
     { cle: 'equipement', label: 'Équipement', valeur: (d) => d.equipementDesignation || '' },
     { cle: 'service', label: 'Service', valeur: (d) => d.serviceNom || '' },
     {
-      cle: 'etape', label: 'Étape', largeur: 160, valeur: (d) => RANG_ETAPE[d.etape] ?? 9,
+      cle: 'etape', label: 'Étape', largeur: 160, valeur: (d) => RANG_ETAPE[d.etape] ?? 9, texte: (d) => t((ETAPES[d.etape] ?? ETAPES.ENVOYEE).libelle),
       rendu: (d) => {
         const info = ETAPES[d.etape] ?? ETAPES.ENVOYEE;
         const { Icone } = info;
@@ -89,7 +91,7 @@ function TableauDemandes({ demandes, cible, onOuvrir, onAnnuler }) {
       rendu: (d) => (d.bonNum ? <span className="ept-ref-doux">{d.bonNum}</span> : '—'),
     },
     {
-      cle: 'actions', label: '', triable: false, largeur: 190, align: 'right',
+      cle: 'actions', label: '', triable: false, largeur: 190, align: 'right', alignement: 'droite', recherche: false, filtrable: false, texte: () => '',
       rendu: (d) => (
         <span className="ept-actions">
           {onAnnuler && peutAnnuler(d) && (
@@ -107,16 +109,33 @@ function TableauDemandes({ demandes, cible, onOuvrir, onAnnuler }) {
       ),
     },
   ];
+//   return (
+    // <EspaceTableau
+    //   colonnes={colonnes}
+    //   lignes={demandes}
+    //   cleLigne={(d) => d.reclamationId}
+    //   onOuvrir={onOuvrir ? (d) => onOuvrir(d.reclamationId) : undefined}
+    //   triInitial={{ cle: 'date', sens: 'desc' }}
+    //   recherchePlaceholder={t('Rechercher une demande (n°, description, équipement)…')}
+    //   vide={t('Aucune demande.')}
+    //   ligneClasse={(d) => [d.reclamationId === cible ? 'is-cible' : '', TERMINEES.has(d.etape) ? 'is-termine' : ''].join(' ')}
+    // />
   return (
-    <EspaceTableau
+    <PageListe
+      sansEntete
+      classe="ep-liste"
+      titre={t('Mes demandes')}
       colonnes={colonnes}
       lignes={demandes}
-      cleLigne={(d) => d.reclamationId}
+      cleLigne="reclamationId"
+      selection={choisie}
+      onSelection={setChoisie}
       onOuvrir={onOuvrir ? (d) => onOuvrir(d.reclamationId) : undefined}
       triInitial={{ cle: 'date', sens: 'desc' }}
       recherchePlaceholder={t('Rechercher une demande (n°, description, équipement)…')}
-      vide={t('Aucune demande.')}
-      ligneClasse={(d) => [d.reclamationId === cible ? 'is-cible' : '', TERMINEES.has(d.etape) ? 'is-termine' : ''].join(' ')}
+      vide={{ aucun: t('Aucune demande.') }}
+      cleStockage="espace-demandes"
+      nomExport="mes-demandes"
     />
   );
 }

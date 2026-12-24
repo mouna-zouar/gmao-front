@@ -18,6 +18,9 @@ const installationService = {
     const { data } = await api.put(`/installations/${id}`, infos);
     return data;
   },
+  async supprimer(id) {
+    await api.delete(`/installations/${id}`);
+  },
   async annuler(id) {
     const { data } = await api.post(`/installations/${id}/annuler`);
     return data;
@@ -31,8 +34,8 @@ const installationService = {
     const { data } = await api.get('/installations/checklists');
     return Array.isArray(data) ? data : [];
   },
-  async enregistrerChecklist(cible, nom, etapes, obligatoires) {
-    const { data } = await api.put(`/installations/checklists/${cible}`, { nom, etapes, obligatoires });
+  async enregistrerChecklist(cible, nom, etapes, obligatoires, champs) {
+    const { data } = await api.put(`/installations/checklists/${cible}`, { nom, etapes, obligatoires, champs });
     return data;
   },
   // étape facultative passée (sans objet) : { motif, parNom }

@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Building2, Check, Loader2, MapPin, ScanLine, Search, X } from 'lucide-react';
+import { Building2, Check, ChevronLeft, ChevronRight, Loader2, MapPin, ScanLine, Search, X } from 'lucide-react';
 import { carteLieux, cheminLieu } from '../../../services/lieuxCache';
 import equipementService from '../../../services/equipementService';
 import lotArticleImmobilistationService from '../../../services/Lotarticleimmobilistationservice';
 import ScannerQR from '../../pages/Equipements/ScannerQR';
 import { t } from '../../../i18n';
 import './ChampEquipement.css';
-import { obtenirFamilles } from '../../../store/referentiels';
+import { obtenirFamilles, obtenirServices } from '../../../store/referentiels';
+
+const TAILLE_PAGE = 50;
 
 const memeId = (a, b) => a != null && b != null && String(a) === String(b);
 
@@ -39,6 +41,10 @@ export default function ChampEquipement({
   lieuId = null,
   onEquipementChoisi,
   autoFocus = false,
+  sansFamille = false,
+  filtreServices = false,
+  chambreId = null,
+  sansFiltreService = false,
 }) {
   const idAuto = useId();
   const idChamp = id || `cheq-${idAuto}`;
@@ -54,6 +60,10 @@ export default function ChampEquipement({
   const [choisi, setChoisi] = useState(null);
   const [famille, setFamille] = useState('');
   const [familles, setFamilles] = useState(null);
+  const [serviceFiltre, setServiceFiltre] = useState(filtreServices && serviceId ? String(serviceId) : '');
+  useEffect(() => { if (filtreServices) setServiceFiltre(serviceId ? String(serviceId) : ''); }, [filtreServices, serviceId]);
+  const [services, setServices] = useState(null);
+  const [page, setPage] = useState(0);
 
   const [parService, setParService] = useState(true);
   const [parLieu, setParLieu] = useState(true);
@@ -81,6 +91,36 @@ export default function ChampEquipement({
   }, [serviceId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const racine = useRef(null);
+  const ligne = useRef(null);
+  const menu = useRef(null);
+  const [position, setPosition] = useState(null);
+
+  useLayoutEffect(() => {
+    if (!ouvert) return undefined;
+    const placer = () => {
+      const zone = ligne.current?.getBoundingClientRect();
+      if (!zone) return;
+      const marge = 6;
+      const dessous = window.innerHeight - zone.bottom - marge - 8;
+      const dessus = zone.top - marge - 8;
+      const enHaut = dessous < 320 && dessus > dessous;
+      const place = enHaut ? dessus : dessous;
+      setPosition({
+        left: zone.left,
+        width: zone.width,
+        top: enHaut ? undefined : zone.bottom + marge,
+        bottom: enHaut ? window.innerHeight - zone.top + marge : undefined,
+        hauteur: Math.max(140, Math.min(264, place - 130)),
+      });
+    };
+    placer();
+    window.addEventListener('resize', placer);
+    window.addEventListener('scroll', placer, true);
+    return () => {
+      window.removeEventListener('resize', placer);
+      window.removeEventListener('scroll', placer, true);
+    };
+  }, [ouvert]);
   const champ = useRef(null);
   const boutonScanner = useRef(null);
 
@@ -108,18 +148,37 @@ export default function ChampEquipement({
   const libelleChoisi = valeur ? libelle(connu || { id: valeur }) : '';
 
   useEffect(() => {
-    if (!ouvert || familles !== null) return;
+    if (!chambreId || valeur || disabled) return undefined;
+    const minuterie = setTimeout(() => champ.current?.focus(), 0);
+    return () => clearTimeout(minuterie);
+  }, [chambreId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    // if (!ouvert || familles !== null) return;
+    if (sansFamille || !ouvert || familles !== null) return;
     obtenirFamilles()
       .then((l) => setFamilles(Array.isArray(l) ? l : []))
       .catch(() => setFamilles([]));
-  }, [ouvert, familles]);
+  // }, [ouvert, familles]);
+  }, [ouvert, familles, sansFamille]);
+
+  useEffect(() => {
+    if (!filtreServices || sansFiltreService || !ouvert || services !== null) return;
+    obtenirServices()
+      .then((l) => setServices(Array.isArray(l) ? l : (l?.content ?? [])))
+      .catch(() => setServices([]));
+  }, [ouvert, services, filtreServices, sansFiltreService]);
 
   const motifActif = ouvert && motif && motif.toLowerCase() !== libelleChoisi.toLowerCase() ? motif : '';
-  const serviceRequete = filtreService && ouvert ? String(serviceId) : '';
+  const serviceRequete = filtreServices ? (ouvert ? serviceFiltre : '') : (filtreService && ouvert ? String(serviceId) : '');
   const lieuRequete = filtreLieu && ouvert ? String(lieuId) : '';
-  const cleRequete = ouvert ? `${motifActif}|${famille}|${serviceRequete}|${lieuRequete}` : '';
+  const chambreRequete = chambreId && ouvert ? String(chambreId) : '';
+  const cleFiltres = `${motifActif}|${famille}|${serviceRequete}|${lieuRequete}|${chambreRequete}`;
+  useEffect(() => { setPage(0); }, [cleFiltres]);
+  const cleRequete = ouvert ? `${cleFiltres}|${page}` : '';
   const aJour = reponse.motif === cleRequete;
-  const resultats = cleRequete && aJour ? reponse.liste : null;
+  const memeFiltres = Boolean(cleRequete) && !reponse.horsLigne && String(reponse.motif).startsWith(`${cleFiltres}|`);
+  const resultats = cleRequete && (aJour || memeFiltres) ? reponse.liste : null;
   const horsLigne = Boolean(cleRequete && aJour && reponse.horsLigne);
   const recherche = Boolean(cleRequete && !aJour);
 
@@ -127,19 +186,19 @@ export default function ChampEquipement({
     if (!cleRequete) return undefined;
     let annule = false;
     const minuterie = setTimeout(async () => {
-      const demande = { recherche: motifActif, familleId: famille || null, serviceId: serviceRequete || null, lieuId: lieuRequete || null };
+      const demande = { recherche: motifActif, page, familleId: famille || null, serviceId: serviceRequete || null, lieuId: lieuRequete || null, chambreId: chambreRequete || null };
       try {
-        const page = await equipementService.rechercher(motifActif, 0, famille || serviceRequete || lieuRequete ? 80 : 25, famille || null, serviceRequete || null, lieuRequete || null);
-        console.info('[GMAO équipements] recherche', demande, '→', page?.totalElements ?? (page?.content ?? []).length, 'résultat(s)',
-          (page?.content ?? []).slice(0, 5).map((e) => ({ id: e.id, designation: e.designation, serviceId: e.serviceId })));
-        if (!annule) setReponse({ motif: cleRequete, liste: page?.content ?? [], total: page?.totalElements ?? null, horsLigne: false });
+        const resultat = await equipementService.rechercher(motifActif, page, TAILLE_PAGE, famille || null, serviceRequete || null, lieuRequete || null, chambreRequete || null);
+        console.info('[GMAO équipements] recherche', demande, '→', resultat?.totalElements ?? (resultat?.content ?? []).length, 'résultat(s)',
+          (resultat?.content ?? []).slice(0, 5).map((e) => ({ id: e.id, designation: e.designation, serviceId: e.serviceId })));
+        if (!annule) setReponse({ motif: cleRequete, liste: resultat?.content ?? [], total: resultat?.totalElements ?? null, horsLigne: false });
       } catch (err) {
         console.error('[GMAO équipements] recherche impossible', demande, '→', err?.response?.status ?? '', err?.response?.data ?? err?.message ?? err);
         if (!annule) setReponse({ motif: cleRequete, liste: null, total: null, horsLigne: true });
       }
     }, motifActif ? 280 : 0);
     return () => { annule = true; clearTimeout(minuterie); };
-  }, [cleRequete, motifActif, famille, serviceRequete, lieuRequete]);
+  }, [cleRequete, motifActif, famille, serviceRequete, lieuRequete, chambreRequete, page]);
 
   const liste = useMemo(() => {
     if (!cleRequete) return optionsLocales.slice(0, 60);
@@ -148,17 +207,19 @@ export default function ChampEquipement({
     return optionsLocales
       .filter((o) => !famille || String(o.articleFamilleId ?? o.familleId) === famille)
       .filter((o) => !serviceRequete || memeId(o.serviceId, serviceRequete))
+      .filter((o) => !chambreRequete || memeId(o.chambreId, chambreRequete))
       .filter((o) => !m || contient(o, m))
       .slice(0, 60);
-  }, [cleRequete, motifActif, famille, serviceRequete, resultats, optionsLocales]);
-  const totalFamille = famille && aJour ? reponse.total : null;
+  }, [cleRequete, motifActif, famille, serviceRequete, chambreRequete, resultats, optionsLocales]);
   const totalService = serviceRequete && aJour && !reponse.horsLigne ? reponse.total : null;
+  const totalPagine = memeFiltres && reponse.total != null ? reponse.total : 0;
+  const nbPages = Math.ceil(totalPagine / TAILLE_PAGE);
 
 
   useEffect(() => {
     if (!ouvert) return undefined;
     const dehors = (e) => {
-      if (racine.current && !racine.current.contains(e.target)) {
+      if (e.target.isConnected && racine.current && !racine.current.contains(e.target) && !menu.current?.contains(e.target)) {
         setOuvert(false);
         setSaisie('');
       }
@@ -255,7 +316,7 @@ export default function ChampEquipement({
 
   return (
     <div className={`cheq ${className}`} ref={racine}>
-      <div className="cheq-ligne">
+      <div className="cheq-ligne" ref={ligne}>
         <div className={`cheq-champ ${ouvert ? 'is-open' : ''} ${invalide ? 'is-invalid' : ''}`}>
           <Search size={15} strokeWidth={2.3} className="cheq-icone" aria-hidden="true" />
           <input
@@ -303,8 +364,13 @@ export default function ChampEquipement({
         </button>
       </div>
 
-      {ouvert && (
-        <div className="cheq-menu">
+      {ouvert && position && createPortal(
+        <div
+          className="cheq"
+          ref={menu}
+          style={{ position: 'fixed', left: position.left, width: position.width, top: position.top ?? 'auto', bottom: position.bottom ?? 'auto', zIndex: 3000 }}
+        >
+        <div className="cheq-menu" style={{ position: 'static' }}>
           {lieuId && (
             <div className="cheq-service">
               <button type="button" className={`cheq-service-btn ${filtreLieu ? 'is-actif' : ''}`} aria-pressed={filtreLieu}
@@ -320,7 +386,7 @@ export default function ChampEquipement({
               )}
             </div>
           )}
-          {serviceId && !filtreLieu && (
+          {serviceId && !filtreLieu && !filtreServices && (
             <div className="cheq-service">
               <button type="button" className={`cheq-service-btn ${filtreService ? 'is-actif' : ''}`} aria-pressed={filtreService}
                 onMouseDown={(e) => { e.preventDefault(); setParService((v) => !v); setActif(-1); }}>
@@ -335,7 +401,23 @@ export default function ChampEquipement({
               )}
             </div>
           )}
-          {familles?.length > 0 && (
+          {filtreServices && !sansFiltreService && services?.length > 0 && (
+            <div className="cheq-filtre">
+              <label htmlFor={`${idChamp}-service`}>{t('Service')}</label>
+              <select
+                id={`${idChamp}-service`}
+                value={serviceFiltre}
+                onChange={(e) => { setServiceFiltre(e.target.value); setActif(-1); }}
+              >
+                <option value="">{t('Tous les services')}</option>
+                {services.map((s) => (
+                  <option key={s.id} value={String(s.id)}>{s.description || s.code || t('Service #{id}', { id: s.id })}</option>
+                ))}
+              </select>
+            </div>
+          )}
+          {/* {familles?.length > 0 && ( */}
+          {!sansFamille && familles?.length > 0 && (
             <div className="cheq-filtre">
               <label htmlFor={`${idChamp}-famille`}>{t('Famille')}</label>
               <select
@@ -348,12 +430,9 @@ export default function ChampEquipement({
                   <option key={f.id} value={String(f.id)}>{f.nom || t('Famille #{id}', { id: f.id })} ({Number(f.nombre || 0).toLocaleString()})</option>
                 ))}
               </select>
-              {totalFamille != null && totalFamille > liste.length && (
-                <span className="cheq-filtre-note">{t('{n} premiers sur {total} : tapez pour affiner', { n: liste.length, total: totalFamille.toLocaleString() })}</span>
-              )}
             </div>
           )}
-          <ul className="cheq-options" id={idListe} role="listbox" aria-label={t('Équipements')}>
+          <ul className="cheq-options" style={{ maxHeight: position.hauteur }} id={idListe} role="listbox" aria-label={t('Équipements')}>
             {facultatif && !motifActif && (
               <li
                 role="option"
@@ -386,6 +465,21 @@ export default function ChampEquipement({
               );
             })}
           </ul>
+          {nbPages > 1 && (
+            <div className="cheq-pagination">
+              <button type="button" disabled={page === 0 || recherche}
+                onMouseDown={(e) => { e.preventDefault(); setPage((p) => Math.max(0, p - 1)); setActif(-1); }}
+                aria-label={t('Page précédente')}>
+                <ChevronLeft size={15} aria-hidden="true" />
+              </button>
+              <span>{t('Page {p} / {n}', { p: page + 1, n: nbPages })} · {t('{total} équipements', { total: totalPagine.toLocaleString() })}</span>
+              <button type="button" disabled={page >= nbPages - 1 || recherche}
+                onMouseDown={(e) => { e.preventDefault(); setPage((p) => Math.min(nbPages - 1, p + 1)); setActif(-1); }}
+                aria-label={t('Page suivante')}>
+                <ChevronRight size={15} aria-hidden="true" />
+              </button>
+            </div>
+          )}
           {!liste.length && !occupe && (
             <p className="cheq-vide">
               {filtreLieu
@@ -399,6 +493,8 @@ export default function ChampEquipement({
             <p className="cheq-note">{t('Recherche sur tout le parc indisponible : résultats de la liste chargée.')}</p>
           )}
         </div>
+        </div>,
+        document.body,
       )}
 
       {message && <p className="cheq-message" role="alert">{message}</p>}

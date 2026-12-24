@@ -14,11 +14,16 @@ const enTetesAuteur = () => {
 };
 
 const equipementService = {
-  async rechercher(recherche = '', page = 0, taille = 30, familleId = null, serviceId = null, lieuId = null) {
+  async rechercher(recherche = '', page = 0, taille = 30, familleId = null, serviceId = null, lieuId = null, chambreId = null) {
     const { data } = await api.get('/equipements', {
-      params: { recherche: recherche || undefined, familleId: familleId || undefined, serviceId: serviceId || undefined, lieuId: lieuId || undefined, page, taille },
+      params: { recherche: recherche || undefined, familleId: familleId || undefined, serviceId: serviceId || undefined, lieuId: lieuId || undefined, chambreId: chambreId || undefined, page, taille },
     });
     return data;
+  },
+
+  async chambres(serviceId = null) {
+    const { data } = await api.get('/chambres', { params: { serviceId: serviceId || undefined } });
+    return data ?? [];
   },
 
   async familles() {

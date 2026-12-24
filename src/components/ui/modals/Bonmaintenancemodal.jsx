@@ -4,12 +4,15 @@ import { FileText, MapPin, Users, Wrench } from 'lucide-react';
 import ModaleFormulaire from '../../commun/ModaleFormulaire';
 // import { commePage, obtenirArticles, obtenirEquipements, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
 // import { commePage, obtenirArticlesMaintenance, obtenirEquipements, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
-import { commePage, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
+// import { commePage, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../store/referentiels';
+import { commePage, obtenirPersonnels, obtenirPersonnelsMaintenance, obtenirPrestataires, obtenirServices } from '../../../store/referentiels';
 import authService from '../../../services/Authservice';
 import parametreService from '../../../services/parametreService';
 import { SOURCES_INFORMATION } from '../../../constants/FicheIntervention';
 import { t } from '../../../i18n';
-import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
+import equipementService from '../../../services/equipementService';
+// import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
+import { useLieuUtilisateur } from '../../../services/lieuxCache';
 // import ChoixGammeCreation, { etapesEnTaches } from './ChoixGammeCreation';
 // import {
 //   AssistantDiagnostic, ChoixTypeEntretien, ListeIntervenants, ListeTaches, StockEquipement,
@@ -29,7 +32,8 @@ function maintenant() {
 }
 
 const SECTIONS = [
-  { cle: 'affectation', label: 'Équipement', icone: MapPin, description: 'Lieu et équipement concernés' },
+  // { cle: 'affectation', label: 'Équipement', icone: MapPin, description: 'Lieu et équipement concernés' },
+  { cle: 'affectation', label: 'Équipement', icone: MapPin, description: 'Service et équipement concernés' },
   { cle: 'general', label: 'Intervention', icone: FileText, description: "Titre, description, urgence, dates et type d'entretien" },
   // { cle: 'diagnostic', label: 'Diagnostic', icone: Brain, description: "Assistant basé sur l'historique des interventions, puis cause, effet et remède" },
   { cle: 'intervenants', label: 'Intervenants', icone: Users, creation: true, description: 'Techniciens et sous-traitants affectés' },
@@ -61,17 +65,36 @@ function champs(listes, demanderListes) {
       rendu: ({ valeur, changer }) => <ChoixTypeEntretien valeur={valeur} changer={changer} /> },
     { nom: 'arretOblig', label: '', type: 'case', section: 'general', largeur: 'pleine',
       texteCase: "Arrêt obligatoire de l'équipement", aide: "L'équipement sera immobilisé pendant l'intervention." },
-    { nom: 'serviceId', cache: true },
+    // { nom: 'serviceId', cache: true },
     { nom: 'serviceNom', cache: true, envoyer: false },
-    champLieu({ section: 'affectation', largeur: 'pleine', etoile: true }),
+    // champLieu({ section: 'affectation', largeur: 'pleine', etoile: true }),
+    {
+      nom: 'serviceId', label: 'Service', type: 'recherche', vider: ['chambreId'], section: 'affectation', etoile: true, largeur: 'pleine', libelleVers: 'serviceNom',
+      chargerOptions: () => obtenirServices().then(commePage).then((d) => (d?.content ?? d ?? [])
+        .map((s) => ({ value: s.id, label: s.description || s.code || `#${s.id}` }))),
+      optionVide: '— Aucun —', placeholder: 'Rechercher un service...',
+    },
+    {
+      nom: 'chambreId', label: 'Chambre', type: 'recherche', section: 'affectation', largeur: 'pleine', envoyer: false,
+      cleOptions: (v) => `chambres-${v.serviceId || ''}`,
+      chargerOptions: (v) => (v.serviceId ? equipementService.chambres(v.serviceId) : Promise.resolve([]))
+        .then((l) => l.map((c) => ({ value: c.id, label: [c.code, c.description].filter(Boolean).join(' — ') || `#${c.id}` }))),
+      optionVide: '— Toutes —', placeholder: 'Rechercher une chambre...',
+      // desactive: (v) => !v.serviceId,
+      visible: (v) => Boolean(v.serviceId),
+      masquerSiVide: true,
+    },
     { nom: 'lotArticleImmobilistationId', label: 'Équipement', type: 'equipement', section: 'affectation', largeur: 'pleine',
-      lieu: 'lieuId', autoFocus: true, etoile: true,
+      // lieu: 'lieuId', autoFocus: true, etoile: true,
+      service: 'serviceId', chambre: 'chambreId', serviceLibelle: 'serviceNom', sansFamille: true, filtreServices: true, sansFiltreService: true, autoFocus: true, etoile: true,
       valider: (v, valeurs) => {
         if (v) return null;
         if (valeurs.arretOblig) return t('Un arrêt obligatoire porte sur un équipement : choisis l’équipement à immobiliser.');
-        return valeurs.lieuId ? null : t('Choisis l’équipement concerné ou, à défaut, le lieu de l’intervention.');
+        // return valeurs.lieuId ? null : t('Choisis l’équipement concerné ou, à défaut, le lieu de l’intervention.');
+        return valeurs.serviceId ? null : t('Choisis l’équipement concerné ou, à défaut, le service de l’intervention.');
       },
-      aide: 'Tapez le nom, la marque, le n° de série ou le code-barre, ou scannez l’étiquette. Sans équipement précis, choisis au moins le lieu.' },
+      // aide: 'Tapez le nom, la marque, le n° de série ou le code-barre, ou scannez l’étiquette. Sans équipement précis, choisis au moins le lieu.' },
+      aide: 'Tapez le nom, la marque, le n° de série ou le code-barre, ou scannez l’étiquette. Sans équipement précis, choisis au moins le service.' },
     { nom: 'gammeId', cache: true, creation: true, transformer: (v) => (v === '' || v == null ? null : Number(v)) },
     { nom: 'stock', label: '', type: 'personnalise', section: 'affectation', largeur: 'pleine', envoyer: false,
       visible: (v) => !!v.lotArticleImmobilistationId,

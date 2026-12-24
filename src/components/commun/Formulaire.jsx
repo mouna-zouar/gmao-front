@@ -64,7 +64,7 @@ export function Champ({ champ, valeur, erreur, onChange, valeurs }) {
     placeholder: champ.placeholder ? t(champ.placeholder) : undefined,
     ...(champ.autoFocus ? { 'data-autofocus': true } : {}),
   };
-  const changer = (v) => onChange(champ.nom, v);
+  const changer = (v) => { onChange(champ.nom, v); (champ.vider || []).forEach((n) => onChange(n, '')); };
 
   let saisie;
   switch (champ.type) {
@@ -111,7 +111,12 @@ export function Champ({ champ, valeur, erreur, onChange, valeurs }) {
           serviceId={champ.service ? valeurs?.[champ.service] || null : null}
           serviceNom={champ.serviceLibelle ? valeurs?.[champ.serviceLibelle] || '' : ''}
           lieuId={champ.lieu ? valeurs?.[champ.lieu] || null : null}
+          sansFamille={Boolean(champ.sansFamille)}
+          filtreServices={Boolean(champ.filtreServices)}
+          chambreId={champ.chambre ? valeurs?.[champ.chambre] || null : null}
+          sansFiltreService={Boolean(champ.sansFiltreService)}
           onEquipementChoisi={champ.service ? (e) => {
+            if (champ.chambre && e && e.chambreId !== undefined) onChange(champ.chambre, e.chambreId ?? '');
             if (e?.serviceId == null || String(e.serviceId) === String(valeurs?.[champ.service] ?? '')) return;
             onChange(champ.service, e.serviceId);
             if (champ.serviceLibelle) onChange(champ.serviceLibelle, '');
@@ -131,6 +136,7 @@ export function Champ({ champ, valeur, erreur, onChange, valeurs }) {
     }
   }
 
+  if (champ.masquerSiVide && !options.chargement && options.liste.length === 0) return null;
   return (
     <div className={`cf-champ cf-champ--${champ.largeur || 'demi'} ${erreur ? 'a-erreur' : ''}`}>
       {champ.type !== 'case' && champ.label && (

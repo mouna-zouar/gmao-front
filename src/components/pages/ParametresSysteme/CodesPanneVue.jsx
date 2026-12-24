@@ -6,7 +6,7 @@ import { t } from '../../../i18n';
 import { arbreFamilles, lignesArbre, basculerDansSet } from '../../../utils/arbreFamilles';
 import { messageErreur } from './parametresCommun';
 import { obtenirCodesPanne, perimerReferentiel } from '../../../store/referentiels';
-import { Modale } from '../../commun';
+import { Modale, Pagination } from '../../commun';
 import ImportAssistant from '../ImportExcel/ImportAssistant';
 import { TYPES_IMPORT } from '../ImportExcel/typesImport';
 
@@ -162,6 +162,8 @@ export function CodesPanneVue({ prestataireId }) {
   const [inactifs, setInactifs] = useState(false);
 
   const [importOuvert, setImportOuvert] = useState(false);
+  const [page, setPage] = useState(0);
+  const [taille, setTaille] = useState(10);
 
   const charger = () => {
     setErreur('');
@@ -172,6 +174,9 @@ export function CodesPanneVue({ prestataireId }) {
   useEffect(charger, []);
 
   const visibles = useMemo(() => (codes || []).filter((c) => inactifs || c.actif), [codes, inactifs]);
+  const nbPagesCodes = Math.max(1, Math.ceil(visibles.length / taille));
+  const pageCodes = Math.min(page, nbPagesCodes - 1);
+  const visiblesPage = visibles.slice(pageCodes * taille, pageCodes * taille + taille);
   const nbInactifs = (codes || []).filter((c) => !c.actif).length;
   const categories = useMemo(() => [...new Set((codes || []).map((c) => c.categorie).filter(Boolean))].sort(), [codes]);
 
@@ -249,11 +254,6 @@ export function CodesPanneVue({ prestataireId }) {
           <RefreshCw size={15} />
         </button>
       </h3>
-      <p className="ps-mc-aide">
-        {/* {t('Pendant la saisie d’une réclamation, l’IA propose un de ces codes et montre les pannes semblables déjà résolues. Les mots-clés servent quand l’IA ne répond pas.')} */}
-        {t('Pendant la saisie d’une réclamation, l’assistant propose un de ces codes et montre les pannes semblables déjà résolues. Les mots-clés servent quand l’assistant ne répond pas.')}
-        {' '}{t('Seuls les codes de la famille de l’équipement sont proposés ; un code sans famille vaut pour toutes.')}
-      </p>
       <div className="ps-cp-barre">
         <button type="button" className="ps-action" disabled={edition !== null} onClick={() => setEdition({ ...VIDE })}>
           <Plus size={14} /> {t('Nouveau code')}
@@ -263,7 +263,7 @@ export function CodesPanneVue({ prestataireId }) {
         </button>
         {nbInactifs > 0 && (
           <label className="ps-cp-filtre">
-            <input type="checkbox" checked={inactifs} onChange={(e) => setInactifs(e.target.checked)} />
+            <input type="checkbox" checked={inactifs} onChange={(e) => { setInactifs(e.target.checked); setPage(0); }} />
             {t('Afficher les codes désactivés ({n})', { n: nbInactifs })}
           </label>
         )}
@@ -289,7 +289,7 @@ export function CodesPanneVue({ prestataireId }) {
               {visibles.length === 0 && !edition && (
                 <tr><td colSpan={6} className="ps-mc-vide">{t('Aucun code panne.')}</td></tr>
               )}
-              {visibles.map((c) => (edition?.id === c.id ? cloneElement(ligneEdition, { key: c.id }) : (
+              {visiblesPage.map((c) => (edition?.id === c.id ? cloneElement(ligneEdition, { key: c.id }) : (
                 <tr key={c.id} className={c.actif ? '' : 'ps-cp-inactif'}>
                   <td className="ps-mc-num"><strong>{c.code}</strong></td>
                   <td dir="auto">{c.libelle}{!c.actif && <small>{t('Désactivé')}</small>}</td>
@@ -308,6 +308,8 @@ export function CodesPanneVue({ prestataireId }) {
               )))}
             </tbody>
           </table>
+          <Pagination page={pageCodes} taille={taille} total={visibles.length} onPage={setPage}
+            onTaille={(v) => { setTaille(v); setPage(0); }} />
         </div>
       )}
       <Modale ouvert={importOuvert} onFermer={() => setImportOuvert(false)} icone={FileSpreadsheet}

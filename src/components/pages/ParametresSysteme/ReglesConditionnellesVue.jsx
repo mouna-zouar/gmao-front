@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RefreshCw } from 'lucide-react';
+// import { RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { ETATS_REGLE, MODES, fmt } from '../Equipements/EquipementMaintenanceConditionnelle';
 import { t, locale } from '../../../i18n';
@@ -88,13 +88,8 @@ export function ReglesConditionnellesVue() {
       chargement={regles === null}
       erreur={erreur}
       onOuvrir={(r) => navigate(`/equipement/${r.lotArticleImmobilistationId}`)}
-      actions={[{ label: t('Actualiser'), icone: RefreshCw, classe: 'cl-action--gris', desactive: regles === null, onClick: () => charger(true) }]}
+      // actions={[{ label: t('Actualiser'), icone: RefreshCw, classe: 'cl-action--gris', desactive: regles === null, onClick: () => charger(true) }]}
       recherchePlaceholder={t('Équipement, règle…')}
-      avantTableau={(
-        <p className="ps-mc-aide ps-mc-aide--liste">
-          {t('Bons préventifs créés selon l’état réel des équipements (seuil, tendance ou compteur d’une sonde). Les règles se créent dans la fiche de chaque équipement, bloc « Maintenance conditionnelle ».')}
-        </p>
-      )}
       cleStockage="regles-conditionnelles"
       nomExport="regles-maintenance-conditionnelle"
       triInitial={{ cle: 'equipement', sens: 'asc' }}

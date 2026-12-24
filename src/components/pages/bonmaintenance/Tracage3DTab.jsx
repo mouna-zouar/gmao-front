@@ -13,6 +13,8 @@ import bonMaintenanceControleEquipementService from '../../../services/bonMainte
 import bonMaintenanceRemiseEnServiceService from '../../../services/bonMaintenanceRemiseEnServiceService';
 
 import { t, tp, locale } from '../../../i18n';
+import { texteSeulHtml } from './editeurHtml';
+import { texteObservations } from './observationsHtml';
 import './Tracage3DTab.css';
 
 const POLL_INTERVAL_MS = 8000;
@@ -135,14 +137,16 @@ function construireEtapes({ bon, reclamations, historique, diagnostics, taches, 
     type: 'diagnostic',
     date: d.dateDiagnostic,
     label: t('Diagnostic réalisé'),
-    summary: d.causeProbable || d.observations || t('La panne a été analysée'),
+    // summary: d.causeProbable || d.observations || t('La panne a été analysée'),
+    summary: d.causeProbable || texteSeulHtml(d.observations) || t('La panne a été analysée'),
     acteur: d.personnelNom,
     priorite: 3,
     badge: d.gravite != null ? { texte: t('Gravité {niveau}', { niveau: t(GRAVITE_LABELS[d.gravite] || String(d.gravite)).toLowerCase() }), ton: d.gravite === 3 ? 'alert' : d.gravite === 2 ? 'now' : 'info' } : null,
     details: details([
       ['Cause probable', d.causeProbable],
       ['Temps estimé', d.dureeEstimeeHeures != null ? t('{n} h', { n: d.dureeEstimeeHeures }) : null],
-      ['Observations', d.observations],
+      // ['Observations', d.observations],
+      ['Observations', texteSeulHtml(d.observations)],
     ]),
   }));
 
@@ -196,7 +200,8 @@ function construireEtapes({ bon, reclamations, historique, diagnostics, taches, 
       ['Valeur mesurée', c.valeurMesuree != null ? String(c.valeurMesuree) : null],
       ['Valeur attendue', c.valeurAttendue != null ? String(c.valeurAttendue) : null],
       ['Résultat', c.resultat],
-      ['Observations', c.observations],
+      // ['Observations', c.observations],
+      ['Observations', texteSeulHtml(c.observations)],
     ]),
   }));
 
@@ -204,14 +209,16 @@ function construireEtapes({ bon, reclamations, historique, diagnostics, taches, 
     type: 'remise',
     date: r.date,
     label: r.conforme ? t('Remise en service autorisée') : t('Remise en service refusée'),
-    summary: r.observations || null,
+    // summary: r.observations || null,
+    summary: texteObservations(r.observations) || null,
     acteur: r.autoriseParNom,
     priorite: 7,
     badge: { texte: r.conforme ? 'Autorisée' : 'Refusée', ton: r.conforme ? 'ok' : 'alert' },
     details: details([
       ['État avant', r.etatAvant != null ? ETAT_IMMO_LABELS[r.etatAvant] : null],
       ['État après', r.etatApres != null ? ETAT_IMMO_LABELS[r.etatApres] : null],
-      ['Observations', r.observations],
+      // ['Observations', r.observations],
+      ['Observations', texteObservations(r.observations)],
     ]),
   }));
 

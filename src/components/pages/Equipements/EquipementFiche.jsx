@@ -792,6 +792,7 @@ export default function EquipementFiche() {
                 <Ligne label={t('N° de pièce')} mono>{identite.numPiece || '—'}</Ligne>
                 <Ligne label={t('Code-barre')} mono>{identite.codeBarre || '—'}</Ligne>
                 <Ligne label={t('Service')}>{identite.serviceId != null ? (nomService || `#${identite.serviceId}`) : '—'}</Ligne>
+                <Ligne label={t('Emplacement')} mono>{identite.emplacement || '—'}</Ligne>
                 <Ligne label={t('Fournisseur')}>{identite.fournisseurNom || '—'}</Ligne>
               </dl>
             </Bloc>

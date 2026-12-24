@@ -101,6 +101,17 @@ export const pointsDe = (d, cle) => {
   }
   return d.checklists?.[cle] || origine.map((o) => o.label);
 };
+// Champs à remplir d'une étape : ceux réglés (équipement → famille → défaut) renvoyés par le serveur,
+// à défaut ceux d'origine ; une valeur déjà saisie sous un champ retiré depuis reste affichée.
+export const champsDe = (d, cle) => {
+  const origine = ETAPES_INSTALLATION.find((x) => x.cle === cle)?.champs || [];
+  const definis = Array.isArray(d?.champs?.[cle]) ? d.champs[cle] : origine;
+  const saisis = d?.etapes?.[cle]?.champs || {};
+  const anciens = Object.keys(saisis)
+    .filter((n) => saisis[n] !== '' && saisis[n] != null && !definis.some((c) => c.nom === n))
+    .map((n) => ({ nom: n, label: origine.find((o) => o.nom === n)?.label || n, type: origine.find((o) => o.nom === n)?.type || 'texte' }));
+  return [...definis, ...anciens];
+};
 // case cochée : nouvelles données (clé = libellé du point) ou anciennes (clé courte)
 export const estCoche = (checklist, point, cle) => {
   if (checklist?.[point] === true) return true;

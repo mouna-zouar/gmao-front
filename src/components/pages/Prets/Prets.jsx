@@ -1,19 +1,19 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, /* useRef, */ useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeftRight, Ban, Building2, Check, ExternalLink, Pencil, ShoppingCart, Undo2, X } from 'lucide-react';
 import PageListe from '../../commun/PageListe';
 import ModaleFormulaire from '../../commun/ModaleFormulaire';
 import ConfirmModal from '../../ui/modals/ConfirmModal';
 import pretService from '../../../services/pretService';
-import depotCubixService from '../../../services/depotCubixService';
-import prestataireDepotService from '../../../services/Prestatairedepotservice';
-import prestataireArticleService from '../../../services/prestataireArticleService';
+// import depotCubixService from '../../../services/depotCubixService';
+// import prestataireDepotService from '../../../services/Prestatairedepotservice';
+// import prestataireArticleService from '../../../services/prestataireArticleService';
 import CommandePret from './CommandePret';
 import { libelleStatutAchat, tonStatutAchat } from '../bonmaintenance/circuitAchat';
 import api from '../../../services/api';
-import bonMaintenanceService from '../../../services/Bonmaintenanceservice';
+// import bonMaintenanceService from '../../../services/Bonmaintenanceservice';
 import authService from '../../../services/Authservice';
-import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
+import { /* champLieu, */ useLieuUtilisateur } from '../../../services/lieuxCache';
 import { commePage, obtenirEquipements, obtenirServices } from '../../../store/referentiels';
 import { t, locale } from '../../../i18n';
 import './Prets.css';
@@ -44,11 +44,11 @@ const statutDe = (p) => {
 
 const externe = (v) => v?.origine === 'EXTERNE';
 const avecCommande = (v) => externe(v) && !v.pieceId;
-const avecDemande = (v) => !externe(v) && !v.pieceId;
+// const avecDemande = (v) => !externe(v) && !v.pieceId;
 const avecBon = (v) => !v.pieceId;
-const requisCreation = (message) => (val, v) => (!v.id && (val === '' || val == null) ? t(message) : null);
-const chargerDepots = () => depotCubixService.getAll().then((l) => (Array.isArray(l) ? l : l?.content ?? [])
-  .map((d) => ({ value: d.id, label: d.nom || d.codeDepots || `#${d.id}` })));
+// const requisCreation = (message) => (val, v) => (!v.id && (val === '' || val == null) ? t(message) : null);
+// const chargerDepots = () => depotCubixService.getAll().then((l) => (Array.isArray(l) ? l : l?.content ?? [])
+//   .map((d) => ({ value: d.id, label: d.nom || d.codeDepots || `#${d.id}` })));
 
 const chargerPreteurs = () => api.get('/gmao-cubix/prestataires', { params: { page: 0, size: 1000 } })
   .then(({ data }) => (data?.content ?? data?.Content ?? (Array.isArray(data) ? data : []))
@@ -74,6 +74,7 @@ const CHAMPS_PRET = [
   // },
   {
     nom: 'lotArticleImmobilistationId', label: 'Appareil prêté', type: 'equipement', largeur: 'pleine', requis: true,
+    sansFamille: true, filtreServices: true,
     aide: 'L’appareil de remplacement que vous confiez au service.', visible: (v) => !externe(v),
   },
   {
@@ -114,79 +115,87 @@ const CHAMPS_PRET = [
           </span>
         ) : (
           <span>
-            <strong>{t('Bon de demande du prêt interne')}</strong>
+            {/* <strong>{t('Bon de demande du prêt interne')}</strong> */}
             {/* <small>{t('Envoyé à Cubix comme bon de fourniture avec le motif « Prêt équipement » (dépôt source → dépôt destinataire), puis suivi : Demande → Validé → Envoyé à Cubix → Réceptionné → Clôturé.')}</small> */}
-            <small>{t('Envoyé à MEDSYS comme bon de fourniture avec le motif « Prêt équipement » (dépôt source → dépôt destinataire), puis suivi : Demande → Validé → Envoyé à MEDSYS → Réceptionné → Clôturé.')}</small>
+            {/* <small>{t('Envoyé à MEDSYS comme bon de fourniture avec le motif « Prêt équipement » (dépôt source → dépôt destinataire), puis suivi : Demande → Validé → Envoyé à MEDSYS → Réceptionné → Clôturé.')}</small> */}
+            <strong>{t('Expression des besoins du prêt interne')}</strong>
           </span>
         )}
       </div>
     ),
   },
-  {
-    nom: 'commandeDepotId', label: 'Dépôt', type: 'recherche', visible: avecCommande, etoile: true,
-    chargerOptions: chargerDepots,
-    placeholder: 'Rechercher un dépôt...', valider: (val, v) => (externe(v) ? requisCreation('Choisissez le dépôt.')(val, v) : null),
-  },
-  {
-    nom: 'demandeDepotSourceId', label: 'Dépôt source', type: 'recherche', visible: avecDemande, etoile: true,
-    chargerOptions: chargerDepots, placeholder: 'Rechercher un dépôt...',
-    valider: (val, v) => (!externe(v) ? requisCreation('Choisissez le dépôt source.')(val, v) : null),
-  },
-  {
-    nom: 'commandeDepotDestinationId', label: 'Dépôt destinataire', type: 'recherche', visible: avecDemande, etoile: true,
-    chargerOptions: chargerDepots, placeholder: 'Rechercher un dépôt...', aide: 'Le dépôt du service qui reçoit l’appareil.',
-    valider: (val, v) => (!externe(v)
-      ? requisCreation('Choisissez le dépôt destinataire.')(val, v)
-        || (val && String(val) === String(v.demandeDepotSourceId) ? t('Le dépôt source et le dépôt destinataire doivent être différents.') : null)
-      : null),
-  },
-  {
-    nom: 'commandeArticleId', label: 'Article du bon', type: 'recherche', libelleVers: 'commandeArticleDesignation',
-    visible: avecBon, etoile: true,
-    chargerOptions: () => prestataireArticleService.getMaintenance({ categorie: 1 })
-      .then((l) => l.map((a) => ({ value: a.id, label: [a.designation, a.code].filter(Boolean).join(' · ') }))),
-    // placeholder: 'Ex. Location / prêt d’équipement', aide: 'Article de prestation Cubix (sans mouvement de stock).',
-    placeholder: 'Ex. Location / prêt d’équipement', aide: 'Article de prestation MEDSYS (sans mouvement de stock).',
-    valider: requisCreation('Choisissez l’article du bon.'),
-  },
-  {
-    nom: 'commandeQte', label: 'Quantité', type: 'nombre', visible: avecBon, etoile: true, min: 0, pas: 'any', defaut: '1',
-    aide: 'Ex. nombre de jours de prêt.',
-    valider: (val, v) => requisCreation('Indiquez la quantité.')(val, v) || (val !== '' && val != null && Number(String(val).replace(',', '.')) <= 0 ? t('La quantité doit être supérieure à zéro.') : null),
-  },
-  {
-    nom: 'commandePrix', label: 'Prix unitaire HT', type: 'montant', visible: avecCommande, min: 0,
-    // aide: 'Facultatif : sinon le prix d’achat de l’article dans Cubix.',
-    aide: 'Facultatif : sinon le prix d’achat de l’article dans MEDSYS.',
-  },
+  // {
+  //   nom: 'commandeDepotId', label: 'Dépôt', type: 'recherche', visible: avecCommande, etoile: true,
+  //   chargerOptions: chargerDepots,
+  //   placeholder: 'Rechercher un dépôt...', valider: (val, v) => (externe(v) ? requisCreation('Choisissez le dépôt.')(val, v) : null),
+  // },
+  // {
+  //   nom: 'demandeDepotSourceId', label: 'Dépôt source', type: 'recherche', visible: avecDemande, etoile: true,
+  //   chargerOptions: chargerDepots, placeholder: 'Rechercher un dépôt...',
+  //   valider: (val, v) => (!externe(v) ? requisCreation('Choisissez le dépôt source.')(val, v) : null),
+  // },
+  // {
+  //   nom: 'commandeDepotDestinationId', label: 'Dépôt destinataire', type: 'recherche', visible: avecDemande, etoile: true,
+  //   chargerOptions: chargerDepots, placeholder: 'Rechercher un dépôt...', aide: 'Le dépôt du service qui reçoit l’appareil.',
+  //   valider: (val, v) => (!externe(v)
+  //     ? requisCreation('Choisissez le dépôt destinataire.')(val, v)
+  //       || (val && String(val) === String(v.demandeDepotSourceId) ? t('Le dépôt source et le dépôt destinataire doivent être différents.') : null)
+  //     : null),
+  // },
+  // {
+  //   nom: 'commandeArticleId', label: 'Article du bon', type: 'recherche', libelleVers: 'commandeArticleDesignation',
+  //   // visible: avecBon, etoile: true,
+  //   visible: avecCommande, etoile: true,
+  //   chargerOptions: () => prestataireArticleService.getMaintenance({ categorie: 1 })
+  //     .then((l) => l.map((a) => ({ value: a.id, label: [a.designation, a.code].filter(Boolean).join(' · ') }))),
+  //   // placeholder: 'Ex. Location / prêt d’équipement', aide: 'Article de prestation Cubix (sans mouvement de stock).',
+  //   placeholder: 'Ex. Location / prêt d’équipement', aide: 'Article de prestation MEDSYS (sans mouvement de stock).',
+  //   // valider: requisCreation('Choisissez l’article du bon.'),
+  //   valider: (val, v) => (externe(v) ? requisCreation('Choisissez l’article du bon.')(val, v) : null),
+  // },
+  // {
+  //   // nom: 'commandeQte', label: 'Quantité', type: 'nombre', visible: avecBon, etoile: true, min: 0, pas: 'any', defaut: '1',
+  //   nom: 'commandeQte', label: 'Quantité', type: 'nombre', visible: avecCommande, etoile: true, min: 0, pas: 'any', defaut: '1',
+  //   aide: 'Ex. nombre de jours de prêt.',
+  //   valider: (val, v) => !externe(v) ? null : requisCreation('Indiquez la quantité.')(val, v) || (val !== '' && val != null && Number(String(val).replace(',', '.')) <= 0 ? t('La quantité doit être supérieure à zéro.') : null),
+  // },
+  // {
+  //   nom: 'commandePrix', label: 'Prix unitaire HT', type: 'montant', visible: avecCommande, min: 0,
+  //   // aide: 'Facultatif : sinon le prix d’achat de l’article dans Cubix.',
+  //   aide: 'Facultatif : sinon le prix d’achat de l’article dans MEDSYS.',
+  // },
   {
     nom: 'serviceId', label: 'Service qui reçoit l’appareil', type: 'recherche', largeur: 'pleine', requis: true, libelleVers: 'serviceNom',
     chargerOptions: () => obtenirServices().then(commePage).then((d) => (d?.content ?? d ?? [])
       .map((s) => ({ value: s.id, label: s.description || s.code }))),
     placeholder: 'Rechercher un service...',
   },
-  champLieu({ largeur: 'pleine' }),
+  // champLieu({ largeur: 'pleine' }),
   {
-    nom: 'remplaceId', label: 'Appareil en panne remplacé', type: 'equipement', largeur: 'pleine', lieu: 'lieuId',
-    aide: 'Facultatif : l’appareil du service qui est en réparation.',
+    // nom: 'remplaceId', label: 'Appareil en panne remplacé', type: 'equipement', largeur: 'pleine', lieu: 'lieuId',
+    nom: 'remplaceId', label: 'Appareil en panne remplacé', type: 'equipement', largeur: 'pleine',
+    sansFamille: true, filtreServices: true,
+    // aide: 'Facultatif : l’appareil du service qui est en réparation.',
     // valider: (v, valeurs) => (v && String(v) === String(valeurs.lotArticleImmobilistationId) ? t('L’appareil prêté ne peut pas être l’appareil remplacé.') : null),
     valider: (v, valeurs) => (!externe(valeurs) && v && String(v) === String(valeurs.lotArticleImmobilistationId) ? t('L’appareil prêté ne peut pas être l’appareil remplacé.') : null),
   },
-  {
-    nom: 'bonMaintenanceId', label: 'Bon de maintenance lié', type: 'recherche', largeur: 'pleine', libelleVers: 'bonNum',
-    chargerOptions: (valeurs) => bonMaintenanceService.getAll(0, 300).then((d) => (d?.content ?? d ?? [])
-      .filter((b) => !valeurs?.remplaceId || String(b.lotArticleImmobilistationId) === String(valeurs.remplaceId))
-      .map((b) => ({ value: b.id, label: [b.num || `#${b.id}`, b.titre].filter(Boolean).join(' — ') }))),
-    cleOptions: (valeurs) => `prets-bons-${valeurs?.remplaceId || 'tous'}`,
-    sansCache: true,
-    optionVide: '— Aucun —', placeholder: 'Rechercher un bon...',
-  },
+  // {
+  //   nom: 'bonMaintenanceId', label: 'Bon de maintenance lié', type: 'recherche', largeur: 'pleine', libelleVers: 'bonNum',
+  //   chargerOptions: (valeurs) => bonMaintenanceService.getAll(0, 300).then((d) => (d?.content ?? d ?? [])
+  //     .filter((b) => !valeurs?.remplaceId || String(b.lotArticleImmobilistationId) === String(valeurs.remplaceId))
+  //     .map((b) => ({ value: b.id, label: [b.num || `#${b.id}`, b.titre].filter(Boolean).join(' — ') }))),
+  //   cleOptions: (valeurs) => `prets-bons-${valeurs?.remplaceId || 'tous'}`,
+  //   sansCache: true,
+  //   optionVide: '— Aucun —', placeholder: 'Rechercher un bon...',
+  // },
+  { nom: 'lieuId', cache: true },
+  { nom: 'bonMaintenanceId', cache: true },
   { nom: 'dateSortie', label: 'Date de sortie', type: 'date', requis: true },
   {
     nom: 'dateRetourPrevue', label: 'Retour prévu le', type: 'date',
     valider: (v, valeurs) => (v && valeurs.dateSortie && v < valeurs.dateSortie ? t('La date de retour prévue ne peut pas être avant la date de sortie.') : null),
   },
-  { nom: 'commentaire', label: 'Commentaire', type: 'zone', lignes: 3, largeur: 'pleine' },
+  // { nom: 'commentaire', label: 'Commentaire', type: 'zone', lignes: 3, largeur: 'pleine' },
   { nom: 'serviceNom', cache: true },
   { nom: 'bonNum', cache: true },
   { nom: 'preteurNom', cache: true },
@@ -209,7 +218,7 @@ const CHAMPS_PRET_ETAPES = CHAMPS_PRET.map((c) => (SECTION_DU_CHAMP_PRET[c.nom] 
 
 const sectionsPret = (avecEtapeBon) => [
   { cle: 'appareil', label: t('Appareil'), icone: ArrowLeftRight, description: t('L’appareil prêté : du parc (interne) ou prêté par un fournisseur (externe).') },
-  { cle: 'service', label: t('Service'), icone: Building2, description: t('Le service qui reçoit l’appareil, l’appareil remplacé et les dates du prêt.') },
+  { cle: 'service', label: t('Service'), icone: Building2 },
   ...(avecEtapeBon ? [{ cle: 'bon', label: t('Bon MEDSYS'), icone: ShoppingCart, description: t('Le bon envoyé à MEDSYS : expression des besoins (externe) ou bon de demande entre dépôts (interne).') }] : []),
 ];
 
@@ -286,34 +295,35 @@ export function FormulairePret({ objet, equipements: equipementsFournis, preRemp
         onEnregistre(objet ? await pretService.modifier(objet.id, corps) : await pretService.creer(corps));
       }}
     >
-      {({ valeurs, changer }) => <DepotDuService valeurs={valeurs} changer={changer} />}
+      {/* {({ valeurs, changer }) => <DepotDuService valeurs={valeurs} changer={changer} />} */}
     </ModaleFormulaire>
   );
 }
 
-function DepotDuService({ valeurs, changer }) {
-  const courant = useRef(valeurs);
-  const dernierAuto = useRef({});
-  useEffect(() => { courant.current = valeurs; });
-  const serviceId = valeurs.serviceId;
-  const cible = externe(valeurs) ? 'commandeDepotId' : 'commandeDepotDestinationId';
-  const actif = !valeurs.pieceId;
-  useEffect(() => {
-    if (!actif || !serviceId) return undefined;
-    let annule = false;
-    prestataireDepotService.getDepotIdsByServiceId(serviceId).then((ids) => {
-      if (annule) return;
-      const id = Array.isArray(ids) && ids.length ? String(ids[0]) : '';
-      const actuel = String(courant.current[cible] ?? '');
-      const auto = dernierAuto.current[cible];
-      if (actuel !== '' && actuel !== auto) return;
-      if (id !== actuel) changer(cible, id);
-      dernierAuto.current[cible] = id;
-    }).catch(() => {});
-    return () => { annule = true; };
-  }, [serviceId, cible, actif, changer]);
-  return null;
-}
+// function DepotDuService({ valeurs, changer }) {
+//   const courant = useRef(valeurs);
+//   const dernierAuto = useRef({});
+//   useEffect(() => { courant.current = valeurs; });
+//   const serviceId = valeurs.serviceId;
+//   const cible = externe(valeurs) ? 'commandeDepotId' : 'commandeDepotDestinationId';
+//   // const actif = !valeurs.pieceId;
+//   const actif = !valeurs.pieceId && externe(valeurs);
+//   useEffect(() => {
+//     if (!actif || !serviceId) return undefined;
+//     let annule = false;
+//     prestataireDepotService.getDepotIdsByServiceId(serviceId).then((ids) => {
+//       if (annule) return;
+//       const id = Array.isArray(ids) && ids.length ? String(ids[0]) : '';
+//       const actuel = String(courant.current[cible] ?? '');
+//       const auto = dernierAuto.current[cible];
+//       if (actuel !== '' && actuel !== auto) return;
+//       if (id !== actuel) changer(cible, id);
+//       dernierAuto.current[cible] = id;
+//     }).catch(() => {});
+//     return () => { annule = true; };
+//   }, [serviceId, cible, actif, changer]);
+//   return null;
+// }
 
 const CHAMPS_RETOUR = [
   { nom: 'date', label: 'Date de retour', type: 'date', requis: true },
@@ -356,6 +366,8 @@ export default function Prets() {
   const [formulaire, setFormulaire] = useState(null); // { objet } ; objet null = création
   const [retour, setRetour] = useState(null);
   const [aAnnuler, setAAnnuler] = useState(null);
+  const [coches, setCoches] = useState(() => new Set());
+  const [annulerGroupe, setAnnulerGroupe] = useState(false);
   const [commande, setCommande] = useState(null);
 
   const charger = useCallback(() => pretService.lister()
@@ -485,6 +497,14 @@ export default function Prets() {
         recherchePlaceholder={t('N°, appareil, service, bon…')}
         cleStockage="prets"
         nomExport="prets"
+        coches={coches}
+        onCoches={setCoches}
+        libelleCoches={(n) => t('Prêts sélectionnés : {n}', { n })}
+        actionsCoches={(
+          <button type="button" className="selection-barre__supprimer" onClick={() => setAnnulerGroupe(true)}>
+            <Ban size={16} aria-hidden="true" /> {t('Annuler les prêts')}
+          </button>
+        )}
         triInitial={{ cle: 'creation', sens: 'desc' }}
         vide={{ aucun: t('Aucun prêt. Créez-en un quand vous confiez un appareil de remplacement à un service.') }}
       />
@@ -510,6 +530,22 @@ export default function Prets() {
         title={t('Annuler le prêt')}
         message={t('Annuler le prêt « {n} » ? Il restera dans la liste mais ne pourra plus être modifié.', { n: aAnnuler?.num || '' })}
         confirmText={t('Annuler le prêt')}
+      />
+      <ConfirmModal
+        show={annulerGroupe}
+        onClose={() => setAnnulerGroupe(false)}
+        onConfirm={async () => {
+          setAnnulerGroupe(false);
+          const enCoursCoches = prets.filter((p) => coches.has(p.id) && p.statut === 'EN_COURS');
+          for (const p of enCoursCoches) {
+            try { maj(await pretService.annuler(p.id)); } catch (e) { setErreur(messageErreur(e)); }
+          }
+          setCoches(new Set());
+        }}
+        type="danger"
+        title={t('Annuler les prêts')}
+        message={t('Annuler les {n} prêts en cours sélectionnés ? Les autres sont ignorés.', { n: prets.filter((p) => coches.has(p.id) && p.statut === 'EN_COURS').length })}
+        confirmText={t('Annuler les prêts')}
       />
     </>
   );

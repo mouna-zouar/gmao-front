@@ -4,7 +4,7 @@ import { AlertCircle, Check, CheckCircle2, ExternalLink, Layers, Loader2, Lock, 
 import BlocFormation from './BlocFormation';
 import installationService from '../../../services/installationService';
 import authService from '../../../services/Authservice';
-import { ETAPES_INSTALLATION, etapeParDefaut, pointsDe, estCoche } from './etapesInstallation';
+import { ETAPES_INSTALLATION, champsDe, etapeParDefaut, pointsDe, estCoche } from './etapesInstallation';
 import { t, locale } from '../../../i18n';
 import './Installations.css';
 
@@ -202,14 +202,14 @@ export default function DossierInstallation({ installation: dossier, onChange, l
           {valide(etape.cle) && <span className="ins-badge ins-badge--ok"><Check size={13} /> {t('Validée')}</span>}
         </header>
         )}
-        {integre && (
+        {/* integre && (
           <p className="ins-etape-aide">
             <Icone size={16} aria-hidden="true" /> {t(etape.description)}
             {valide(etape.cle) && (passee
               ? <span className="ins-badge ins-badge--passee"><SkipForward size={13} /> {t('Sans objet')}</span>
               : <span className="ins-badge ins-badge--ok"><Check size={13} /> {t('Validée')}</span>)}
           </p>
-        )}
+        ) */}
 
         {erreur && <p className="cm-alerte" role="alert"><AlertCircle size={16} /> {erreur}</p>}
         {info && <p className="ins-info" role="status"><Check size={15} /> {info}</p>}
@@ -252,14 +252,14 @@ export default function DossierInstallation({ installation: dossier, onChange, l
           )}
 
           <div className="cf-grille">
-            {etape.champs.map((ch) => {
+            {champsDe(dossier, etape.cle).map((ch) => {
               const valeur = (valide(etape.cle) ? donnees.champs?.[ch.nom] : brouillon.champs[ch.nom]) ?? '';
               return (
                 <div key={ch.nom} className={`cf-champ ${ch.type === 'zone' ? 'cf-champ--pleine' : ''}`}>
                   <label htmlFor={`ins-${ch.nom}`} className="cf-label">{t(ch.label)}</label>
                   {ch.type === 'zone'
                     ? <textarea id={`ins-${ch.nom}`} rows={3} value={valeur} onChange={(e) => majChamp(ch.nom, e.target.value)} />
-                    : <input id={`ins-${ch.nom}`} type={ch.type === 'date' ? 'date' : 'text'} value={valeur} onChange={(e) => majChamp(ch.nom, e.target.value)} />}
+                    : <input id={`ins-${ch.nom}`} type={ch.type === 'date' ? 'date' : ch.type === 'nombre' ? 'number' : 'text'} value={valeur} onChange={(e) => majChamp(ch.nom, e.target.value)} />}
                 </div>
               );
             })}

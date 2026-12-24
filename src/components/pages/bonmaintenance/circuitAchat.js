@@ -35,13 +35,28 @@ export const ETAPES_ACHAT = CIRCUIT_ACHAT.filter((e) => !e.masque);
 
 /** Position d'un statut dans la barre. Un statut masqué prend la place de l'étape visible qui le précède ;
  *  une fois « Envoyé à Cubix » (ou au-delà pour les anciens documents), toutes les étapes sont faites. */
-export const indexEtapeAchat = (statut) => {
-  if (statut === 'PARTIELLEMENT_RECEPTIONNE') return ETAPES_ACHAT.findIndex((e) => e.cle === 'RECEPTIONNE');
+// export const indexEtapeAchat = (statut) => {
+//   if (statut === 'PARTIELLEMENT_RECEPTIONNE') return ETAPES_ACHAT.findIndex((e) => e.cle === 'RECEPTIONNE');
+//   const i = CIRCUIT_ACHAT.findIndex((e) => e.cle === statut);
+//   if (i < 0) return -1;
+//   const precedente = CIRCUIT_ACHAT.slice(0, i + 1).filter((e) => !e.masque).pop();
+//   const k = ETAPES_ACHAT.indexOf(precedente);
+//   return k === ETAPES_ACHAT.length - 1 ? ETAPES_ACHAT.length : k;
+// };
+export const etapesAchat = (piece, { sansReception = false } = {}) => (
+  sansReception || [CODE_DEMANDE, CODE_BESOIN].includes(piece?.codePieceType)
+    ? ETAPES_ACHAT.filter((e) => e.cle !== 'RECEPTIONNE')
+    : ETAPES_ACHAT
+);
+
+export const indexEtapeAchat = (statut, etapes = ETAPES_ACHAT) => {
+  const visibles = new Set(etapes.map((e) => e.cle));
+  if (statut === 'PARTIELLEMENT_RECEPTIONNE' && visibles.has('RECEPTIONNE')) return etapes.findIndex((e) => e.cle === 'RECEPTIONNE');
   const i = CIRCUIT_ACHAT.findIndex((e) => e.cle === statut);
   if (i < 0) return -1;
-  const precedente = CIRCUIT_ACHAT.slice(0, i + 1).filter((e) => !e.masque).pop();
-  const k = ETAPES_ACHAT.indexOf(precedente);
-  return k === ETAPES_ACHAT.length - 1 ? ETAPES_ACHAT.length : k;
+  const precedente = CIRCUIT_ACHAT.slice(0, i + 1).filter((e) => visibles.has(e.cle)).pop();
+  const k = etapes.indexOf(precedente);
+  return k === etapes.length - 1 ? etapes.length : k;
 };
 
 /** Demande encore à valider (y compris un ancien document « En attente de validation »). */
@@ -107,7 +122,7 @@ export async function enteteImpression() {
   };
 }
 
-export async function imprimerDocumentAchat({ doc, bon, articleSecours }) {
+export async function imprimerDocumentAchat({ doc, bon, articleSecours, pret }) {
   const piece = doc.piece || {};
   const commande = piece.codePieceType === CODE_COMMANDE;
   const [entete, depotCubix, depotDest, cible, artsLignes] = await Promise.all([
@@ -141,6 +156,8 @@ export async function imprimerDocumentAchat({ doc, bon, articleSecours }) {
     depotDestination: depotDest ? { nom: depotDest.nom || depotDest.codeDepots } : null,
     cible: cible ? { nom: cible.raisonSociale || `${cible.nom || ''} ${cible.prenom || ''}`.trim(), telephone: cible.telephone } : null,
     service: bon?.serviceNom || bon?.service?.description || null,
+    pret: pret || null,
+    besoin: pret ? piece.autresBesoins || null : null,
     totaux: { tht: piece.tht, tremise: piece.tRemise, ttva: piece.ttva, timbre: piece.timbre, ttc: piece.ttc },
     lignes: (doc.lignes ?? []).map((l) => {
       const art = artsLignes[String(l.prestataireArticlesId)] || articleSecours?.(l);

@@ -121,6 +121,8 @@ const FormulairePret = lazy(() => import('../Prets/Prets').then((m) => ({ defaul
 // const Tracage3DTab = lazy(() => import('./Tracage3DTab'));
 // const BmdRapport = lazy(() => import('./BmdRapport'));
 import bonPiecesJointesService from '../../../services/bonPiecesJointesService';
+import useInfosRepliables from '../../commun/useInfosRepliables';
+import { RUBRIQUE_ROLE, libelleRole, peutSaisirRubrique } from './rolesIntervenant';
 const RapportDuBon = lazy(() => import('./RapportDuBon'));
 const PiecesJointesTab = lazy(() => import('./onglets/PiecesJointesTab').then((m) => ({ default: m.PiecesJointesTab })));
 const RecapImmobilisation = lazy(() => import('./RecapImmobilisation'));
@@ -326,13 +328,14 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
   }, [bon?.id]);
   const fermerQr = useCallback(() => setQrOuvert(false), []);
   const [recapImmoOuvert, setRecapImmoOuvert] = useState(false);
-  const [infosFermees, setInfosFermees] = useState(() => {
-    try { return localStorage.getItem(CLE_INFOS_FERMEES) === '1'; } catch { return false; }
-  });
-  const basculerInfos = () => setInfosFermees((v) => {
-    try { localStorage.setItem(CLE_INFOS_FERMEES, v ? '0' : '1'); } catch {}
-    return !v;
-  });
+  // const [infosFermees, setInfosFermees] = useState(() => {
+  //   try { return localStorage.getItem(CLE_INFOS_FERMEES) === '1'; } catch { return false; }
+  // });
+  // const basculerInfos = () => setInfosFermees((v) => {
+  //   try { localStorage.setItem(CLE_INFOS_FERMEES, v ? '0' : '1'); } catch {}
+  //   return !v;
+  // });
+  const { infosFermees, basculerInfos, classeInfos } = useInfosRepliables(CLE_INFOS_FERMEES);
   const [contactFournisseurOuvert, setContactFournisseurOuvert] = useState(false);
   const [clotureOuverte, setClotureOuverte] = useState(false);
   const [rouvrirOuvert, setRouvrirOuvert] = useState(false);
@@ -788,10 +791,20 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
   const annule = bon.etat === ETAT.ANNULE;
   const verrouille = bon.etat === ETAT.EFFECTUE || annule;
   const achatsBloques = verrouille;
+  // const enLectureSeule = (cle) => (verrouille && RUBRIQUES_VERROUILLEES.has(cle))
+  //   || (cle === 'rapport' && (annule || bon.validationStatut === 'VALIDE'));
+  const horsRole = (cle) => !peutSaisirRubrique(cle, intervenantsFlow);
   const enLectureSeule = (cle) => (verrouille && RUBRIQUES_VERROUILLEES.has(cle))
-    || (cle === 'rapport' && (annule || bon.validationStatut === 'VALIDE'));
+    || (cle === 'rapport' && (annule || bon.validationStatut === 'VALIDE'))
+    || (resumePret && horsRole(cle));
+  const avisRole = (cle) => (resumePret && !verrouille && horsRole(cle) ? (
+    <p className="bmz-avis-role" role="note">
+      <Lock size={14} aria-hidden="true" />
+      {t('Lecture seule : il faut être intervenant de ce bon avec le rôle « {role} » pour saisir ici.', { role: t(libelleRole(RUBRIQUE_ROLE[cle])) })}
+    </p>
+  ) : null);
   const contenuTiroir = () => (tiroir ? (
-    <fieldset className="bmz-verrou" disabled={enLectureSeule(tiroir.key)}><Suspense fallback={<ChargementRubrique />}>{contenuRubrique(tiroir.key, tiroir.form)}</Suspense></fieldset>
+    <>{avisRole(tiroir.key)}<fieldset className="bmz-verrou" disabled={enLectureSeule(tiroir.key)}><Suspense fallback={<ChargementRubrique />}>{contenuRubrique(tiroir.key, tiroir.form)}</Suspense></fieldset></>
   ) : null);
   const contenuRubrique = (cle, auto) => {
     switch (cle) {
@@ -1042,7 +1055,8 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
       {/* {bon.lotArticleImmobilistationId && <ConseilRenouvellement equipementId={bon.lotArticleImmobilistationId} />} */}
 
       {/* <div className="bmz-plan"> */}
-      <div className={`bmz-plan${infosFermees ? ' is-infos-fermees' : ''}`}>
+      {/* <div className={`bmz-plan${infosFermees ? ' is-infos-fermees' : ''}`}> */}
+      <div className={`bmz-plan${classeInfos}`}>
       {infosFermees && (
         <button type="button" className="bmz-rail-infos" onClick={basculerInfos}
           title={t('Afficher les informations')} aria-label={t('Afficher les informations')} aria-expanded="false">
@@ -1194,6 +1208,7 @@ export default function BonMaintenanceDetails({ bonMaintenance, onBack, ongletIn
           </div>
         )}
         <div className="bmz-do-contenu" role="tabpanel" key={`${cleRubrique}-${ongletDossier.version}`}>
+          {avisRole(cleRubrique)}
           <fieldset className="bmz-verrou" disabled={enLectureSeule(cleRubrique)}>
             <Suspense fallback={<ChargementRubrique />}>{contenuRubrique(cleRubrique, ongletDossier.form)}</Suspense>
           </fieldset>

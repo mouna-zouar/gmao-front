@@ -1,6 +1,7 @@
 import { Eye, ExternalLink, Loader2 } from 'lucide-react';
 import { t } from '../../../i18n';
-import EspaceTableau from './EspaceTableau';
+// import EspaceTableau from './EspaceTableau';
+import PageListe from '../../commun/PageListe';
 import { etatLabel, etatTon, dateLabel } from './espaceCommun';
 import { COLONNES_KANBAN, refBon, statutEcheance, versDate } from './espacePlanning';
 import { StatusPill } from './StatusPill';
@@ -9,7 +10,8 @@ const TERMINEES = [4, 10];
 const RANG_ETAT = { 3: 0, 1: 1, 2: 2, 4: 3, 10: 4 };
 const TON_NIVEAU = { retard: 'alerte', aujourdhui: 'attention', proche: 'info', 'plus-tard': 'neutre' };
 
-export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu, onOuvrirBon }) {
+// export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu, onOuvrirBon }) {
+export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu, onOuvrirBon, outils }) {
   const sansClic = (fn) => (e) => { e.stopPropagation(); fn(); };
   const echeanceDe = (x) => x.dateFin || x.dateDebut;
   const colonnes = [
@@ -31,11 +33,11 @@ export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu
       },
     },
     {
-      cle: 'etat', label: 'État', largeur: 130, valeur: (x) => RANG_ETAT[x.etat] ?? 9,
+      cle: 'etat', label: 'État', largeur: 130, valeur: (x) => RANG_ETAT[x.etat] ?? 9, texte: (x) => etatLabel('taches', x.etat),
       rendu: (x) => <StatusPill ton={etatTon('taches', x.etat)}>{etatLabel('taches', x.etat)}</StatusPill>,
     },
     {
-      cle: 'echeance', label: 'Échéance', largeur: 190, valeur: (x) => versDate(echeanceDe(x))?.getTime() ?? null,
+      cle: 'echeance', label: 'Échéance', largeur: 190, valeur: (x) => versDate(echeanceDe(x))?.getTime() ?? null, texte: (x) => (echeanceDe(x) ? dateLabel(echeanceDe(x)) : ''),
       rendu: (x) => {
         const s = TERMINEES.includes(x.etat) ? null : statutEcheance(echeanceDe(x));
         return (
@@ -47,7 +49,7 @@ export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu
       },
     },
     {
-      cle: 'changer', label: 'Changer l’état', triable: false, largeur: 170,
+      cle: 'changer', label: 'Changer l’état', triable: false, largeur: 170, recherche: false, filtrable: false, texte: () => '',
       rendu: (x) => (
         <span className="ept-changer" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} role="presentation">
           <select className="ept-select" value="" disabled={enCours.has(x.id)}
@@ -61,7 +63,7 @@ export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu
       ),
     },
     {
-      cle: 'actions', label: '', triable: false, largeur: 140, align: 'right',
+      cle: 'actions', label: '', triable: false, largeur: 140, align: 'right', alignement: 'droite', recherche: false, filtrable: false, texte: () => '',
       rendu: (x) => (
         <span className="ept-actions">
           <button type="button" className="ep-ico" onClick={sansClic(() => onApercu(x))} title={t('Aperçu')} aria-label={t('Aperçu')}>
@@ -76,15 +78,30 @@ export function TableauTaches({ taches, bonsParId, enCours, onDeplacer, onApercu
       ),
     },
   ];
+//   return (
+    // <EspaceTableau
+    //   colonnes={colonnes}
+    //   lignes={taches}
+    //   onOuvrir={onApercu}
+    //   triInitial={{ cle: 'etat', sens: 'asc' }}
+    //   recherchePlaceholder={t('Rechercher une tâche (nom, bon)…')}
+    //   vide={t('Aucune tâche ne vous est affectée.')}
+    //   ligneClasse={(x) => (TERMINEES.includes(x.etat) ? 'is-termine' : '')}
+    // />
   return (
-    <EspaceTableau
+    <PageListe
+      sansEntete
+      classe="ep-liste"
+      titre={t('Mes tâches')}
       colonnes={colonnes}
       lignes={taches}
       onOuvrir={onApercu}
       triInitial={{ cle: 'etat', sens: 'asc' }}
       recherchePlaceholder={t('Rechercher une tâche (nom, bon)…')}
-      vide={t('Aucune tâche ne vous est affectée.')}
-      ligneClasse={(x) => (TERMINEES.includes(x.etat) ? 'is-termine' : '')}
+      vide={{ aucun: t('Aucune tâche ne vous est affectée.') }}
+      filtres={outils}
+      cleStockage="espace-taches"
+      nomExport="mes-taches"
     />
   );
 }

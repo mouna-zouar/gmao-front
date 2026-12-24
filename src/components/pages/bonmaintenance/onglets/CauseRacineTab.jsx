@@ -11,6 +11,7 @@ import { formatDate, formatDateTime } from '../BmdCommun';
 import { t } from '../../../../i18n';
 import './CauseRacineTab.css';
 import { commePage, obtenirPersonnels } from '../../../../store/referentiels';
+import { texteObservations } from '../observationsHtml';
 
 const METHODE_RCA_LABELS = {
   CINQ_POURQUOI: '5 Pourquoi',
@@ -121,7 +122,7 @@ function problemeDepuisDiagnostic(bon, reclamations, diagnostics) {
   if (recl?.codePanneCode || recl?.codePanneLibelle) {
     parties.push([recl.codePanneCode, recl.codePanneLibelle].filter(Boolean).join(' – '));
   }
-  const constat = diag?.observations || diag?.causeProbable || recl?.description || bon?.description || bon?.titre;
+  const constat = texteObservations(diag?.observations) || diag?.causeProbable || recl?.description || bon?.description || bon?.titre;
   if (constat) parties.push(constat);
   return parties.join(' : ');
 }

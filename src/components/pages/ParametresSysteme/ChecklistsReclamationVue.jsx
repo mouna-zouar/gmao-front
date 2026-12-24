@@ -5,7 +5,7 @@ import {
   Undo2,
   Loader2,
   Plus,
-  ClipboardCheck,
+  // ClipboardCheck,
   Trash2,
   ArrowUp,
   ArrowDown,
@@ -96,12 +96,9 @@ export function ChecklistsReclamationVue({ prestataireId, famillesSuivies }) {
 
   return (
     <div className="ps-mc">
-      <h3 className="ps-carte-titre ps-mc-titre">
+      {/* <h3 className="ps-carte-titre ps-mc-titre">
         <ClipboardCheck size={15} aria-hidden="true" /> {t('Check-lists des réclamations')}
-      </h3>
-      <p className="ps-mc-aide">
-        {t('Avant d’envoyer une réclamation, le demandeur répond à ces vérifications (Oui / Non / Sans objet). Les questions dépendent de la famille de l’équipement ; une famille sans check-list reprend celle par défaut. La dernière question est toujours posée : si le problème a disparu, on lui propose de ne pas envoyer la réclamation.')}
-      </p>
+      </h3> */}
       {erreur && <p className="ps-cp-erreur" role="alert">{erreur}</p>}
       {ecrites === null ? (
         <p className="ps-mc-vide"><Loader2 size={15} className="ps-tourne" /> {t('Chargement…')}</p>
@@ -158,6 +155,11 @@ export function ChecklistsReclamationVue({ prestataireId, famillesSuivies }) {
               {choix === 'defaut' ? t('Check-list par défaut') : t('Famille {nom}', { nom: nomFamille || `#${choix}` })}
               {choix !== 'defaut' && !propre && <small>{t('Utilise la check-list par défaut : modifiez-la ci-dessous pour en faire une propre à cette famille.')}</small>}
             </h4>
+            <section className="ps-ck-bloc">
+            <header className="ps-ck-bloc__tete">
+              <span>{t('Questions de vérification')}</span>
+              <small>{t('{n} / {max}', { n: questions.filter((q) => q.trim()).length, max: 30 })}</small>
+            </header>
             <ol className="ps-ck-questions">
               {questions.map((q, i) => (
                 <li key={i}>
@@ -175,10 +177,11 @@ export function ChecklistsReclamationVue({ prestataireId, famillesSuivies }) {
                 </li>
               )}
             </ol>
-            <div className="ps-cp-barre">
-              <button type="button" className="ps-action" onClick={() => setQuestions((l) => [...l, ''])} disabled={questions.length >= 30}>
-                <Plus size={14} /> {t('Ajouter une question')}
-              </button>
+            <button type="button" className="ps-action ps-ck-ajout" onClick={() => setQuestions((l) => [...l, ''])} disabled={questions.length >= 30}>
+              <Plus size={14} /> {t('Ajouter une question')}
+            </button>
+            </section>
+            <div className="ps-cp-barre ps-ck-pied">
               <button type="button" className="ps-btn ps-btn--primary" disabled={occupe || !modifie || !questions.some((q) => q.trim())} onClick={() => enregistrer(questions)}>
                 {occupe ? <Loader2 size={15} className="ps-tourne" /> : <Save size={15} />} {t('Enregistrer')}
               </button>

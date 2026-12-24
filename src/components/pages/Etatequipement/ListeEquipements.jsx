@@ -79,6 +79,7 @@ export default function ListeEquipements({ onPreventifs, vues }) {
       setInfos(Object.fromEntries((equipements || []).map((e) => [String(e.id), {
         marqueModele: [e.marque, e.modele].filter(Boolean).join(' '),
         numPiece: e.numPiece || '',
+        emplacement: e.emplacement || '',
         finGarantie: finGarantie(e),
       }])));
       setNomsServices(Object.fromEntries((services || []).map((s) => [String(s.id), s.description || s.code || t('Service #{id}', { id: s.id })])));
@@ -246,6 +247,10 @@ export default function ListeEquipements({ onPreventifs, vues }) {
     {
       cle: 'service', label: 'Service', filtre: 'liste', valeur: (e) => nomService(e),
       rendu: (e) => (nomService(e) ? <span className="leq-doux">{nomService(e)}</span> : <span className="cl-tiret">—</span>),
+    },
+    {
+      cle: 'emplacement', label: 'Emplacement', filtre: 'texte', valeur: (e) => info(e).emplacement || '',
+      rendu: (e) => (info(e).emplacement ? <span className="leq-doux">{info(e).emplacement}</span> : <span className="cl-tiret">—</span>),
     },
     {
       cle: 'connexion', label: 'Connexion', filtre: 'liste',

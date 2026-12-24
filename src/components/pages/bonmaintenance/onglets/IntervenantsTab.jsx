@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Users, Loader2, Euro, Clock, MessageSquare, Play, CheckCircle2 } from 'lucide-react';
+// import { Users, Loader2, Euro, Clock, MessageSquare, Play, CheckCircle2 } from 'lucide-react';
+// import { Users, Loader2, Euro, Clock, MessageSquare, Play, CheckCircle2, Check } from 'lucide-react';
+import { Users, Loader2, Euro, Clock, Play, CheckCircle2, Check, Building2 } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
   BmfChamp,
   BmfChoix,
   BmfNombre,
-  BmfTexte,
+  // BmfTexte,
   BmfDate,
   BmfActions,
   BmdDataTable,
@@ -42,6 +44,7 @@ import AssistantIntervenants from '../../Formations/AssistantIntervenants';
 import { commePage, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { t } from '../../../../i18n';
+import { ROLES_INTERVENANT, ecrireRoles, libelleRole, lireRoles } from '../rolesIntervenant';
 import { Modale } from '../../../commun';
 
 const INTERVENANT_ETAT_TONE = { 0: 'blue', 1: 'teal', 2: 'green', 10: 'slate' };
@@ -71,6 +74,8 @@ const emptyIntervenantForm = {
   personnelId: '', sousTraitantId: '', etat: '0',
   dateDebutIntervention: '', dateFinIntervention: '',
   nbrHeure: '', coutUnitaire: '', forfait: '', commentaire: '',
+  roles: ['TECHNICIEN'],
+  typeQui: 'technicien',
 };
 
 const typeIntervenant = (i) => {
@@ -157,6 +162,8 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
       coutUnitaire: i.coutUnitaire ?? '',
       forfait: i.forfait ?? '',
       commentaire: i.commentaire || '',
+      roles: lireRoles(i) ?? ROLES_INTERVENANT.map((r) => r.cle),
+      typeQui: i.sousTraitantId != null ? 'soustraitant' : 'technicien',
     });
     setEditingId(i.id);
     setSelectedId(null);
@@ -169,10 +176,18 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
     if (!historiqueParIntervenant[i.id]) chargerHistorique(i.id);
   };
 
+  const autresIntervenants = intervenants.filter((x) => x.id !== editingId);
+  const personnelsLibres = personnels.filter((p) => !autresIntervenants.some((x) => x.personnelId != null && String(x.personnelId) === String(p.id)));
+  const sousTraitantsLibres = sousTraitants.filter((p) => !autresIntervenants.some((x) => x.sousTraitantId != null && String(x.sousTraitantId) === String(p.id)));
+  const dejaAjoute = (form.personnelId !== '' && autresIntervenants.some((x) => String(x.personnelId) === String(form.personnelId)))
+    || (form.sousTraitantId !== '' && autresIntervenants.some((x) => String(x.sousTraitantId) === String(form.sousTraitantId)));
+
   const handleAdd = async (e) => {
     e.preventDefault();
     const manque = {
       ...(form.personnelId === '' && form.sousTraitantId === '' ? { qui: t("Choisissez un technicien de l'équipe ou un sous-traitant.") } : {}),
+      ...(dejaAjoute ? { qui: t('Cet intervenant est déjà ajouté à ce bon.') } : {}),
+      ...(!(form.roles || []).length ? { roles: t('Choisissez au moins un rôle.') } : {}),
       ...(form.dateDebutIntervention && form.dateFinIntervention && form.dateFinIntervention < form.dateDebutIntervention
         ? { fin: t('La fin est avant le début.') } : {}),
     };
@@ -198,6 +213,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
         coutUnitaire: form.coutUnitaire === '' ? null : Number(form.coutUnitaire),
         forfait: form.forfait === '' ? null : Number(form.forfait),
         commentaire: form.commentaire.trim() || null,
+        roles: ecrireRoles(form.roles),
       };
       const idModifie = editingId;
       const existant = idModifie ? (intervenants.find((x) => x.id === idModifie) || {}) : null;
@@ -330,6 +346,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
           onDelete={Number(i.etat) !== 2 ? () => handleDelete(i.id) : undefined}
           infos={[
             { label: t("Type"), value: typeIntervenant(i) },
+            { label: t('Rôles'), value: (lireRoles(i) ?? ROLES_INTERVENANT.map((r) => r.cle)).map((r) => t(libelleRole(r))).join(', ') },
             { label: t("État"), value: i.etat != null ? (INTERVENANT_ETAT_LABELS[i.etat] || i.etat) : null },
             { label: t("Début"), value: formatDateTime(i.dateDebutIntervention) },
             { label: t("Fin"), value: formatDateTime(i.dateFinIntervention) },
@@ -376,12 +393,12 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                 </ul>
               ),
             },
-            {
-              key: 'commentaire',
-              label: t("Commentaire"),
-              icon: MessageSquare,
-              content: <TexteOuVide texte={i.commentaire} vide="Aucun commentaire." />,
-            },
+            // {
+            //   key: 'commentaire',
+            //   label: t("Commentaire"),
+            //   icon: MessageSquare,
+            //   content: <TexteOuVide texte={i.commentaire} vide="Aucun commentaire." />,
+            // },
           ]}
         />
       </>
@@ -392,6 +409,15 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   const colonnes = [
     { key: 'nom', label: t("Intervenant"), render: (i) => <span className="bmd-cell-main">{nomIntervenantAffiche(i)}</span> },
     { key: 'type', label: t("Type"), render: (i) => typeIntervenant(i) },
+    {
+      key: 'roles',
+      label: t('Rôles'),
+      render: (i) => (
+        <span className="bmd-roles">
+          {(lireRoles(i) ?? ROLES_INTERVENANT.map((r) => r.cle)).map((r) => <span key={r} className={`bmd-role bmd-role--${r.toLowerCase()}`}>{t(libelleRole(r))}</span>)}
+        </span>
+      ),
+    },
     {
       key: 'etat',
       label: t("État"),
@@ -470,10 +496,10 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
             {!editingId && (
               <BmfChamp label={t("Assistant")} large>
                 <AssistantIntervenants bonMaintenanceId={bonMaintenanceId} choisi={form.personnelId} personnels={personnels}
-                  onChoisir={(id) => setForm((f) => ({ ...f, personnelId: String(id) }))} />
+                  onChoisir={(id) => setForm((f) => ({ ...f, personnelId: String(id), typeQui: 'technicien', sousTraitantId: '' }))} />
               </BmfChamp>
             )}
-            <BmfChamp label={t("Technicien de l'équipe")} htmlFor="int-tech" alerte={erreurs.qui}>
+            {/* <BmfChamp label={t("Technicien de l'équipe")} htmlFor="int-tech" alerte={erreurs.qui}>
               <SearchableSelect
                 id="int-tech"
                 name="personnelId"
@@ -504,11 +530,101 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                 getValue={(p) => p.id}
                 getLabel={(p) => p.raisonSociale || `${p.nom ?? ''} ${p.prenom ?? ''}`.trim()}
               />
-            </BmfChamp>
+            </BmfChamp> */}
+            <div className="int-qui">
+              <BmfChamp label={t('Intervenant')} htmlFor={form.typeQui === 'soustraitant' ? 'int-st' : 'int-tech'} alerte={erreurs.qui}>
+                <div className="bmf-bascule" role="group" aria-label={t('Type d’intervenant')}>
+                  <button type="button" className={form.typeQui !== 'soustraitant' ? 'is-actif' : ''} aria-pressed={form.typeQui !== 'soustraitant'}
+                    onClick={() => setForm((f) => ({ ...f, typeQui: 'technicien', sousTraitantId: '' }))}>
+                    <Users size={14} aria-hidden="true" /> {t('Technicien')}
+                  </button>
+                  <button type="button" className={form.typeQui === 'soustraitant' ? 'is-actif' : ''} aria-pressed={form.typeQui === 'soustraitant'}
+                    onClick={() => setForm((f) => ({ ...f, typeQui: 'soustraitant', personnelId: '' }))}>
+                    <Building2 size={14} aria-hidden="true" /> {t('Sous-traitant')}
+                  </button>
+                </div>
+                {form.typeQui === 'soustraitant' ? (
+                  <SearchableSelect
+                    id="int-st"
+                    name="sousTraitantId"
+                    value={form.sousTraitantId}
+                    onChange={(e) => setForm({ ...form, sousTraitantId: e.target.value })}
+                    // options={sousTraitants}
+                    options={sousTraitantsLibres}
+                    placeholder={t("Tapez un nom...")}
+                    emptyMessage={t("Aucun sous-traitant ne correspond")}
+                    allowEmpty
+                    emptyOptionLabel={t("Aucun")}
+                    getValue={(p) => p.id}
+                    getLabel={(p) => p.raisonSociale || `${p.nom ?? ''} ${p.prenom ?? ''}`.trim()}
+                  />
+                ) : (
+                  <>
+                    <SearchableSelect
+                      id="int-tech"
+                      name="personnelId"
+                      value={form.personnelId}
+                      onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
+                      // options={personnels}
+                      options={personnelsLibres}
+                      placeholder={t("Tapez un nom...")}
+                      emptyMessage={t("Aucun technicien ne correspond")}
+                      allowEmpty
+                      emptyOptionLabel={t("Aucun")}
+                      getValue={(p) => p.id}
+                      getLabel={(p) => nomPersonnel(p)}
+                    />
+                    <AlerteFormation personnelId={form.personnelId} bonMaintenanceId={bonMaintenanceId} />
+                  </>
+                )}
+              </BmfChamp>
+              <BmfChamp label={t('Rôles sur ce bon')} requis alerte={erreurs.roles}
+                aide={t('Ce que l’intervenant peut saisir : Technicien → tâches et pièces, puis Diagnostic, Contrôle, Remise en service. Un administrateur peut tout faire.')}>
+                {/* <div className="bmf-choix" role="group" aria-label={t('Rôles sur ce bon')}> */}
+                <div className="int-roles" role="group" aria-label={t('Rôles sur ce bon')}>
+                  {ROLES_INTERVENANT.map((r) => {
+                    const actif = (form.roles || []).includes(r.cle);
+                    return (
+                      <button key={r.cle} type="button" role="checkbox" aria-checked={actif} title={t(r.aide)}
+                        className={`int-role int-role--${r.cle.toLowerCase()} ${actif ? 'is-actif' : ''}`}
+                        onClick={() => {
+                          setForm((f) => ({ ...f, roles: actif ? f.roles.filter((x) => x !== r.cle) : [...(f.roles || []), r.cle] }));
+                          if (erreurs.roles) setErreurs((x) => ({ ...x, roles: undefined }));
+                        }}>
+                        <span className="int-role-case" aria-hidden="true">{actif && <Check size={12} strokeWidth={3.5} />}</span>
+                        <span>{t(r.label)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </BmfChamp>
+            </div>
           </BmfEtape>
 
+          {/* <BmfEtape numero={2} titre={t('Rôles')}>
+            <BmfChamp label={t('Rôles sur ce bon')} large requis alerte={erreurs.roles}
+              aide={t('Ce que l’intervenant peut saisir : Technicien → tâches et pièces, puis Diagnostic, Contrôle, Remise en service. Un administrateur peut tout faire.')}>
+              <div className="bmf-choix" role="group" aria-label={t('Rôles sur ce bon')}>
+                {ROLES_INTERVENANT.map((r) => {
+                  const actif = (form.roles || []).includes(r.cle);
+                  return (
+                    <button key={r.cle} type="button" role="checkbox" aria-checked={actif} title={t(r.aide)}
+                      className={`bmf-choix-btn bmf-ton--brand ${actif ? 'is-actif' : ''}`}
+                      onClick={() => {
+                        setForm((f) => ({ ...f, roles: actif ? f.roles.filter((x) => x !== r.cle) : [...(f.roles || []), r.cle] }));
+                        if (erreurs.roles) setErreurs((x) => ({ ...x, roles: undefined }));
+                      }}>
+                      {actif && <Check size={15} strokeWidth={3} />}
+                      <span>{t(r.label)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </BmfChamp>
+          </BmfEtape> */}
+
           <BmfEtape numero={2} titre={t("Où en est le travail ?")}>
-            <BmfChamp label={t("État")} large aide={t("Choisissez « Terminé » quand la réparation est finie")}>
+            {/* <BmfChamp label={t("État")} large aide={t("Choisissez « Terminé » quand la réparation est finie")}>
               <BmfChoix
                 nom={t("État de l'intervenant")}
                 effacable={false}
@@ -518,7 +634,20 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                   value: val, label, ton: { 0: 'info', 1: 'brand', 2: 'ok', 10: 'calme' }[val],
                 }))}
               />
-            </BmfChamp>
+            </BmfChamp> */}
+            {editingId && (
+              <BmfChamp label={t("État")} large aide={t("Choisissez « Terminé » quand la réparation est finie")}>
+                <BmfChoix
+                  nom={t("État de l'intervenant")}
+                  effacable={false}
+                  value={form.etat}
+                  onChange={(v) => setForm({ ...form, etat: v })}
+                  options={Object.entries(INTERVENANT_ETAT_LABELS).map(([val, label]) => ({
+                    value: val, label, ton: { 0: 'info', 1: 'brand', 2: 'ok', 10: 'calme' }[val],
+                  }))}
+                />
+              </BmfChamp>
+            )}
             <BmfChamp label={t("Début")} htmlFor="int-debut">
               <BmfDate id="int-debut" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
             </BmfChamp>
@@ -544,7 +673,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                 </BmfChamp>
               </>
             )}
-            <BmfChamp
+            {/* <BmfChamp
               label={t("Commentaire")}
               large
               htmlFor="int-com"
@@ -553,7 +682,10 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                 : null}
             >
               <BmfTexte id="int-com" value={form.commentaire} onChange={(v) => setForm({ ...form, commentaire: v })} placeholder={t("Ex. pièce à commander, retour prévu demain")} />
-            </BmfChamp>
+            </BmfChamp> */}
+            {(form.nbrHeure || form.coutUnitaire || form.forfait) ? (
+              <p className="bmf-info">{t('Total : {montant}', { montant: formatMontant((Number(form.nbrHeure) || 0) * (Number(form.coutUnitaire) || 0) + (Number(form.forfait) || 0)) })}</p>
+            ) : null}
           </BmfEtape>
 
           <BmfActions enregistrement={saving} label={editingId ? t("Enregistrer les modifications") : t("Ajouter l'intervenant")} onAnnuler={fermerForm} />

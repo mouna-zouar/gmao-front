@@ -56,7 +56,8 @@ const montantLigne = (l) => {
   return { brut: nz(l.prixUnitaire) * nz(l.qte), net, tva: net * nz(l.tva) / 100 };
 };
 
-export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, lignesInitiales, onFermer, onCree }) {
+// export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, lignesInitiales, onFermer, onCree }) {
+export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, lignesInitiales, onFermer, onCree, lignesSeules = false }) {
   const reappro = !bonMaintenance?.id;
   const def = reappro && type === 'COMMANDE'
     ? { ...TYPES.COMMANDE, aide: 'Articles sous leur seuil de stock à racheter' }
@@ -68,6 +69,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   const [fournisseurs, setFournisseurs] = useState([]);
   const [services, setServices] = useState([]);
   const [besoins, setBesoins] = useState([]);
+  const [ruptureVersBesoin, setRuptureVersBesoin] = useState(0);
   const [depotParametre, setDepotParametre] = useState(null);
   const [entete, setEntete] = useState({ date: aujourdhui(), depotId: '', depotDestinationId: '', serviceId: '', cibleId: '', note: '' });
   const [numero, setNumero] = useState(null);
@@ -112,7 +114,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
         const [arts, deps, besoinsBon, presta, servs] = await Promise.all([
           (estDemande(type) ? (depotFixe > 0 ? obtenirArticlesMaintenance() : Promise.resolve([])) : obtenirArticles()).catch(() => []),
           dispatch(chargerDepots()).unwrap().catch(() => []),
-          !bonMaintenance?.id ? Promise.resolve([]) : (type === 'COMMANDE'
+          // !bonMaintenance?.id ? Promise.resolve([]) : (type === 'COMMANDE'
+          !bonMaintenance?.id || lignesSeules ? Promise.resolve([]) : (type === 'COMMANDE'
             ? bonMaintenanceCommandeService.getArticlesDisponibles(bonMaintenance.id)
             : bonMaintenanceCommandeService.getArticlesADemander(bonMaintenance.id)).catch(() => []),
           type === 'COMMANDE' ? obtenirPrestataires().catch(() => []) : Promise.resolve([]),
@@ -152,15 +155,27 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
       }
     })();
     return () => { annule = true; };
-  }, [ouvert, bonMaintenance?.id, type, dispatch]);
+  // }, [ouvert, bonMaintenance?.id, type, dispatch]);
+  }, [ouvert, bonMaintenance?.id, type, dispatch, lignesSeules]);
 
   const articleParId = useMemo(() => Object.fromEntries(articles.map((a) => [a.id, a])), [articles]);
 
   useEffect(() => {
     if (chargement) return;
+    // const retenus = type === 'COMMANDE'
+    //   ? besoins.filter((b) => !entete.cibleId || !b.sousTraitantId || String(b.sousTraitantId) === String(entete.cibleId))
+    //   : besoins;
+    const enRupture = (b) => {
+      const a = articleParId[b.prestataireArticlesId];
+      if (!a) return depotParametre > 0;
+      return a.qteDisponible != null && Number(a.qteDisponible) <= 0;
+    };
     const retenus = type === 'COMMANDE'
       ? besoins.filter((b) => !entete.cibleId || !b.sousTraitantId || String(b.sousTraitantId) === String(entete.cibleId))
-      : besoins;
+      : type === 'DEMANDE' ? besoins.filter((b) => !enRupture(b))
+        : type === 'BESOIN' ? besoins.filter(enRupture)
+          : besoins;
+    setRuptureVersBesoin(type === 'DEMANDE' ? besoins.length - retenus.length : 0);
     // setLignes((avant) => [
     //   ...retenus.map((b) => ligneDepuisArticle(type, articleParId[b.prestataireArticlesId] || { prestataireArticlesId: b.prestataireArticlesId, designation: b.designation }, {
     //     qte: b.qteRestante ?? 1,
@@ -211,7 +226,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
   }, [lignes]);
 
   useEffect(() => {
-    if (!reappro || chargement || reapproPreRempli.current) return;
+    // if (!reappro || chargement || reapproPreRempli.current) return;
+    if (!(reappro || lignesSeules) || chargement || reapproPreRempli.current) return;
     reapproPreRempli.current = true;
     const depotsArticles = [...new Set((lignesInitiales || []).map((li) => li.depotId).filter((d) => d != null).map(String))];
     // if (depotsArticles.length === 1 && depots.some((d) => String(d.id) === depotsArticles[0])) {
@@ -220,8 +236,10 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     }
     setLignes((lignesInitiales || []).map((li) => ligneDepuisArticle(type,
       articleParId[li.prestataireArticlesId] || { prestataireArticlesId: li.prestataireArticlesId, designation: li.designation, prixAchat: li.prixAchat, tva: li.tva, uniteStock: li.unite },
-      { qte: li.qte, reappro: true })));
-  }, [reappro, chargement, lignesInitiales, articleParId, type, depots]);
+      // { qte: li.qte, reappro: true })));
+      { qte: li.qte, reappro })));
+  // }, [reappro, chargement, lignesInitiales, articleParId, type, depots]);
+  }, [reappro, lignesSeules, chargement, lignesInitiales, articleParId, type, depots]);
 
   useEffect(() => {
     const manquants = lignes.filter((l) => l.disponible == null && !l.dispoCharge);
@@ -734,6 +752,9 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                 <p className="pe-champ__aide">{t('Ce qui n’est pas un article : travaux, prestations, matériel à acheter… Envoyé à MEDSYS avec l’expression des besoins.')}</p>
                 <EditeurRiche variante="bloc" valeurInitiale="" label={t('Autres besoins')} onModifie={setAutresBesoins} />
               </section>
+            )}
+            {type === 'DEMANDE' && ruptureVersBesoin > 0 && (
+              <p className="pe-alerte pe-alerte--attention"><AlertTriangle size={15} /> {t('{n} article(s) du bon en rupture de stock ne sont pas dans cette demande : faites-les passer par l’expression des besoins.', { n: ruptureVersBesoin })}</p>
             )}
             {type === 'DEMANDE' && lignes.some((l) => l.disponible != null && nz(l.qte) > nz(l.disponible)) && (
               <p className="pe-alerte pe-alerte--attention"><AlertTriangle size={15} /> {t('Certaines quantités dépassent le stock disponible : la demande sera enregistrée et le magasin sera prévenu.')}</p>

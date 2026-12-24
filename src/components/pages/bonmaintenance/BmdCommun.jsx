@@ -1,5 +1,5 @@
 // import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -132,13 +132,41 @@ export const SearchableSelect = ({
   const [search, setSearch] = useState('');
   const containerRef = useRef(null);
   const inputRef = useRef(null);
+  const menuRef = useRef(null);
+  const [position, setPosition] = useState(null);
+
+  useLayoutEffect(() => {
+    if (!isOpen) return undefined;
+    const placer = () => {
+      const zone = containerRef.current?.getBoundingClientRect();
+      if (!zone) return;
+      const marge = 6;
+      const dessous = window.innerHeight - zone.bottom - marge - 8;
+      const dessus = zone.top - marge - 8;
+      const enHaut = dessous < 200 && dessus > dessous;
+      setPosition({
+        left: zone.left,
+        width: zone.width,
+        top: enHaut ? undefined : zone.bottom + marge,
+        bottom: enHaut ? window.innerHeight - zone.top + marge : undefined,
+        hauteur: Math.max(120, Math.min(240, enHaut ? dessus : dessous) - 12),
+      });
+    };
+    placer();
+    window.addEventListener('resize', placer);
+    window.addEventListener('scroll', placer, true);
+    return () => {
+      window.removeEventListener('resize', placer);
+      window.removeEventListener('scroll', placer, true);
+    };
+  }, [isOpen]);
 
   const selected = options.find((o) => String(getValue(o)) === String(value));
   const selectedLabel = selected ? getLabel(selected) : '';
 
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
+      if (containerRef.current && !containerRef.current.contains(e.target) && !menuRef.current?.contains(e.target)) {
         setIsOpen(false);
         setSearch('');
       }
@@ -228,9 +256,14 @@ export const SearchableSelect = ({
         />
       </div>
 
-      {isOpen && (
-        <div className="bmd-searchable-menu">
-          <div className="bmd-searchable-options">
+      {isOpen && position && createPortal(
+        <div
+          ref={menuRef}
+          className="bmd-searchable-menu"
+          style={{ position: 'fixed', left: position.left, width: position.width, right: 'auto', top: position.top ?? 'auto', bottom: position.bottom ?? 'auto', zIndex: 3000 }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <div className="bmd-searchable-options" style={{ maxHeight: position.hauteur }}>
             {allowEmpty && !term && (
               <button
                 type="button"
@@ -268,7 +301,8 @@ export const SearchableSelect = ({
               })
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

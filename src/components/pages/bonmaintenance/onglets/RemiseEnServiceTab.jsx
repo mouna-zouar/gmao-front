@@ -5,8 +5,8 @@ import {
   BmfFormulaire,
   BmfEtape,
   BmfChamp,
-  BmfChoix,
-  BmfTexte,
+  // BmfChoix,
+  // BmfTexte,
   BmfActions,
   BmdDataTable,
   BmdDetailView,
@@ -39,6 +39,8 @@ import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { equipementsAvec } from '../equipementsComplets';
 import { t } from '../../../../i18n';
+import ChampObservations, { AffichageObservations } from '../ObservationsRiches';
+import { observationsAEnvoyer } from '../observationsHtml';
 import { Modale } from '../../../commun';
 
 const libelleEtatImmo = (v) => ETAT_IMMOBILISATION_OPTIONS.find((o) => o.value === v)?.label ?? null;
@@ -237,7 +239,8 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
         conforme: form.conforme === 'true',
         autoriseParId: moi.id,
         autoriseParNom: moi.nom,
-        observations: form.observations.trim() || null,
+        // observations: form.observations.trim() || null,
+        observations: observationsAEnvoyer(form.observations),
         etatAvant: form.etatAvant === '' ? null : Number(form.etatAvant),
         etatApres: form.etatApres === '' ? null : Number(form.etatApres),
         techniciens: form.techniciens || [],
@@ -350,7 +353,8 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
               key: 'observations',
               label: t("Observations"),
               icon: FileText,
-              content: <TexteOuVide texte={d.observations} vide="Aucune observation." />,
+              // content: <TexteOuVide texte={d.observations} vide="Aucune observation." />,
+              content: <AffichageObservations texte={d.observations} vide="Aucune observation." />,
             },
             {
               key: 'equipement',
@@ -434,11 +438,11 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
       {showForm && (
       <div className="bmd-tache-page">
         <BmfFormulaire
-          titre={editingId ? t("Modifier la décision") : t("Remise en service")}
+          // titre={editingId ? t("Modifier la décision") : t("Remise en service")}
           intro={t("Décidez si l'équipement peut retourner dans son service.")}
           onSubmit={handleAdd}
         >
-          <BmfEtape numero={1} titre={t("Votre décision")}>
+          {/* <BmfEtape numero={1} titre={t("Votre décision")}>
             <BmfChamp label={t("Retour au service")} requis large>
               <BmfChoix
                 nom={t("Décision de remise en service")}
@@ -518,12 +522,103 @@ export function RemiseEnServiceTab({ bonMaintenanceId, defaultLotArticleImmobili
                 getLabel={(p) => nomPersonnel(p)}
               />
             </BmfChamp>
+          </BmfEtape> */}
+          <BmfEtape numero={1} titre={t("L'équipement")}>
+            <div className="int-qui">
+              <BmfChamp label={t("Techniciens de l'intervention")} aide={t("Repris automatiquement des intervenants du bon")} htmlFor="rs-tech">
+                <div className="rs-techs">
+                  {(form.techniciens || []).length === 0 && <span className="rs-techs-vide">{t("Aucun technicien")}</span>}
+                  {(form.techniciens || []).map((x) => (
+                    <span key={cleTech(x)} className="rs-tech">
+                      <Users size={13} aria-hidden="true" /> {x.nom || `#${x.personnelId}`}
+                      <button type="button" className="rs-tech-retirer" onClick={() => retirerTechnicien(x)}
+                        aria-label={t('Retirer {nom}', { nom: x.nom || '' })} title={t('Retirer')}>
+                        <X size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <SearchableSelect
+                  id="rs-tech"
+                  name="ajoutTechnicien"
+                  value=""
+                  onChange={(e) => ajouterTechnicien(e.target.value)}
+                  options={personnels.filter((p) => !(form.techniciens || []).some((y) => String(y.personnelId) === String(p.id)))}
+                  placeholder={t("Ajouter un technicien...")}
+                  emptyMessage={t("Aucun technicien ne correspond")}
+                  getValue={(p) => p.id}
+                  getLabel={(p) => nomPersonnel(p)}
+                />
+              </BmfChamp>
+              <BmfChamp label={t("Équipement concerné")} aide={t("Repris automatiquement du bon")} htmlFor="rs-immo">
+                {defaultLotArticleImmobilistationId != null ? (
+                  <EquipementDuBon id={defaultLotArticleImmobilistationId} immobilisations={immobilisations} />
+                ) : (
+                  <SearchableSelect
+                    id="rs-immo"
+                    name="lotArticleImmobilistationId"
+                    value={form.lotArticleImmobilistationId}
+                    onChange={(e) => setForm({ ...form, lotArticleImmobilistationId: e.target.value })}
+                    options={immobilisations}
+                    placeholder={t("Tapez un nom...")}
+                    emptyMessage={t("Aucun équipement ne correspond")}
+                    allowEmpty
+                    emptyOptionLabel={t("Aucun")}
+                    getValue={(i) => i.id}
+                    getLabel={(i) => i.designation || `#${i.id}`}
+                  />
+                )}
+              </BmfChamp>
+            </div>
+          </BmfEtape>
+
+          <BmfEtape numero={2} titre={t("Votre décision")}>
+            <div className="int-qui">
+              <BmfChamp label={t("Retour au service")} requis
+                info={(!controleFait || dernierControleNonConforme) ? (!controleFait ? t("Impossible : contrôle de l'équipement pas encore fait") : t("Impossible : le dernier contrôle n'est pas conforme")) : undefined}>
+                <div className="bmf-bascule ctrl-bascule" role="radiogroup" aria-label={t("Décision de remise en service")}>
+                  {[
+                    { value: 'true', label: t("Autorisé"), icon: Power, ton: 'ok', aide: t("Il est conforme et retourne au service"), disabled: !controleFait || dernierControleNonConforme },
+                    { value: 'false', label: t("Pas encore"), icon: XCircle, ton: 'alert', aide: t("Il reste au service technique") },
+                  ].map((o) => {
+                    const actif = String(form.conforme) === o.value;
+                    const Icone = o.icon;
+                    return (
+                      <button key={o.value} type="button" role="radio" aria-checked={actif} title={o.aide} disabled={o.disabled}
+                        className={`ctrl-bascule--${o.ton} ${actif ? 'is-actif' : ''}`}
+                        onClick={() => setForm({ ...form, conforme: o.value })}>
+                        <Icone size={14} aria-hidden="true" /> {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </BmfChamp>
+              <BmfChamp label={t("État de l'équipement après")}>
+                <div className="int-roles" role="radiogroup" aria-label={t("État de l'équipement après")}>
+                  {ETAT_IMMOBILISATION_OPTIONS.map((o) => {
+                    const actif = String(form.etatApres) === String(o.value);
+                    return (
+                      <button key={o.value} type="button" role="radio" aria-checked={actif}
+                        className={`int-role ${actif ? 'is-actif' : ''}`}
+                        onClick={() => setForm({ ...form, etatApres: actif ? '' : String(o.value) })}>
+                        <span className="int-role-case rs-radio" aria-hidden="true" />
+                        <span>{t(o.label)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </BmfChamp>
+            </div>
           </BmfEtape>
 
           {/* <BmfEtape numero={3} titre={t("Observations")}> */}
           <BmfEtape numero={4} titre={t("Observations")}>
-            <BmfChamp label={t("Observations")} large htmlFor="rs-obs">
+            {/* <BmfChamp label={t("Observations")} large htmlFor="rs-obs">
               <BmfTexte id="rs-obs" multiligne value={form.observations} onChange={(v) => setForm({ ...form, observations: v })} />
+            </BmfChamp> */}
+            <BmfChamp label={t("Observations")} large>
+              <ChampObservations key={editingId ?? 'nouveau'} valeur={form.observations}
+                onChange={(v) => setForm((f) => ({ ...f, observations: v }))} />
             </BmfChamp>
           </BmfEtape>
 

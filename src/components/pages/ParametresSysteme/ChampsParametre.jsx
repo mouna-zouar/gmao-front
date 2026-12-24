@@ -89,6 +89,7 @@ function ChampFamilles({ param, valeur, onChange, prestataireId }) {
   const [erreur, setErreur] = useState(null);
   const [filtre, setFiltre] = useState('');
   const [ouverts, setOuverts] = useState(() => new Set());
+  const [listeOuverte, setListeOuverte] = useState(false);
   const [articlesFamille, setArticlesFamille] = useState({});
   useEffect(() => { setArticlesFamille({}); }, [prestataireId]);
   const chargerArticles = (familleId) => {
@@ -219,10 +220,17 @@ function ChampFamilles({ param, valeur, onChange, prestataireId }) {
             ? t('Toutes les familles : {n} équipements', { n: fmt(total) })
             : t('{f} famille(s) cochée(s) : {n} équipements sur {total}', { f: choisies.size, n: fmt(totalChoisi), total: fmt(total) })}
         </span>
-        {choisies.size > 0 && (
+        {choisies.size > 0 && listeOuverte && (
           <button type="button" className="ps-action" onClick={() => onChange('')}>{t('Tout décocher')}</button>
         )}
+        <button type="button" className="ps-action ps-familles-bascule" onClick={() => setListeOuverte((o) => !o)}
+          aria-expanded={listeOuverte} aria-controls={`ps-${param.cle}`}>
+          {listeOuverte ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          {listeOuverte ? t('Fermer') : t('Ouvrir')}
+        </button>
       </div>
+      {listeOuverte && (
+      <>
       <label className="ps-familles-recherche">
         <Search size={14} aria-hidden="true" />
         <input type="text" value={filtre} onChange={(e) => setFiltre(e.target.value)} placeholder={t('Rechercher une famille…')} aria-label={t('Rechercher une famille…')} />
@@ -235,6 +243,8 @@ function ChampFamilles({ param, valeur, onChange, prestataireId }) {
         <ul className="ps-familles-liste ps-familles-arbre" id={`ps-${param.cle}`}>
           {arbre.map((r) => rendre(r, 0, false, new Set()))}
         </ul>
+      )}
+      </>
       )}
     </div>
   );

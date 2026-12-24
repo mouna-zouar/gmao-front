@@ -69,6 +69,8 @@ import CartesListe from '../../ui/Listes/CartesListe';
 import SelectionMultiple, { CaseSelection } from '../../ui/Listes/SelectionMultiple';
 import { useVueActive } from '../../ui/Listes/stockageVues';
 import { contexteUtilisateur, vuesReclamations } from '../../ui/Listes/vuesMetier';
+import { utilisateurCourant } from '../bonmaintenance/rolesIntervenant';
+import api from '../../../services/api';
 import './Reclamations.css';
 import Pagination from '../../commun/Pagination';
 import EtatLecture from '../../commun/EtatLecture';
@@ -190,7 +192,25 @@ const titreSiCoupe = (e) => {
 
 export default function Reclamations() {
   const executer = useExecuter();
-  const reclamationsBrutes = useAppSelector(moduleReclamations.selecteurs.elements);
+  // const reclamationsBrutes = useAppSelector(moduleReclamations.selecteurs.elements);
+  const toutesReclamations = useAppSelector(moduleReclamations.selecteurs.elements);
+  const [utilisateur] = useState(utilisateurCourant);
+  const [mesBonIdsRec, setMesBonIdsRec] = useState(null);
+  useEffect(() => {
+    if (utilisateur.admin || utilisateur.personnelId == null) return;
+    const ids = (liste) => new Set((liste || []).map((x) => String(x?.bon?.id ?? x?.id)).filter((x) => x !== 'undefined'));
+    api.get(`/espace-personnel/${utilisateur.personnelId}/bons-roles`)
+      .then(({ data }) => setMesBonIdsRec(ids(data)))
+      .catch(() => api.get(`/espace-personnel/${utilisateur.personnelId}/bons`)
+        .then(({ data }) => setMesBonIdsRec(ids(data)))
+        .catch(() => { }));
+  }, [utilisateur]);
+  const reclamationsBrutes = useMemo(() => {
+    if (utilisateur.admin) return toutesReclamations;
+    const pid = utilisateur.personnelId != null ? String(utilisateur.personnelId) : null;
+    return toutesReclamations.filter((r) => (pid != null && String(r.personnelCreationId) === pid)
+      || (r.bonMaintenanceId != null && mesBonIdsRec?.has(String(r.bonMaintenanceId))));
+  }, [utilisateur, toutesReclamations, mesBonIdsRec]);
   const statutReclamations = useAppSelector(moduleReclamations.selecteurs.statut);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);

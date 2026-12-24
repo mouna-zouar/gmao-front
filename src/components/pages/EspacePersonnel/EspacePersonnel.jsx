@@ -11,6 +11,8 @@ import {
   Hourglass,
   GraduationCap,
   Sun,
+  Columns3,
+  Table2,
 } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import authService from '../../../services/Authservice';
@@ -23,6 +25,7 @@ import '../Reclamations/Reclamations.css';
 import BonMaintenanceDetails from '../bonmaintenance/BonMaintenanceDetailsDiffere';
 import { t, tp, locale } from '../../../i18n';
 // import EspaceKanban from './EspaceKanban';
+import EspaceKanban from './EspaceKanban';
 import { TableauTaches } from './TableauTaches';
 import MesFormations from '../Formations/MesFormations';
 import formationService from '../../../services/formationService';
@@ -108,6 +111,13 @@ export default function EspacePersonnel() {
   const [demandeSignalement, setDemandeSignalement] = useState(0);
   useEffect(() => { if (ongletUrl) setActiveTab(ongletUrl); }, [ongletUrl, searchParams]);
   const [filtreRole, setFiltreRole] = useState('tous');
+  const [vueTaches, setVueTaches] = useState(() => {
+    try { return localStorage.getItem('gmao.espace.taches.vue') === 'kanban' ? 'kanban' : 'tableau'; } catch { return 'tableau'; }
+  });
+  const changerVueTaches = (v) => {
+    setVueTaches(v);
+    try { localStorage.setItem('gmao.espace.taches.vue', v); } catch { /* stockage indisponible */ }
+  };
   const [data, setData] = useState({ bons: [], taches: [], reclamations: [], demandes: [], formations: [] });
   const [chargementFormations, setChargementFormations] = useState(true);
   useEffect(() => {
@@ -368,6 +378,17 @@ export default function EspacePersonnel() {
     formations: data.formations.filter((x) => x.formation?.statut === 'PLANIFIEE').length,
   };
   const estAujourdhui = activeTab === 'aujourdhui';
+  const basculeVueTaches = (
+    <div className="ep-vue-bascule" role="group" aria-label={t('Affichage des tâches')}>
+      <button type="button" className={vueTaches === 'kanban' ? 'is-actif' : ''} aria-pressed={vueTaches === 'kanban'} onClick={() => changerVueTaches('kanban')}>
+        <Columns3 size={15} aria-hidden="true" /> {t('Kanban')}
+      </button>
+      <button type="button" className={vueTaches === 'tableau' ? 'is-actif' : ''} aria-pressed={vueTaches === 'tableau'} onClick={() => changerVueTaches('tableau')}>
+        <Table2 size={15} aria-hidden="true" /> {t('Tableau')}
+      </button>
+    </div>
+  );
+
   const filtresRole = (
     <div className="ep-filtres-role ept-filtres" role="group" aria-label={t('Filtrer par rôle')}>
       {FILTRES_ROLE.map((f) => (
@@ -536,14 +557,37 @@ export default function EspacePersonnel() {
               {/* onApercu={(tache) => openDetails(tache, 'taches')} */}
               {/* onOuvrirBon={ouvrirBon} */}
               {/* /> */}
-              <TableauTaches
+              {/* <TableauTaches
                 taches={data.taches}
                 bonsParId={bonsParId}
                 enCours={tachesEnCours}
                 onDeplacer={deplacerTache}
                 onApercu={(tache) => openDetails(tache, 'taches')}
                 onOuvrirBon={ouvrirBon}
-              />
+              /> */}
+              {vueTaches === 'kanban' ? (
+                <div className="ep-vue-kanban">
+                  <div className="ep-vue-barre">{basculeVueTaches}</div>
+                  <EspaceKanban
+                    taches={data.taches}
+                    bonsParId={bonsParId}
+                    enCours={tachesEnCours}
+                    onDeplacer={deplacerTache}
+                    onApercu={(tache) => openDetails(tache, 'taches')}
+                    onOuvrirBon={ouvrirBon}
+                  />
+                </div>
+              ) : (
+                <TableauTaches
+                  taches={data.taches}
+                  bonsParId={bonsParId}
+                  enCours={tachesEnCours}
+                  onDeplacer={deplacerTache}
+                  onApercu={(tache) => openDetails(tache, 'taches')}
+                  onOuvrirBon={ouvrirBon}
+                  outils={basculeVueTaches}
+                />
+              )}
               </>
             )
           ) : null}

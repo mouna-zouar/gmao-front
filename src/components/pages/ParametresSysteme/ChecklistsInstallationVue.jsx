@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, PackageCheck, Plus, Save, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, CheckCircle2, ChevronDown, ChevronRight, Loader2, /* PackageCheck, */ Plus, Save, Trash2, Undo2, X } from 'lucide-react';
 import parametreService from '../../../services/parametreService';
 import installationService from '../../../services/installationService';
 import { obtenirEquipements } from '../../../store/referentiels';
@@ -12,6 +12,18 @@ import { messageErreur } from './parametresCommun';
 const MAX_POINTS = 30;
 const vide = () => Object.fromEntries(ETAPES_INSTALLATION.map((e) => [e.cle, []]));
 const nettoyer = (etapes) => Object.fromEntries(ETAPES_INSTALLATION.map((e) => [e.cle, (etapes[e.cle] || []).map((p) => p.trim()).filter(Boolean)]));
+const MAX_CHAMPS = 15;
+const TYPES_CHAMP = [
+  { v: 'texte', l: 'Texte' },
+  { v: 'date', l: 'Date' },
+  { v: 'nombre', l: 'Nombre' },
+  { v: 'zone', l: 'Texte long' },
+];
+const videChamps = () => Object.fromEntries(ETAPES_INSTALLATION.map((e) => [e.cle, []]));
+const nettoyerChamps = (champs) => Object.fromEntries(ETAPES_INSTALLATION.map((e) => [e.cle, (champs[e.cle] || [])
+  .map((c) => ({ nom: c.nom || '', label: (c.label || '').trim(), type: c.type || 'texte' }))
+  .filter((c) => c.label)]));
+const copieChamps = (base) => Object.fromEntries(ETAPES_INSTALLATION.map((e) => [e.cle, (base?.[e.cle] || []).map((c) => ({ ...c }))]));
 const nbPoints = (etapes) => ETAPES_INSTALLATION.reduce((n, e) => n + (etapes?.[e.cle]?.length || 0), 0);
 
 // Check-lists des 5 étapes d'installation : par défaut, par famille ou pour un équipement précis.
@@ -23,6 +35,7 @@ export function ChecklistsInstallationVue({ prestataireId }) {
   const [choix, setChoix] = useState('defaut');
   const [etape, setEtape] = useState(ETAPES_INSTALLATION[0].cle);
   const [brouillon, setBrouillon] = useState(vide);
+  const [champs, setChamps] = useState(videChamps);
   const [oblig, setOblig] = useState({}); // étape → obligatoire (true) ou facultative (false) ; absente = niveau au-dessus
   const [filtre, setFiltre] = useState('');
   const [rechercheEq, setRechercheEq] = useState('');
@@ -68,13 +81,31 @@ export function ChecklistsInstallationVue({ prestataireId }) {
     const base = choix === 'defaut' ? defaut : (reglages[choix]?.etapes || {});
     setBrouillon(Object.fromEntries(ETAPES_INSTALLATION.map((e) => [e.cle, [...(base[e.cle] || [])]])));
     setOblig({ ...((choix === 'defaut' ? reglages.defaut?.obligatoires : reglages[choix]?.obligatoires) || {}) });
+    setChamps(copieChamps(choix === 'defaut' ? reglages.defaut?.champs : reglages[choix]?.champs));
     if (synchro.choix !== choix) setInfo('');
   }
 
   const reference = choix === 'defaut' ? defaut : (propre?.etapes || {});
   const obligReference = (choix === 'defaut' ? reglages?.defaut?.obligatoires : propre?.obligatoires) || {};
   const normOblig = (o) => JSON.stringify(ETAPES_INSTALLATION.map((e) => (o[e.cle] == null ? null : Boolean(o[e.cle]))));
-  const modifie = JSON.stringify(nettoyer(brouillon)) !== JSON.stringify(nettoyer(reference)) || normOblig(oblig) !== normOblig(obligReference);
+  const champsReference = (choix === 'defaut' ? reglages?.defaut?.champs : propre?.champs) || {};
+  const modifie = JSON.stringify(nettoyer(brouillon)) !== JSON.stringify(nettoyer(reference)) || normOblig(oblig) !== normOblig(obligReference)
+    || JSON.stringify(nettoyerChamps(champs)) !== JSON.stringify(nettoyerChamps(champsReference));
+  const champsEtape = champs[etape] || [];
+  const changerChamps = (f) => setChamps((c) => ({ ...c, [etape]: f(c[etape] || []) }));
+  const deplacerChamp = (i, sens) => changerChamps((l) => {
+    const n = [...l];
+    const j = i + sens;
+    if (j < 0 || j >= n.length) return l;
+    [n[i], n[j]] = [n[j], n[i]];
+    return n;
+  });
+  // champs repris quand l'étape n'en a pas : ceux de la famille de l'équipement, sinon ceux par défaut
+  const repriseChamps = (cle) => {
+    const fam = estEq && equipement?.articleFamilleId != null ? reglages?.[String(equipement.articleFamilleId)] : null;
+    if (fam?.champs?.[cle]?.length) return { champs: fam.champs[cle], source: t('famille {nom}', { nom: fam.nom || `#${fam.id}` }) };
+    return { champs: reglages?.defaut?.champs?.[cle] || [], source: t('liste par défaut') };
+  };
   // obligatoire hérité quand l'étape n'a pas de réglage à ce niveau : famille de l'équipement, sinon défaut
   const obligHerite = (cle) => {
     const fam = estEq && equipement?.articleFamilleId != null ? reglages?.[String(equipement.articleFamilleId)] : null;
@@ -91,14 +122,16 @@ export function ChecklistsInstallationVue({ prestataireId }) {
     return n;
   });
 
-  const enregistrer = async (etapes, obligatoires = oblig) => {
+  const enregistrer = async (etapes, obligatoires = oblig, champsAEnvoyer = champs) => {
     setOccupe(true);
     setErreur('');
     try {
       const propres = nettoyer(etapes);
       const o = Object.fromEntries(Object.entries(obligatoires).filter(([, v]) => v != null));
-      await installationService.enregistrerChecklist(choix, nomCible, propres, o);
-      setInfo(nbPoints(propres) > 0 || Object.keys(o).length > 0 ? t('Check-list enregistrée.') : t('Ce choix reprend maintenant la check-list du niveau au-dessus.'));
+      const c = nettoyerChamps(champsAEnvoyer);
+      const nbChamps = Object.values(c).reduce((n, l) => n + l.length, 0);
+      await installationService.enregistrerChecklist(choix, nomCible, propres, o, c);
+      setInfo(nbPoints(propres) > 0 || Object.keys(o).length > 0 || nbChamps > 0 ? t('Check-list enregistrée.') : t('Ce choix reprend maintenant la check-list du niveau au-dessus.'));
       charger();
     } catch (e) {
       setErreur(messageErreur(e));
@@ -135,12 +168,9 @@ export function ChecklistsInstallationVue({ prestataireId }) {
 
   return (
     <div className="ps-mc">
-      <h3 className="ps-carte-titre ps-mc-titre">
+      {/* <h3 className="ps-carte-titre ps-mc-titre">
         <PackageCheck size={15} aria-hidden="true" /> {t('Check-lists des installations')}
-      </h3>
-      <p className="ps-mc-aide">
-        {t('Points à cocher à chaque étape du dossier d’installation d’un nouvel équipement. Pour chaque étape, la GMAO prend la liste de l’équipement s’il en a une, sinon celle de sa famille, sinon celle par défaut. Une étape déjà validée garde ses points, même si vous changez la liste ensuite.')}
-      </p>
+      </h3> */}
       {erreur && <p className="ps-cp-erreur" role="alert">{erreur}</p>}
       {reglages === null ? (
         <p className="ps-mc-vide"><Loader2 size={15} className="ps-tourne" /> {t('Chargement…')}</p>
@@ -233,6 +263,11 @@ export function ChecklistsInstallationVue({ prestataireId }) {
                 </label>
               )}
             </div>
+            <section className="ps-ck-bloc">
+            <header className="ps-ck-bloc__tete">
+              <span>{t('Points à cocher')}</span>
+              <small>{t('{n} / {max}', { n: points.filter((p) => p.trim()).length, max: MAX_POINTS })}</small>
+            </header>
             {points.length === 0 && choix !== 'defaut' && (
               <div className="ps-ck-reprise">
                 <span>{t('Étape vide : elle reprend la {source}.', { source: r.source })}</span>
@@ -255,10 +290,53 @@ export function ChecklistsInstallationVue({ prestataireId }) {
                 </li>
               ))}
             </ol>
-            <div className="ps-cp-barre">
-              <button type="button" className="ps-action" onClick={() => changerPoints((l) => [...l, ''])} disabled={points.length >= MAX_POINTS}>
-                <Plus size={14} /> {t('Ajouter un point')}
-              </button>
+            <button type="button" className="ps-action ps-ck-ajout" onClick={() => changerPoints((l) => [...l, ''])} disabled={points.length >= MAX_POINTS}>
+              <Plus size={14} /> {t('Ajouter un point')}
+            </button>
+            </section>
+
+            <section className="ps-ck-bloc">
+            <header className="ps-ck-bloc__tete">
+              <span>{t('Champs à remplir')}</span>
+              <small>{t('{n} / {max}', { n: champsEtape.filter((c) => (c.label || '').trim()).length, max: MAX_CHAMPS })}</small>
+            </header>
+            {champsEtape.length === 0 && choix !== 'defaut' && (() => {
+              const rc = repriseChamps(etape);
+              return (
+                <div className="ps-ck-reprise">
+                  <span>{t('Aucun champ propre : l’étape reprend la {source}.', { source: rc.source })}</span>
+                  {rc.champs.length > 0 && <ul>{rc.champs.map((c) => <li key={c.nom}>{t(c.label)}</li>)}</ul>}
+                  {rc.champs.length > 0 && (
+                    <button type="button" className="ps-action" onClick={() => changerChamps(() => rc.champs.map((c) => ({ ...c, label: t(c.label) })))}>
+                      <Plus size={14} /> {t('Copier ces champs pour les modifier')}
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+            {champsEtape.length === 0 && choix === 'defaut' && <p className="ps-mc-vide">{t('Aucun champ à remplir pour cette étape.')}</p>}
+            <ol className="ps-ck-questions">
+              {champsEtape.map((c, i) => (
+                <li key={i}>
+                  <input className="ps-cp-input" value={c.label} maxLength={120} aria-label={t('Champ {n}', { n: i + 1 })}
+                    placeholder={t('Libellé du champ')}
+                    onChange={(e) => changerChamps((l) => l.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} />
+                  <select className="ps-cp-input ps-ck-type" value={c.type || 'texte'} aria-label={t('Type du champ')}
+                    onChange={(e) => changerChamps((l) => l.map((x, k) => (k === i ? { ...x, type: e.target.value } : x)))}>
+                    {TYPES_CHAMP.map((ty) => <option key={ty.v} value={ty.v}>{t(ty.l)}</option>)}
+                  </select>
+                  <button type="button" className="ps-icone-btn" onClick={() => deplacerChamp(i, -1)} disabled={i === 0} title={t('Monter')} aria-label={t('Monter')}><ArrowUp size={14} /></button>
+                  <button type="button" className="ps-icone-btn" onClick={() => deplacerChamp(i, 1)} disabled={i === champsEtape.length - 1} title={t('Descendre')} aria-label={t('Descendre')}><ArrowDown size={14} /></button>
+                  <button type="button" className="ps-icone-btn" onClick={() => changerChamps((l) => l.filter((_, k) => k !== i))} title={t('Supprimer')} aria-label={t('Supprimer')}><Trash2 size={14} /></button>
+                </li>
+              ))}
+            </ol>
+            <button type="button" className="ps-action ps-ck-ajout" onClick={() => changerChamps((l) => [...l, { nom: '', label: '', type: 'texte' }])} disabled={champsEtape.length >= MAX_CHAMPS}>
+              <Plus size={14} /> {t('Ajouter un champ')}
+            </button>
+            </section>
+
+            <div className="ps-cp-barre ps-ck-pied">
               {choix !== 'defaut' && points.length > 0 && (
                 <button type="button" className="ps-action" onClick={() => changerPoints(() => [])}>
                   <X size={14} /> {t('Vider l’étape (reprendre le niveau au-dessus)')}
@@ -268,13 +346,13 @@ export function ChecklistsInstallationVue({ prestataireId }) {
                 {occupe ? <Loader2 size={15} className="ps-tourne" /> : <Save size={15} />} {t('Enregistrer')}
               </button>
               {choix !== 'defaut' && propre && (
-                <button type="button" className="ps-action" disabled={occupe} onClick={() => enregistrer(vide(), {})}>
+                <button type="button" className="ps-action" disabled={occupe} onClick={() => enregistrer(vide(), {}, videChamps())}>
                   <Undo2 size={14} /> {t('Supprimer la liste propre')}
                 </button>
               )}
               {choix === 'defaut' && (
-                <button type="button" className="ps-action" disabled={occupe} onClick={() => enregistrer(vide(), {})}
-                  title={t('Remet les points proposés à l’origine par la GMAO.')}>
+                <button type="button" className="ps-action" disabled={occupe} onClick={() => enregistrer(vide(), {}, videChamps())}
+                  title={t('Remet les points et les champs proposés à l’origine par la GMAO.')}>
                   <Undo2 size={14} /> {t('Revenir aux points d’origine')}
                 </button>
               )}

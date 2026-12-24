@@ -5,7 +5,7 @@ import {
   BmfFormulaire,
   BmfEtape,
   BmfChamp,
-  BmfChoix,
+  // BmfChoix,
   BmfNombre,
   BmfTexte,
   BmfStock,
@@ -31,6 +31,10 @@ import AlerteFormation from '../../Formations/AlerteFormation';
 // import { commePage, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
 import { commePage, obtenirArticlesMaintenance, obtenirEquipements, obtenirPersonnelsMaintenance } from '../../../../store/referentiels';
 import PiecesTacheChamp from '../PiecesTacheChamp';
+// import EditeurRiche from '../EditeurRiche';
+// import { echapperHtml, htmlUtile, nettoyerHtml } from '../editeurHtml';
+import ChampObservations, { AffichageObservations } from '../ObservationsRiches';
+import { observationsAEnvoyer } from '../observationsHtml';
 import lotArticleImmobilistationService from '../../../../services/Lotarticleimmobilistationservice';
 import lotArticleService from '../../../../services/lotArticleService';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
@@ -41,6 +45,14 @@ import authService from '../../../../services/Authservice';
 
 const GRAVITE_TONE = { 1: 'blue', 2: 'amber', 3: 'red' };
 
+// const estHtml = (v) => /<[a-z][\s\S]*>/i.test(v || '');
+// const versHtml = (v) => (!v ? '' : estHtml(v) ? v : echapperHtml(v).split('\n').map((l) => `<p>${l || '<br>'}</p>`).join(''));
+
+// function ObservationsRiches({ texte }) {
+//   if (!texte) return <TexteOuVide texte={texte} vide="Aucune observation saisie." />;
+//   if (!estHtml(texte)) return <TexteOuVide texte={texte} vide="Aucune observation saisie." />;
+//   return <div className="bmd-detail-text bmd-texte-riche" dangerouslySetInnerHTML={{ __html: nettoyerHtml(texte) }} />;
+// }
 const emptyDiagnosticForm = {
   personnelId: '', observations: '',
   lotArticleImmobilistationId: '', bonMaintenancePieceImmoId: '',
@@ -56,6 +68,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
   const [immobilisations, setImmobilisations] = useState([]);
   const [piecesImmo, setPiecesImmo] = useState([]);
   const [form, setForm] = useState(emptyDiagnosticForm);
+  // const [obsInitiale, setObsInitiale] = useState('');
   const [lastPersonnelId, setLastPersonnelId] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [ligneChoisieId, setLigneChoisieId] = useState(null);
@@ -85,6 +98,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       // personnelId: lastPersonnelId,
       personnelId: lastPersonnelId || technicienConnecte(),
     });
+    // setObsInitiale('');
     setEditingId(null);
     setErreurs({});
     setShowForm(true);
@@ -106,6 +120,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
       dureeEstimeeHeures: d.dureeEstimeeHeures ?? '',
       articles: (d.articles || []).map((a) => ({ prestataireArticlesId: String(a.prestataireArticlesId), qte: a.qte != null ? String(a.qte) : '' })),
     });
+    // setObsInitiale(versHtml(d.observations));
     setEditingId(d.id);
     setSelectedId(null);
     setErreurs({});
@@ -180,6 +195,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
         personnelId: Number(personnelId),
         intervenantNom: personnelNom || null,
         etat: 0,
+        roles: 'DIAGNOSTIC',
         ...(heures
           ? { nbrHeure: heures, dateFinIntervention: maintenant, dateDebutIntervention: null }
           : { dateDebutIntervention: maintenant }),
@@ -205,7 +221,9 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
         bonMaintenanceId,
         personnelId: form.personnelId === '' ? null : Number(form.personnelId),
         personnelNom: personnel ? `${personnel.nom} ${personnel.prenom}` : null,
-        observations: form.observations.trim() || null,
+        // observations: form.observations.trim() || null,
+        // observations: htmlUtile(form.observations) || null,
+        observations: observationsAEnvoyer(form.observations),
         lotArticleImmobilistationId: defaultLotArticleImmobilistationId ?? (form.lotArticleImmobilistationId === '' ? null : Number(form.lotArticleImmobilistationId)),
         bonMaintenancePieceImmoId: form.bonMaintenancePieceImmoId === '' ? null : Number(form.bonMaintenancePieceImmoId),
         causeProbable: form.causeProbable.trim() || null,
@@ -315,7 +333,8 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
               key: 'observations',
               label: t("Observations"),
               icon: FileText,
-              content: <TexteOuVide texte={d.observations} vide="Aucune observation saisie." />,
+              // content: <TexteOuVide texte={d.observations} vide="Aucune observation saisie." />,
+              content: <AffichageObservations texte={d.observations} />,
             },
             {
               key: 'articles',
@@ -385,76 +404,109 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
           onSubmit={handleAdd}
         >
           <BmfEtape numero={1} titre={t("Technicien affecté et équipement")}>
-            <BmfChamp label={t("Technicien affecté")} aide={t("Ajouté aux intervenants du bon")} htmlFor="diag-tech">
-              <SearchableSelect
-                id="diag-tech"
-                name="personnelId"
-                value={form.personnelId}
-                onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
-                options={personnels}
-                placeholder={t("Tapez un nom...")}
-                emptyMessage={t("Aucun technicien ne correspond")}
-                allowEmpty
-                emptyOptionLabel={t("Aucun")}
-                getValue={(p) => p.id}
-                getLabel={(p) => nomPersonnel(p)}
-                getOptionHint={(p) => (p.matricule ? t('Matricule {m}', { m: p.matricule }) : null)}
-              />
-              <AlerteFormation personnelId={form.personnelId} bonMaintenanceId={bonMaintenanceId} />
-            </BmfChamp>
-
-            <BmfChamp label={t("Équipement examiné")} aide={t("Repris automatiquement du bon")} htmlFor="diag-immo">
-              {defaultLotArticleImmobilistationId != null ? (
-                <EquipementDuBon id={defaultLotArticleImmobilistationId} immobilisations={immobilisations} />
-              ) : (
+            <div className="int-qui">
+              <BmfChamp label={t("Technicien affecté")} aide={t("Ajouté aux intervenants du bon")} htmlFor="diag-tech">
                 <SearchableSelect
-                  id="diag-immo"
-                  name="lotArticleImmobilistationId"
-                  value={form.lotArticleImmobilistationId}
-                  onChange={(e) => setForm({ ...form, lotArticleImmobilistationId: e.target.value })}
-                  options={immobilisations}
-                  placeholder={t("Tapez un nom ou un code...")}
-                  emptyMessage={t("Aucun équipement ne correspond")}
+                  id="diag-tech"
+                  name="personnelId"
+                  value={form.personnelId}
+                  onChange={(e) => setForm({ ...form, personnelId: e.target.value })}
+                  options={personnels}
+                  placeholder={t("Tapez un nom...")}
+                  emptyMessage={t("Aucun technicien ne correspond")}
                   allowEmpty
                   emptyOptionLabel={t("Aucun")}
-                  getValue={(i) => i.id}
-                  getLabel={(i) => i.designation || `#${i.id}`}
-                  getOptionHint={(i) => (i.code ? t('Code {code}', { code: i.code }) : null)}
+                  getValue={(p) => p.id}
+                  getLabel={(p) => nomPersonnel(p)}
+                  getOptionHint={(p) => (p.matricule ? t('Matricule {m}', { m: p.matricule }) : null)}
                 />
-              )}
-              {form.lotArticleImmobilistationId && (
-                <BmfStock verification={checkingImmoQte} quantite={immoQteDisponible} />
-              )}
-            </BmfChamp>
+                <AlerteFormation personnelId={form.personnelId} bonMaintenanceId={bonMaintenanceId} />
+              </BmfChamp>
 
-
+              <BmfChamp label={t("Équipement examiné")} aide={t("Repris automatiquement du bon")} htmlFor="diag-immo">
+                {defaultLotArticleImmobilistationId != null ? (
+                  <EquipementDuBon id={defaultLotArticleImmobilistationId} immobilisations={immobilisations} />
+                ) : (
+                  <SearchableSelect
+                    id="diag-immo"
+                    name="lotArticleImmobilistationId"
+                    value={form.lotArticleImmobilistationId}
+                    onChange={(e) => setForm({ ...form, lotArticleImmobilistationId: e.target.value })}
+                    options={immobilisations}
+                    placeholder={t("Tapez un nom ou un code...")}
+                    emptyMessage={t("Aucun équipement ne correspond")}
+                    allowEmpty
+                    emptyOptionLabel={t("Aucun")}
+                    getValue={(i) => i.id}
+                    getLabel={(i) => i.designation || `#${i.id}`}
+                    getOptionHint={(i) => (i.code ? t('Code {code}', { code: i.code }) : null)}
+                  />
+                )}
+                {form.lotArticleImmobilistationId && (
+                  <BmfStock verification={checkingImmoQte} quantite={immoQteDisponible} />
+                )}
+              </BmfChamp>
+            </div>
           </BmfEtape>
 
           <BmfEtape numero={2} titre={t("Ce que vous avez constaté")}>
-            <BmfChamp label={t("Gravité")} aide={t("À quel point la panne gêne le service")} requis alerte={erreurs.gravite}>
-              <BmfChoix
-                nom={t("Gravité")}
-                value={form.gravite}
-                onChange={(v) => { setForm({ ...form, gravite: v }); if (erreurs.gravite) setErreurs((x) => ({ ...x, gravite: undefined })); }}
-                options={[
-                  { value: '1', label: t("Faible"), ton: 'info' },
-                  { value: '2', label: t("Moyenne"), ton: 'now' },
-                  { value: '3', label: t("Élevée"), ton: 'alert' },
-                ]}
-              />
-            </BmfChamp>
+            {/* <div className="bmf-champ is-large diag-ligne">
+              <BmfChamp label={t("Gravité")} aide={t("À quel point la panne gêne le service")} requis alerte={erreurs.gravite}>
+                <BmfChoix
+                  nom={t("Gravité")}
+                  value={form.gravite}
+                  onChange={(v) => { setForm({ ...form, gravite: v }); if (erreurs.gravite) setErreurs((x) => ({ ...x, gravite: undefined })); }}
+                  options={[
+                    { value: '1', label: t("Faible"), ton: 'info' },
+                    { value: '2', label: t("Moyenne"), ton: 'now' },
+                    { value: '3', label: t("Élevée"), ton: 'alert' },
+                  ]}
+                />
+              </BmfChamp>
 
-            <BmfChamp label={t("Temps de réparation estimé")} aide={t("Une estimation suffit")} htmlFor="diag-duree">
-              <BmfNombre
-                id="diag-duree"
-                value={form.dureeEstimeeHeures}
-                onChange={(v) => setForm({ ...form, dureeEstimeeHeures: v })}
-                unite="h"
-                step="0.5"
-                min="0"
-                placeholder={t("Ex. 2")}
-              />
-            </BmfChamp>
+              <BmfChamp label={t("Temps de réparation estimé")} aide={t("Une estimation suffit")} htmlFor="diag-duree">
+                <BmfNombre
+                  id="diag-duree"
+                  value={form.dureeEstimeeHeures}
+                  onChange={(v) => setForm({ ...form, dureeEstimeeHeures: v })}
+                  unite="h"
+                  step="0.5"
+                  min="0"
+                  placeholder={t("Ex. 2")}
+                />
+              </BmfChamp>
+            </div> */}
+            <div className="int-qui">
+              <BmfChamp label={t("Gravité")} requis alerte={erreurs.gravite}>
+                <div className="bmf-bascule ctrl-bascule diag-gravite" role="radiogroup" aria-label={t("Gravité")}>
+                  {[
+                    { value: '1', label: t("Faible"), ton: 'info' },
+                    { value: '2', label: t("Moyenne"), ton: 'now' },
+                    { value: '3', label: t("Élevée"), ton: 'alert' },
+                  ].map((o) => {
+                    const actif = String(form.gravite) === o.value;
+                    return (
+                      <button key={o.value} type="button" role="radio" aria-checked={actif} title={t("À quel point la panne gêne le service")}
+                        className={`ctrl-bascule--${o.ton} ${actif ? 'is-actif' : ''}`}
+                        onClick={() => { setForm({ ...form, gravite: o.value }); if (erreurs.gravite) setErreurs((x) => ({ ...x, gravite: undefined })); }}>
+                        {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </BmfChamp>
+              <BmfChamp label={t("Temps de réparation estimé")} htmlFor="diag-duree">
+                <BmfNombre
+                  id="diag-duree"
+                  value={form.dureeEstimeeHeures}
+                  onChange={(v) => setForm({ ...form, dureeEstimeeHeures: v })}
+                  unite="h"
+                  step="0.5"
+                  min="0"
+                  placeholder={t("Ex. 2")}
+                />
+              </BmfChamp>
+            </div>
 
             <BmfChamp label={t("Cause probable")} large aide={t("En quelques mots, ce qui semble provoquer la panne")} htmlFor="diag-cause" requis alerte={erreurs.cause}>
               <BmfTexte
@@ -465,7 +517,7 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
               />
             </BmfChamp>
 
-            <BmfChamp label={t("Observations")} large aide={t("Tout ce qui peut aider la personne qui va réparer")} htmlFor="diag-obs">
+            {/* <BmfChamp label={t("Observations")} large aide={t("Tout ce qui peut aider la personne qui va réparer")} htmlFor="diag-obs">
               <BmfTexte
                 id="diag-obs"
                 multiligne
@@ -473,6 +525,14 @@ export function DiagnosticTab({ bonMaintenanceId, defaultLotArticleImmobilistati
                 onChange={(v) => setForm({ ...form, observations: v })}
                 placeholder={t("Ex. l'alarme sonne au démarrage, l'écran reste noir")}
               />
+            </BmfChamp> */}
+            <BmfChamp label={t("Observations")} large aide={t("Tout ce qui peut aider la personne qui va réparer")}>
+              {/* <div className="diag-obs-riche">
+                <EditeurRiche key={editingId ?? 'nouveau'} variante="bloc" valeurInitiale={obsInitiale} label={t("Observations")}
+                  onModifie={(v) => setForm((f) => ({ ...f, observations: v }))} />
+              </div> */}
+              <ChampObservations key={editingId ?? 'nouveau'} valeur={form.observations}
+                onChange={(v) => setForm((f) => ({ ...f, observations: v }))} />
             </BmfChamp>
           </BmfEtape>
 

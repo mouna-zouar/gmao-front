@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 // import { AlertTriangle, Check, CloudCheck, FileCheck, History, Loader2, PackageSearch, Send, ShoppingCart } from 'lucide-react';
-import { AlertTriangle, Check, ChevronDown, CloudCheck, FileCheck, History, Loader2, PackageSearch, Printer, Send, ShoppingCart } from 'lucide-react';
+// import { AlertTriangle, Check, ChevronDown, CloudCheck, FileCheck, History, Loader2, PackageSearch, Printer, Send, ShoppingCart } from 'lucide-react';
+import { AlertTriangle, ArrowRight, Building2, CalendarDays, Check, ChevronDown, CloudCheck, FileCheck, History, Loader2, MessageSquareText, PackageSearch, Printer, Send, ShoppingCart } from 'lucide-react';
 import Modale from '../../commun/Modale';
 import { Badge } from '../../commun/TableauBord';
 import depotCubixService from '../../../services/depotCubixService';
 import achatService from '../../../services/Bonmaintenancedocumentachatservice';
 import {
   // CODE_DEMANDE, ETAPES_ACHAT, aValiderAchat, auteurAchat, indexEtapeAchat, libelleStatutAchat, lireSuiviAchat, statutAchat, transfererAuStock, validerEtEnvoyer,
-  CODE_BESOIN, CODE_DEMANDE, ETAPES_ACHAT, aValiderAchat, auteurAchat, imprimerDocumentAchat, indexEtapeAchat, libelleStatutAchat, lireSuiviAchat, statutAchat, tonStatutAchat,
+  // CODE_BESOIN, CODE_DEMANDE, ETAPES_ACHAT, aValiderAchat, auteurAchat, etapesAchat, imprimerDocumentAchat, indexEtapeAchat, libelleStatutAchat, lireSuiviAchat, statutAchat, tonStatutAchat,
+  CODE_BESOIN, CODE_DEMANDE, aValiderAchat, auteurAchat, etapesAchat, imprimerDocumentAchat, indexEtapeAchat, libelleStatutAchat, lireSuiviAchat, statutAchat, tonStatutAchat,
   transfererAuStock, validerEtEnvoyer,
 } from '../bonmaintenance/circuitAchat';
 import { t, locale } from '../../../i18n';
@@ -76,6 +78,14 @@ export default function CommandePret({ pret, cote: coteInitial, onFermer, onChan
         doc: { pieceId, piece, lignes: lignes.map((l) => ({ ...l, netHT: l.montantHT })) },
         bon: { serviceNom: pret.serviceNom },
         articleSecours: (l) => ({ designation: l.designation }),
+        pret: besoin ? {
+          num: pret.num,
+          appareil: [pret.designation, pret.numeroSerie && t('N° {n}', { n: pret.numeroSerie })].filter(Boolean).join(' · '),
+          appareilPanne: pret.remplaceDesignation,
+          dateSortie: pret.dateSortie,
+          dateRetourPrevue: pret.dateRetourPrevue,
+          preteur: pret.origine === 'EXTERNE' ? pret.preteurNom || null : null,
+        } : null,
       });
     } catch {
       setMessage({ ok: false, texte: t("L'impression n'a pas pu être préparée.") });
@@ -121,7 +131,9 @@ export default function CommandePret({ pret, cote: coteInitial, onFermer, onChan
   };
 
   const statut = piece ? statutAchat(piece) : null;
-  const index = statut ? indexEtapeAchat(statut) : -1;
+  // const index = statut ? indexEtapeAchat(statut) : -1;
+  const etapes = etapesAchat(piece, { sansReception: true });
+  const index = statut ? indexEtapeAchat(statut, etapes) : -1;
   const suivi = lireSuiviAchat(piece);
   const num = piece?.numPiece || (cote === 'retour' ? pret.retourNum : pret.commandeNum) || `#${pieceId}`;
   const dernier = suivi[suivi.length - 1];
@@ -227,7 +239,8 @@ export default function CommandePret({ pret, cote: coteInitial, onFermer, onChan
             {refus && <p className="dac-message is-erreur"><AlertTriangle size={14} /> {dernier.commentaire}</p>}
 
             <ol className="dac-circuit" aria-label={t("Circuit d'achat")}>
-              {ETAPES_ACHAT.map((e, i) => (
+              {/* {ETAPES_ACHAT.map((e, i) => ( */}
+              {etapes.map((e, i) => (
                 <li key={e.cle} className={`${i < index ? 'is-faite' : ''} ${i === index ? 'is-actuelle' : ''}`}>
                   <span className="dac-circuit-point">{i < index ? <Check size={11} strokeWidth={3} /> : i + 1}</span>
                   <span className="dac-circuit-label">{libelleStatutAchat(i === index && statut === 'PARTIELLEMENT_RECEPTIONNE' ? statut : e.cle, piece)}</span>
@@ -235,7 +248,7 @@ export default function CommandePret({ pret, cote: coteInitial, onFermer, onChan
               ))}
             </ol>
 
-            <dl className="dac-infos">
+            {/* <dl className="dac-infos">
               <div><dt>{t('Prêt')}</dt><dd><b>{pret.num || '—'}</b></dd></div>
               <div>
                 <dt>{t('Appareil')}</dt>
@@ -265,6 +278,88 @@ export default function CommandePret({ pret, cote: coteInitial, onFermer, onChan
               </dl>
             )}
 
+            */}
+            <div className="pcm2-hero">
+              <span className="pcm2-hero__ico" aria-hidden="true"><PackageSearch size={22} /></span>
+              <div className="pcm2-hero__texte">
+                <small>{t('Appareil')}</small>
+                <strong>{pret.designation || '—'}</strong>
+                <span>{[pret.num, pret.numeroSerie && t('N° {n}', { n: pret.numeroSerie })].filter(Boolean).join(' · ')}</span>
+              </div>
+              <div className="pcm2-hero__montant">
+                <small>{t('Montant TTC')}</small>
+                <strong>{montant(piece.ttc)}{piece.devise ? <em> {piece.devise}</em> : null}</strong>
+              </div>
+            </div>
+
+            <div className="pcm2-trajet">
+              {demande ? (
+                <>
+                  <div className="pcm2-trajet__bout">
+                    <small>{t('Dépôt source')}</small>
+                    <strong>{nomDepot(piece.depotId) || '—'}</strong>
+                  </div>
+                  <span className="pcm2-trajet__fleche" aria-hidden="true"><ArrowRight size={18} /></span>
+                  <div className="pcm2-trajet__bout">
+                    <small>{t('Dépôt destination')}</small>
+                    <strong>{nomDepot(piece.depotDestinationId) || '—'}</strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {besoin ? (
+                    <div className="pcm2-trajet__bout">
+                      <small>{t('Service qui reçoit l’appareil')}</small>
+                      <strong>{pret.serviceNom || '—'}</strong>
+                    </div>
+                  ) : (
+                    <div className="pcm2-trajet__bout">
+                      <small>{besoin ? t('Prêté par') : t('Fournisseur')}</small>
+                      <strong>{pret.preteurNom || (piece.cibleId ? `#${piece.cibleId}` : '—')}</strong>
+                    </div>
+                  )}
+                  <span className="pcm2-trajet__fleche" aria-hidden="true"><ArrowRight size={18} /></span>
+                  <div className="pcm2-trajet__bout">
+                    <small>{t('Dépôt')}</small>
+                    <strong>{nomDepot(piece.depotId) || '—'}</strong>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <dl className="pcm2-meta">
+              {demande && (
+                <div>
+                  <dt><Building2 size={14} aria-hidden="true" /> {cote === 'retour' ? t('Service qui rend l’appareil') : t('Service qui reçoit l’appareil')}</dt>
+                  <dd>{pret.serviceNom || '—'}</dd>
+                </div>
+              )}
+              {besoin && pret.origine === 'EXTERNE' && (
+                <div><dt><Building2 size={14} aria-hidden="true" /> {t('Prêté par')}</dt><dd>{pret.preteurNom || (piece.cibleId ? `#${piece.cibleId}` : '—')}</dd></div>
+              )}
+              {pret.remplaceDesignation && (
+                <div><dt><PackageSearch size={14} aria-hidden="true" /> {t('Appareil en panne')}</dt><dd>{pret.remplaceDesignation}</dd></div>
+              )}
+              <div><dt><CalendarDays size={14} aria-hidden="true" /> {t('Date')}</dt><dd>{dateCourte(piece.date || piece.dateCreation)}</dd></div>
+            </dl>
+
+            {piece.commentaire && (
+              <div className="pcm2-note">
+                <MessageSquareText size={16} aria-hidden="true" />
+                <div><small>{t('Motif')}</small><p>{piece.commentaire}</p></div>
+              </div>
+            )}
+
+            {besoin && (piece.autresBesoins || !lignes.length) && (
+              <section>
+                <h3 className="dac-titre">{t('Besoin')}</h3>
+                <div className="pcm2-note">
+                  <MessageSquareText size={16} aria-hidden="true" />
+                  <div><p>{piece.autresBesoins || piece.note || '—'}</p></div>
+                </div>
+              </section>
+            )}
+            {besoin && !lignes.length ? null : (
             <section>
               <h3 className="dac-titre">{reception ? t('Quantités reçues') : t('Articles')}</h3>
               <div className="dac-table-cadre">
@@ -309,6 +404,7 @@ export default function CommandePret({ pret, cote: coteInitial, onFermer, onChan
                 </table>
               </div>
             </section>
+            )}
 
             {confirmation && (
               <p className="pcm-confirmation" role="alert">

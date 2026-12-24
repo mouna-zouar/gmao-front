@@ -26,6 +26,7 @@ import {
   coutIntervenant,
 } from '../BmdCommun';
 import { t } from '../../../../i18n';
+import { texteObservations } from '../observationsHtml';
 
 const ETAT_LABELS = {
   1: 'Nouveau',
@@ -433,7 +434,7 @@ export function FlowTab({
                 {controle.observations && (
                   <div className="detail-row">
                     <span className="detail-label">{t("Observations")}</span>
-                    <span className="detail-value">{controle.observations}</span>
+                    <span className="detail-value">{texteObservations(controle.observations)}</span>
                   </div>
                 )}
               </div>
@@ -507,7 +508,7 @@ export function FlowTab({
                 {remiseService.observations && (
                   <div className="detail-row">
                     <span className="detail-label">{t("Observations")}</span>
-                    <span className="detail-value">{remiseService.observations}</span>
+                    <span className="detail-value">{texteObservations(remiseService.observations)}</span>
                   </div>
                 )}
               </div>

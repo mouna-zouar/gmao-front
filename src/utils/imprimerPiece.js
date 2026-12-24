@@ -122,7 +122,7 @@ function calculerTotaux(lignes) {
 function pieceHtml(o) {
   const {
     type, entete = {}, titre, numero, date, saisiePar, cubixNumPiece, dateLivraison, objet, note, devise,
-    reference = {}, depot, depotDestination, cible, service, lignes = [],
+    reference = {}, depot, depotDestination, cible, service, lignes = [], pret, besoin,
   } = o;
   const commande = type === 'COMMANDE';
   const afficherPrix = commande && lignes.some((l) => num(l.prixUnitaire) !== null);
@@ -161,7 +161,7 @@ function pieceHtml(o) {
       ]),
   ].filter(Boolean);
 
-  const nbVides = Math.max(0, (commande ? 6 : 10) - lignes.length);
+  const nbVides = pret ? 0 : Math.max(0, (commande ? 6 : 10) - lignes.length);
   const lignesHtml = lignes.map((l, i) => `
       <tr>${cols.map((c) => `<td class="${c.classe}">${c.val(l, i)}</td>`).join('')}</tr>`).join('')
     + Array.from({ length: nbVides }).map(() => `
@@ -279,13 +279,20 @@ function pieceHtml(o) {
 </div>
 
 <div class="tiers-ligne">
-  ${commande
+  ${pret
+    ? `${blocTiers('Service qui reçoit', { nom: service || '—' })}<div class="fleche">&#8594;</div>${blocTiers('Dépôt', depot)}${pret.preteur ? blocTiers('Prêté par', { nom: pret.preteur }) : ''}`
+    : commande
     ? `${blocTiers('Fournisseur', cible)}${blocTiers('Livrer à', depot)}`
     : `${blocTiers('Dépôt source', depot)}${depot?.nom && depotDestination?.nom ? '<div class="fleche">&#8594;</div>' : ''}${blocTiers('Dépôt destinataire', depotDestination)}${
       service ? blocTiers('Service', { nom: service }) : ''}`}
 </div>
 
 <div class="refs">
+  ${pret ? infoLigne('Prêt :', `<b>${e(pret.num)}</b>`) : ''}
+  ${pret ? infoLigne('Appareil prêté :', e(pret.appareil)) : ''}
+  ${pret ? infoLigne('Appareil en panne :', e(pret.appareilPanne)) : ''}
+  ${pret ? infoLigne('Date de sortie :', pret.dateSortie ? dateFr(pret.dateSortie) : '') : ''}
+  ${pret ? infoLigne('Retour prévu :', pret.dateRetourPrevue ? dateFr(pret.dateRetourPrevue) : '') : ''}
   ${infoLigne('Bon de maintenance :', reference.bonNum ? `<b>${e(reference.bonNum)}</b>${reference.bonTitre ? ` — ${e(reference.bonTitre)}` : ''}` : '')}
   ${infoLigne('Équipement :', e(reference.equipement))}
   ${commande && service ? infoLigne('Service :', e(service)) : ''}
@@ -294,7 +301,9 @@ function pieceHtml(o) {
   ${infoLigne('Objet :', e(objet))}
 </div>
 
-<table class="lignes">
+${besoin ? `<div class="note"><span class="lib">Besoin :</span> ${e(besoin)}</div>` : ''}
+
+${pret && !lignes.length ? '' : `<table class="lignes">
   <thead><tr>${cols.map((c) => `<th class="${c.classe}">${c.titre}</th>`).join('')}</tr></thead>
   <tbody>${lignesHtml}
   </tbody>
@@ -302,7 +311,7 @@ function pieceHtml(o) {
     c.classe === 'c-design' ? `<td class="c-design">${lignes.length} article${lignes.length > 1 ? 's' : ''}</td>`
       : c.titre === 'Qté' || c.titre === 'Qté demandée' ? `<td class="c-nb">${nombre(totalQte)}</td>` : '<td></td>'
   )).join('')}</tr></tfoot>` : ''}
-</table>
+</table>`}
 
 ${tot ? `
 <div class="bas">
@@ -319,7 +328,7 @@ ${tot ? `
   </table>
 </div>` : ''}
 
-${note ? `<div class="note"><span class="lib">Observations :</span> ${e(note)}</div>` : ''}
+${note && note !== besoin ? `<div class="note"><span class="lib">Observations :</span> ${e(note)}</div>` : ''}
 
 <div class="signatures">
   ${signatures.map((s) => `<div>${s}</div>`).join('')}

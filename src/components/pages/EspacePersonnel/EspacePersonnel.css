@@ -2678,3 +2678,12 @@ button.ep-chat-pastille:hover { filter: brightness(0.92); }
 .ep-page.ep3 .ep2-carte-entete h2::before { display: none; }
 .ep-page.ep3 .ept-table th { background: #f8fafc; color: #0e7490; font-size: 0.72rem; letter-spacing: .06em; }
 .ep-page.ep3 .ept-scroll { border-color: #e2e8f0; border-radius: 12px; }
+
+.ep-vue-bascule { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid #e2e8f0; border-radius: 10px; background: #f8fafc; }
+.ep-vue-bascule button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; font: inherit; font-size: 0.82rem; font-weight: 600; color: #475569; cursor: pointer; transition: background .15s, color .15s; }
+.ep-vue-bascule button:hover { color: #0f172a; }
+.ep-vue-bascule button.is-actif { background: #fff; color: #066d79; box-shadow: 0 1px 3px rgba(15, 23, 42, .1); }
+.ep-vue-bascule button:focus-visible { outline: 2px solid #0794a4; outline-offset: 1px; }
+.ep-vue-kanban { display: flex; flex-direction: column; gap: 12px; }
+.ep-vue-barre { display: flex; justify-content: flex-end; }
+.ep-liste .cl-entete--sans-titre:empty { display: none; }

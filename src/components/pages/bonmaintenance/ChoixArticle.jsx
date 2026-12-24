@@ -163,10 +163,23 @@ export default function ChoixArticle({ ouvert, articles, valeur, onChoisir, onFe
           <label className={`cha-puce ${sousSeuil ? 'is-actif' : ''}`}>
             <input type="checkbox" checked={sousSeuil} onChange={(e) => setSousSeuil(e.target.checked)} /> {t('Sous le seuil')}
           </label>
-          <div className="cha-tri" role="group" aria-label={t('Trier')}>
+          {/* <div className="cha-tri" role="group" aria-label={t('Trier')}>
             <button type="button" className={tri === 'nom' ? 'is-actif' : ''} onClick={() => setTri('nom')} title={t('Trier par nom')}><ArrowDownAZ size={15} /></button>
             <button type="button" className={tri === 'stock' ? 'is-actif' : ''} onClick={() => setTri('stock')} title={t('Trier par stock')}><ArrowDown01 size={15} /></button>
-          </div>
+          </div> */}
+          <span className="cha-droite">
+            <button type="button" className="cha-tri-unique" onClick={() => setTri((x) => (x === 'nom' ? 'stock' : 'nom'))}
+              title={tri === 'nom' ? t('Trier par stock') : t('Trier par nom')}>
+              {tri === 'nom' ? <ArrowDownAZ size={15} aria-hidden="true" /> : <ArrowDown01 size={15} aria-hidden="true" />}
+              {tri === 'nom' ? t('Tri : nom') : t('Tri : stock')}
+            </button>
+            {onExprimerBesoin && (
+              <button type="button" className="cha-besoin__bouton" onClick={onExprimerBesoin}
+                title={t('L’article n’est pas dans le dépôt ou n’existe pas encore ?')}>
+                <ClipboardList size={15} aria-hidden="true" /> {t('Exprimer un besoin')}
+              </button>
+            )}
+          </span>
         </div>
       </div>
 
@@ -211,14 +224,14 @@ export default function ChoixArticle({ ouvert, articles, valeur, onChoisir, onFe
           ? t('{n} articles affichés sur {total} : précisez la recherche', { n: affiches.length, total: liste.length })
           : t('{n} article(s)', { n: liste.length })}
       </p>
-      {onExprimerBesoin && (
+      {/* {onExprimerBesoin && (
         <div className="cha-besoin">
           <span>{t('L’article n’est pas dans le dépôt ou n’existe pas encore ?')}</span>
           <button type="button" className="cha-besoin__bouton" onClick={onExprimerBesoin}>
             <ClipboardList size={15} aria-hidden="true" /> {t('Exprimer un besoin')}
           </button>
         </div>
-      )}
+      )} */}
       {onChoisirPlusieurs && nbCoches > 0 && (
         <div className="cha-selection">
           <span>{t('{n} article(s) sélectionné(s)', { n: nbCoches })}</span>

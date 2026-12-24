@@ -23,6 +23,7 @@ import { libelleTypeEntretien, libelleSourceInformation } from '../../../constan
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { etatLabel, etatTon, dateLabel } from './espaceCommun';
 import { StatusPill } from './StatusPill';
+import { texteObservations } from '../bonmaintenance/observationsHtml';
 
 const TYPE_BADGE = { bons: 'bon', reclamations: 'reclamation' };
 
@@ -194,7 +195,7 @@ function Participation({ item }) {
         [t('Date'), dateHeureLabel(d.dateDiagnostic)],
         d.causeProbable && [t('Cause probable'), d.causeProbable],
         d.dureeEstimeeHeures != null && [t('Durée estimée'), t('{n} h', { n: d.dureeEstimeeHeures })],
-        d.observations && [t('Observations'), d.observations],
+        d.observations && [t('Observations'), texteObservations(d.observations)],
       ],
     });
   }
@@ -213,7 +214,7 @@ function Participation({ item }) {
         c.typeControle && [t('Type'), t(c.typeControle)],
         (c.valeurMesuree != null || c.valeurAttendue != null)
           && [t('Mesuré / attendu'), `${c.valeurMesuree ?? '—'} / ${c.valeurAttendue ?? '—'}`],
-        c.observations && [t('Observations'), c.observations],
+        c.observations && [t('Observations'), texteObservations(c.observations)],
       ],
     });
   }
@@ -229,7 +230,7 @@ function Participation({ item }) {
         [t('Date'), dateHeureLabel(r.date)],
         etatImmoLabel(r.etatAvant) && [t('État avant'), etatImmoLabel(r.etatAvant)],
         etatImmoLabel(r.etatApres) && [t('État après'), etatImmoLabel(r.etatApres)],
-        r.observations && [t('Observations'), r.observations],
+        r.observations && [t('Observations'), texteObservations(r.observations)],
       ],
     });
   }

@@ -6,8 +6,11 @@ import VerificationsReclamation, { manqueVerifications, problemeRegle, reponsesC
 import authService from '../../../services/Authservice';
 import parametreService from '../../../services/parametreService';
 import { SOURCES_INFORMATION, optionsTypeEntretien } from '../../../constants/FicheIntervention';
-import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
+// import { champLieu, useLieuUtilisateur } from '../../../services/lieuxCache';
+import { useLieuUtilisateur } from '../../../services/lieuxCache';
+import { commePage, obtenirServices } from '../../../store/referentiels';
 import { t } from '../../../i18n';
+import equipementService from '../../../services/equipementService';
 
 const NIVEAUX = [
   { value: 1, label: 'Faible' },
@@ -24,20 +27,40 @@ const SECTIONS = [
 
 function champs(reclamation) {
   const liste = [
-    champLieu({ creation: true, section: 'equipement', largeur: 'pleine' }),
+    // champLieu({ creation: true, section: 'equipement', largeur: 'pleine' }),
+    {
+      nom: 'serviceId', label: 'Service', type: 'recherche', vider: ['chambreId'], creation: true, section: 'equipement', largeur: 'pleine', libelleVers: 'serviceNom',
+      chargerOptions: () => obtenirServices().then(commePage).then((d) => (d?.content ?? d ?? [])
+        .map((s) => ({ value: s.id, label: s.description || s.code || `#${s.id}` }))),
+      optionVide: '— Aucun —', placeholder: 'Rechercher un service...',
+    },
+    {
+      nom: 'chambreId', label: 'Chambre', type: 'recherche', creation: true, section: 'equipement', largeur: 'pleine', envoyer: false,
+      cleOptions: (v) => `chambres-${v.serviceId || ''}`,
+      chargerOptions: (v) => (v.serviceId ? equipementService.chambres(v.serviceId) : Promise.resolve([]))
+        .then((l) => l.map((c) => ({ value: c.id, label: [c.code, c.description].filter(Boolean).join(' — ') || `#${c.id}` }))),
+      optionVide: '— Toutes —', placeholder: 'Rechercher une chambre...',
+      // desactive: (v) => !v.serviceId,
+      visible: (v) => Boolean(v.serviceId),
+      masquerSiVide: true,
+    },
     {
       nom: 'lotArticleImmobilistationId', label: 'Équipement', type: 'equipement', creation: true,
       section: 'equipement', largeur: 'pleine', autoFocus: true,
-      valider: (v, valeurs) => (!v && !valeurs.lieuId ? t('Choisis l’équipement concerné ou, à défaut, le lieu du problème.') : null),
-      lieu: 'lieuId',
+      // valider: (v, valeurs) => (!v && !valeurs.lieuId ? t('Choisis l’équipement concerné ou, à défaut, le lieu du problème.') : null),
+      // lieu: 'lieuId',
+      valider: (v, valeurs) => (!v && !valeurs.serviceId ? t('Choisis l’équipement concerné ou, à défaut, le service du problème.') : null),
+      service: 'serviceId', chambre: 'chambreId', serviceLibelle: 'serviceNom', sansFamille: true, filtreServices: true, sansFiltreService: true,
       aide: 'Tapez le nom, la marque, le n° de série ou le code-barre, ou scannez l’étiquette. Le bon de maintenance sera créé pour cet équipement à la prise en charge.',
     },
     {
       nom: 'checklist', label: '', type: 'personnalise', creation: true, section: 'verifications', largeur: 'pleine', defaut: {},
-      rendu: ({ valeur, changer, valeurs }) => (!valeurs.lotArticleImmobilistationId && valeurs.lieuId
-        ? <p className="vr-vide">{t('Pas de vérification : la réclamation porte sur un lieu, sans équipement précis.')}</p>
+      // rendu: ({ valeur, changer, valeurs }) => (!valeurs.lotArticleImmobilistationId && valeurs.lieuId
+      rendu: ({ valeur, changer, valeurs }) => (!valeurs.lotArticleImmobilistationId && valeurs.serviceId
+        ? <p className="vr-vide">{t('Pas de vérification : la réclamation porte sur un service, sans équipement précis.')}</p>
         : <VerificationsReclamation equipementId={valeurs.lotArticleImmobilistationId} valeur={valeur} onChange={changer} />),
-      valider: (v, valeurs) => (!valeurs.lotArticleImmobilistationId && valeurs.lieuId ? null : manqueVerifications(v, valeurs.lotArticleImmobilistationId)),
+      // valider: (v, valeurs) => (!valeurs.lotArticleImmobilistationId && valeurs.lieuId ? null : manqueVerifications(v, valeurs.lotArticleImmobilistationId)),
+      valider: (v, valeurs) => (!valeurs.lotArticleImmobilistationId && valeurs.serviceId ? null : manqueVerifications(v, valeurs.lotArticleImmobilistationId)),
       transformer: (v) => reponsesChecklist(v),
     },
     { nom: 'description', label: 'Description', type: 'zone', requis: true, section: 'general', largeur: 'pleine', lignes: 4, autoFocus: true, placeholder: 'Décrivez le problème rencontré...' },
@@ -62,7 +85,8 @@ function champs(reclamation) {
     { nom: 'n', cache: true },
     { nom: 'prestataireId', cache: true },
     { nom: 'prestataireNom', cache: true },
-    { nom: 'serviceId', cache: true },
+    // { nom: 'serviceId', cache: true },
+    ...(reclamation ? [{ nom: 'serviceId', cache: true }] : []),
     { nom: 'serviceNom', cache: true },
     { nom: 'criticite', label: 'Criticité', type: 'liste', section: 'general', options: NIVEAUX, optionVide: '— Non renseigné —', traduireOptions: true },
     { nom: 'urgence', label: 'Urgence', type: 'liste', section: 'general', options: NIVEAUX, optionVide: '— Non renseigné —', traduireOptions: true },

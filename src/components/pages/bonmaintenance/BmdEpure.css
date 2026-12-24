@@ -771,3 +771,29 @@ button.bmz-info-entete.is-cliquable:focus-visible { outline: 2px solid #0794a4; 
 .bmd-achat-creer__btn:disabled { opacity: .5; cursor: not-allowed; }
 .bmd-achat-creer__btn:focus-visible { outline: 2px solid #0794a4; outline-offset: 2px; }
 .rcz-signalement.bro { padding: 2px 0 6px; }
+
+@media (min-width: 1001px) and (min-height: 621px) {
+  .bmz-v4 .bmz-plan { grid-template-columns: clamp(320px, 26vw, 400px) minmax(0, 1fr); transition: grid-template-columns 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+  .bmz-v4 .bmz-plan.is-infos-fermees,
+  .bmz-v4 .bmz-plan.is-infos-fermeture { grid-template-columns: 44px minmax(0, 1fr); }
+  .bmz-page.bmz-v4 .bmz-plan.is-infos-fermeture .bmz-corps { min-width: 0; overflow: hidden; animation: bmz-infos-sort 0.28s cubic-bezier(0.4, 0, 1, 1) both; }
+  .bmz-page.bmz-v4 .bmz-plan.is-infos-ouverture .bmz-corps { min-width: 0; overflow: hidden; animation: bmz-infos-entre 0.36s cubic-bezier(0, 0, 0.2, 1) both; }
+  .bmz-page.bmz-v4 .bmz-plan.is-infos-fermeture .bmz-corps > *,
+  .bmz-page.bmz-v4 .bmz-plan.is-infos-ouverture .bmz-corps > * { min-width: clamp(320px, 26vw, 400px); }
+}
+.bmz-plan.is-infos-ouverture .bmz-corps { animation: bmz-infos-entre 0.36s cubic-bezier(0, 0, 0.2, 1) both; }
+.bmz-plan.is-infos-fermeture .bmz-corps { animation: bmz-infos-sort 0.28s cubic-bezier(0.4, 0, 1, 1) both; }
+.bmz-plan.is-infos-fermees .bmz-rail-infos { animation: bmz-rail-entre 0.3s ease both; }
+.bmz-plan.is-infos-fermees .bmz-rail-infos svg { animation: bmz-rail-icone 0.45s ease both; }
+@keyframes bmz-infos-entre { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes bmz-infos-sort { 0% { opacity: 1; transform: none; } 70% { opacity: 0; } 100% { opacity: 0; transform: translateX(-18px); } }
+@keyframes bmz-rail-entre { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@keyframes bmz-rail-icone { from { transform: rotate(-90deg) scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+[dir='rtl'] .bmz-plan.is-infos-ouverture .bmz-corps { animation-name: bmz-infos-entre-rtl; }
+[dir='rtl'] .bmz-plan.is-infos-fermeture .bmz-corps { animation-name: bmz-infos-sort-rtl; }
+@keyframes bmz-infos-entre-rtl { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes bmz-infos-sort-rtl { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) {
+  .bmz-v4 .bmz-plan { transition: none; }
+  .bmz-plan .bmz-corps, .bmz-plan .bmz-rail-infos, .bmz-plan .bmz-rail-infos svg { animation: none !important; }
+}

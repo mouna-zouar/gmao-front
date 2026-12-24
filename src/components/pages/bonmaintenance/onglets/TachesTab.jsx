@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 // import { ClipboardList, Package, Calendar, Activity, ListOrdered, Sparkles, Loader2 } from 'lucide-react';
 // import { ClipboardList, Package, Calendar, Activity, ListOrdered } from 'lucide-react';
-import { ClipboardList, Package, Calendar, Activity, ListOrdered, Stethoscope } from 'lucide-react';
+// import { ClipboardList, Package, Calendar, Activity, ListOrdered, Stethoscope } from 'lucide-react';
+import { ClipboardList, Package, Activity, ListOrdered, Stethoscope } from 'lucide-react';
 import {
   BmfFormulaire,
   BmfEtape,
   BmfChamp,
   BmfChoix,
-  BmfNombre,
+  // BmfNombre,
   BmfTexte,
   BmfDate,
   // BmfStock,
@@ -137,6 +138,8 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
       .catch(() => {});
     return () => { annule = true; };
   }, [bonMaintenanceId]);
+  const diagRestant = articlesDiagnostic.length > 0
+    && articlesDiagnostic.some((a) => !(form.pieces || []).some((p) => String(p.prestataireArticlesId) === a.prestataireArticlesId));
   const reprendreArticlesDiagnostic = () => setForm((f) => {
     const pieces = [...(f.pieces || [])];
     articlesDiagnostic.forEach((a) => {
@@ -212,7 +215,8 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
 
   useEffect(() => { load(); }, [bonMaintenanceId]);
   const ouvrirNouvelle = () => {
-    setForm((f) => ({ ...f, dateDebut: f.dateDebut || maintenantLocal() }));
+    // setForm((f) => ({ ...f, dateDebut: f.dateDebut || maintenantLocal() }));
+    setForm((f) => ({ ...f, dateDebutIntervention: f.dateDebutIntervention || maintenantLocal() }));
     setShowForm(true);
   };
   useEffect(() => { if (autoOpenForm) ouvrirNouvelle(); }, []); 
@@ -444,7 +448,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
           onDelete={Number(tache.etat) !== 4 ? () => handleDelete(tache.id) : undefined}
           infos={[
             { label: t("Désignation"), value: tache.designation },
-            { label: t("Nom"), value: tache.nom },
+            // { label: t("Nom"), value: tache.nom },
             { label: t("Ordre"), value: tache.ordre },
             { label: t("État"), value: tache.etat != null ? (TACHE_ETAT_LABELS[tache.etat] || tache.etat) : null },
             { label: t("Intervenant"), value: nomResponsable(tache) },
@@ -452,20 +456,20 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
             { label: t("Temps passé"), value: <TempsPasse objet={tache} etatEnCours={TACHE_EN_COURS} maintenant={maintenantT} /> },
           ]}
           sections={[
-            {
-              key: 'planification',
-              label: t("Planification"),
-              icon: Calendar,
-              content: (
-                <BmdFieldGrid
-                  fields={[
-                    { label: t("Début prévu"), value: formatDateTime(tache.dateDebut) },
-                    { label: t("Fin prévue"), value: formatDateTime(tache.dateFin) },
-                    { label: t("Durée prévue"), value: dureeEntre(tache.dateDebut, tache.dateFin) },
-                  ]}
-                />
-              ),
-            },
+            // {
+            //   key: 'planification',
+            //   label: t("Planification"),
+            //   icon: Calendar,
+            //   content: (
+            //     <BmdFieldGrid
+            //       fields={[
+            //         { label: t("Début prévu"), value: formatDateTime(tache.dateDebut) },
+            //         { label: t("Fin prévue"), value: formatDateTime(tache.dateFin) },
+            //         { label: t("Durée prévue"), value: dureeEntre(tache.dateDebut, tache.dateFin) },
+            //       ]}
+            //     />
+            //   ),
+            // },
             {
               key: 'intervention',
               label: t("Intervention réelle"),
@@ -532,7 +536,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
       render: (tache) => (
         <>
           <span className="bmd-cell-main">{tache.designation}</span>
-          {tache.nom && <span className="bmd-cell-sub">{tache.nom}</span>}
+          {/* {tache.nom && <span className="bmd-cell-sub">{tache.nom}</span>} */}
         </>
       ),
     },
@@ -546,14 +550,22 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
       label: t("Temps passé"),
       render: (tache) => <TempsPasse objet={tache} etatEnCours={TACHE_EN_COURS} maintenant={maintenantT} vide={null} />,
     },
+    // {
+    //   key: 'planifie',
+    //   label: t("Planifié"),
+    //   // render: (tache) => ((tache.dateDebut || tache.dateFin)
+    //   //   ? <span className="bmd-cell-nowrap">{formatDateTime(tache.dateDebut)} → {formatDateTime(tache.dateFin)}</span>
+    //   //   : null),
+    //   render: (tache) => {
+    //     const texte = periodePlanifiee(tache.dateDebut, tache.dateFin);
+    //     return texte ? <span className="bmd-cell-nowrap">{texte}</span> : null;
+    //   },
+    // },
     {
-      key: 'planifie',
-      label: t("Planifié"),
-      // render: (tache) => ((tache.dateDebut || tache.dateFin)
-      //   ? <span className="bmd-cell-nowrap">{formatDateTime(tache.dateDebut)} → {formatDateTime(tache.dateFin)}</span>
-      //   : null),
+      key: 'periode',
+      label: t("Période"),
       render: (tache) => {
-        const texte = periodePlanifiee(tache.dateDebut, tache.dateFin);
+        const texte = periodePlanifiee(tache.dateDebutIntervention, tache.dateFinIntervention);
         return texte ? <span className="bmd-cell-nowrap">{texte}</span> : null;
       },
     },
@@ -656,7 +668,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                   onUtiliser={(s) => setForm((f) => ({
                     ...f,
                     designation: s.designation,
-                    nom: f.nom || s.nom || '',
+                    // nom: f.nom || s.nom || '',
                     ...(!sansDepot && s.prestataireArticlesId
                       ? {
                         besoinArticle: 'true',
@@ -671,7 +683,7 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                 />
               </BmfChamp>
             )}
-            <BmfChamp label={t("Désignation")} requis large aide={t("Une phrase courte, par exemple « Remplacer le joint de la pompe »")} htmlFor="tache-desig">
+            {/* <BmfChamp label={t("Désignation")} requis large aide={t("Une phrase courte, par exemple « Remplacer le joint de la pompe »")} htmlFor="tache-desig">
               <BmfTexte
                 id="tache-desig"
                 requis
@@ -682,47 +694,6 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
               />
             </BmfChamp>
 
-            <BmfChamp label={t("Précision")} aide={t("Un nom court ou une référence interne")} htmlFor="tache-nom">
-              <BmfTexte id="tache-nom" value={form.nom} onChange={(v) => setForm({ ...form, nom: v })} />
-            </BmfChamp>
-
-            <BmfChamp label={t("Ordre")} aide={t("Pour ranger les tâches : 1 se fait en premier")} htmlFor="tache-ordre">
-              <BmfNombre id="tache-ordre" value={form.ordre} onChange={(v) => setForm({ ...form, ordre: v })} step="1" min="0" placeholder={t("Ex. 1")} />
-            </BmfChamp>
-
-            <BmfChamp label={t("État de la tâche")} large>
-              <BmfChoix
-                nom={t("État de la tâche")}
-                effacable={false}
-                value={form.etat}
-                onChange={(v) => setForm({
-                  ...form,
-                  etat: v,
-                  ...(String(v) === '4' && !form.dateFinIntervention ? { dateFinIntervention: maintenantLocal() } : {}),
-                })}
-                options={Object.entries(TACHE_ETAT_LABELS).map(([val, label]) => ({
-                  value: val, label, ton: { 1: 'info', 2: 'now', 3: 'brand', 4: 'ok', 10: 'calme' }[val],
-                }))}
-              />
-            </BmfChamp>
-          </BmfEtape>
-
-          <BmfEtape numero={2} titre={t("Quand ?")} aide={t("Ce qui est prévu, puis ce qui s'est vraiment passé")}>
-            <BmfChamp label={t("Début prévu")} htmlFor="tache-d1">
-              <BmfDate id="tache-d1" value={form.dateDebut} onChange={(v) => setForm({ ...form, dateDebut: v })} />
-            </BmfChamp>
-            <BmfChamp label={t("Fin prévue")} htmlFor="tache-f1" alerte={finAvantDebut(form.dateDebut, form.dateFin) ? t('La fin prévue est avant le début prévu.') : undefined}>
-              <BmfDate id="tache-f1" value={form.dateFin} onChange={(v) => setForm({ ...form, dateFin: v })} />
-            </BmfChamp>
-            <BmfChamp label={t("Début réel")} aide={t("Quand le travail a vraiment commencé")} htmlFor="tache-d2">
-              <BmfDate id="tache-d2" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
-            </BmfChamp>
-            <BmfChamp label={t("Fin réelle")} aide={t("Quand le travail a vraiment fini")} htmlFor="tache-f2" alerte={finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention) ? t('La fin réelle est avant le début réel.') : undefined}>
-              <BmfDate id="tache-f2" value={form.dateFinIntervention} onChange={(v) => setForm({ ...form, dateFinIntervention: v })} />
-            </BmfChamp>
-          </BmfEtape>
-
-          <BmfEtape numero={3} titre={sansDepot ? t("Qui ?") : t("Qui, et avec quoi ?")}>
             {avecIntervenants && (
             <BmfChamp label={t("Intervenant")} requis aide={t("Seuls les intervenants déjà ajoutés au bon apparaissent")} htmlFor="tache-int"
               alerte={essaiEnvoi && sansResponsable ? t('Choisissez un intervenant ou un sous-traitant.') : undefined}>
@@ -740,25 +711,128 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                 getLabel={(i) => nomIntervenantAffiche(i)}
               />
             </BmfChamp>
-            )}
+            )} */}
+            <div className={`int-qui ${avecIntervenants ? '' : 'is-seul'}`}>
+              <BmfChamp label={t("Désignation")} requis aide={t("Une phrase courte, par exemple « Remplacer le joint de la pompe »")} htmlFor="tache-desig">
+                <BmfTexte
+                  id="tache-desig"
+                  requis
+                  autoFocus
+                  value={form.designation}
+                  onChange={(v) => setForm({ ...form, designation: v })}
+                  placeholder={t("Ex. Remplacer le joint de la pompe")}
+                />
+              </BmfChamp>
 
-            <BmfChamp label={t("Sous-traitant")} requis htmlFor="tache-st">
+              {avecIntervenants && (
+              <BmfChamp label={t("Intervenant")} requis aide={t("Seuls les intervenants déjà ajoutés au bon apparaissent")} htmlFor="tache-int"
+                alerte={essaiEnvoi && sansResponsable ? t('Choisissez un intervenant ou un sous-traitant.') : undefined}>
+                <SearchableSelect
+                  id="tache-int"
+                  name="intervenantId"
+                  value={form.intervenantId}
+                  onChange={(e) => setForm({ ...form, intervenantId: e.target.value })}
+                  options={intervenants}
+                  placeholder={t("Tapez un nom...")}
+                  emptyMessage={t("Aucun intervenant sur ce bon")}
+                  allowEmpty
+                  emptyOptionLabel={t("Aucun")}
+                  getValue={(i) => i.id}
+                  getLabel={(i) => nomIntervenantAffiche(i)}
+                />
+              </BmfChamp>
+              )}
+            </div>
+
+            {/* <BmfChamp label={t("Précision")} aide={t("Un nom court ou une référence interne")} htmlFor="tache-nom">
+              <BmfTexte id="tache-nom" value={form.nom} onChange={(v) => setForm({ ...form, nom: v })} />
+            </BmfChamp> */}
+
+            {/* <BmfChamp label={t("Ordre")} aide={t("Pour ranger les tâches : 1 se fait en premier")} htmlFor="tache-ordre">
+              <BmfNombre id="tache-ordre" value={form.ordre} onChange={(v) => setForm({ ...form, ordre: v })} step="1" min="0" placeholder={t("Ex. 1")} />
+            </BmfChamp> */}
+
+            {editingId && (
+              <BmfChamp label={t("État de la tâche")} large>
+                <BmfChoix
+                  nom={t("État de la tâche")}
+                  effacable={false}
+                  value={form.etat}
+                  onChange={(v) => setForm({
+                    ...form,
+                    etat: v,
+                    ...(String(v) === '4' && !form.dateFinIntervention ? { dateFinIntervention: maintenantLocal() } : {}),
+                  })}
+                  options={Object.entries(TACHE_ETAT_LABELS).map(([val, label]) => ({
+                    value: val, label, ton: { 1: 'info', 2: 'now', 3: 'brand', 4: 'ok', 10: 'calme' }[val],
+                  }))}
+                />
+              </BmfChamp>
+            )}
+          </BmfEtape>
+
+          <BmfEtape numero={2} titre={t("Quand ?")} aide={t("Ce qui est prévu, puis ce qui s'est vraiment passé")}>
+            {/* <BmfChamp label={t("Début prévu")} htmlFor="tache-d1">
+              <BmfDate id="tache-d1" value={form.dateDebut} onChange={(v) => setForm({ ...form, dateDebut: v })} />
+            </BmfChamp>
+            <BmfChamp label={t("Fin prévue")} htmlFor="tache-f1" alerte={finAvantDebut(form.dateDebut, form.dateFin) ? t('La fin prévue est avant le début prévu.') : undefined}>
+              <BmfDate id="tache-f1" value={form.dateFin} onChange={(v) => setForm({ ...form, dateFin: v })} />
+            </BmfChamp>
+            <BmfChamp label={t("Début réel")} aide={t("Quand le travail a vraiment commencé")} htmlFor="tache-d2">
+              <BmfDate id="tache-d2" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
+            </BmfChamp>
+            <BmfChamp label={t("Fin réelle")} aide={t("Quand le travail a vraiment fini")} htmlFor="tache-f2" alerte={finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention) ? t('La fin réelle est avant le début réel.') : undefined}>
+              <BmfDate id="tache-f2" value={form.dateFinIntervention} onChange={(v) => setForm({ ...form, dateFinIntervention: v })} />
+            </BmfChamp> */}
+            <div className="int-qui">
+              <BmfChamp label={t("Date début")} htmlFor="tache-d2">
+                <BmfDate id="tache-d2" value={form.dateDebutIntervention} onChange={(v) => setForm({ ...form, dateDebutIntervention: v })} />
+              </BmfChamp>
+              <BmfChamp label={t("Date fin")} htmlFor="tache-f2" alerte={finAvantDebut(form.dateDebutIntervention, form.dateFinIntervention) ? t('La date de fin est avant la date de début.') : undefined}>
+                <BmfDate id="tache-f2" value={form.dateFinIntervention} onChange={(v) => setForm({ ...form, dateFinIntervention: v })} />
+              </BmfChamp>
+            </div>
+          </BmfEtape>
+
+          <BmfEtape numero={3} titre={sansDepot ? t("Qui ?") : t("Qui, et avec quoi ?")}>
+            {/* {avecIntervenants && (
+            <BmfChamp label={t("Intervenant")} requis aide={t("Seuls les intervenants déjà ajoutés au bon apparaissent")} htmlFor="tache-int"
+              alerte={essaiEnvoi && sansResponsable ? t('Choisissez un intervenant ou un sous-traitant.') : undefined}>
               <SearchableSelect
-                id="tache-st"
-                name="sousTraitantId"
-                value={form.sousTraitantId}
-                onChange={(e) => setForm({ ...form, sousTraitantId: e.target.value })}
-                options={sousTraitantsDuBon}
-                placeholder={sousTraitantsDuBon.length ? t("Tapez un nom...") : t("Aucun sous-traitant sur ce bon")}
-                emptyMessage={t("Ajoutez d'abord le sous-traitant dans l'onglet « Intervenants »")}
+                id="tache-int"
+                name="intervenantId"
+                value={form.intervenantId}
+                onChange={(e) => setForm({ ...form, intervenantId: e.target.value })}
+                options={intervenants}
+                placeholder={t("Tapez un nom...")}
+                emptyMessage={t("Aucun intervenant sur ce bon")}
                 allowEmpty
                 emptyOptionLabel={t("Aucun")}
-                getValue={(p) => p.id}
-                getLabel={(p) => p.raisonSociale || `${p.nom ?? ''} ${p.prenom ?? ''}`.trim() || `#${p.id}`}
+                getValue={(i) => i.id}
+                getLabel={(i) => nomIntervenantAffiche(i)}
               />
             </BmfChamp>
+            )} */}
 
-            {!sansDepot && !avecVerrou && (
+            {sousTraitantsDuBon.length > 0 && (
+              <BmfChamp label={t("Sous-traitant")} requis htmlFor="tache-st">
+                <SearchableSelect
+                  id="tache-st"
+                  name="sousTraitantId"
+                  value={form.sousTraitantId}
+                  onChange={(e) => setForm({ ...form, sousTraitantId: e.target.value })}
+                  options={sousTraitantsDuBon}
+                  placeholder={sousTraitantsDuBon.length ? t("Tapez un nom...") : t("Aucun sous-traitant sur ce bon")}
+                  emptyMessage={t("Ajoutez d'abord le sous-traitant dans l'onglet « Intervenants »")}
+                  allowEmpty
+                  emptyOptionLabel={t("Aucun")}
+                  getValue={(p) => p.id}
+                  getLabel={(p) => p.raisonSociale || `${p.nom ?? ''} ${p.prenom ?? ''}`.trim() || `#${p.id}`}
+                />
+              </BmfChamp>
+            )}
+
+            {/* {!sansDepot && !avecVerrou && (
             <BmfChamp label={t("Besoin d'un article ?")} large>
               <BmfChoix
                 nom={t("Besoin d'un article ?")}
@@ -768,6 +842,33 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
                 options={[{ value: 'false', label: t('Non'), ton: 'calme' }, { value: 'true', label: t('Oui'), ton: 'brand' }]}
               />
             </BmfChamp>
+            )} */}
+            {!sansDepot && (!avecVerrou || diagRestant) && (
+            <div className="int-qui">
+              {!avecVerrou && (
+              <BmfChamp label={t("Besoin d'un article ?")}>
+                <div className="bmf-bascule" role="radiogroup" aria-label={t("Besoin d'un article ?")}>
+                  {[{ value: 'false', label: t('Non') }, { value: 'true', label: t('Oui'), icon: Package }].map((o) => {
+                    const actif = form.besoinArticle === o.value;
+                    const Icone = o.icon;
+                    return (
+                      <button key={o.value} type="button" role="radio" aria-checked={actif} className={actif ? 'is-actif' : ''}
+                        onClick={() => setForm({ ...form, besoinArticle: o.value, ...(o.value === 'true' ? {} : { prestataireArticlesId: '', qte: '', pieces: [] }) })}>
+                        {Icone && <Icone size={14} aria-hidden="true" />} {o.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </BmfChamp>
+              )}
+              {diagRestant && (
+              <BmfChamp label={t("Articles du diagnostic")}>
+                <button type="button" className="ptc-reprendre tch-reprendre" onClick={reprendreArticlesDiagnostic}>
+                  <Stethoscope size={15} /> {t('Reprendre les articles du diagnostic ({n})', { n: articlesDiagnostic.length })}
+                </button>
+              </BmfChamp>
+              )}
+            </div>
             )}
             {/* {!sansDepot && form.besoinArticle === 'true' && (<>
             <BmfChamp label={t("Article utilisé")} htmlFor="tache-article">
@@ -801,14 +902,14 @@ export function TachesTab({ bonMaintenanceId, defaultLotArticleImmobilistationId
               />
             </BmfChamp>
             </>)} */}
-            {!sansDepot && articlesDiagnostic.length > 0
+            {/* {!sansDepot && articlesDiagnostic.length > 0
               && articlesDiagnostic.some((a) => !(form.pieces || []).some((p) => String(p.prestataireArticlesId) === a.prestataireArticlesId)) && (
             <BmfChamp label={t("Articles du diagnostic")} large aide={t("Articles prévus lors du diagnostic de ce bon.")}>
               <button type="button" className="ptc-reprendre" onClick={reprendreArticlesDiagnostic}>
                 <Stethoscope size={15} /> {t('Reprendre les articles du diagnostic ({n})', { n: articlesDiagnostic.length })}
               </button>
             </BmfChamp>
-            )}
+            )} */}
             {!sansDepot && form.besoinArticle === 'true' && (
             <BmfChamp label={t("Pièces utilisées")} large>
               <PiecesTacheChamp

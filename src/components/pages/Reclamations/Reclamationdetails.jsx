@@ -60,6 +60,7 @@ import BmdChat from '../bonmaintenance/BmdChat';
 import { chatReclamationService } from '../../../services/chatBonService';
 import '../bonmaintenance/BmdEpure.css';
 import './Reclamationdetails.css';
+import useInfosRepliables from '../../commun/useInfosRepliables';
 
 const ETAT = ETAT_REC;
 const CLE_INFOS_FERMEES = 'gmao.reclamation.infosFermees';
@@ -292,13 +293,14 @@ export default function ReclamationDetails({
   const carteLieux = useCarteLieux();
   const [qrOuvert, setQrOuvert] = useState(false);
   const [onglet, setOnglet] = useState(ongletInitial || 'signalement');
-  const [infosFermees, setInfosFermees] = useState(() => {
-    try { return localStorage.getItem(CLE_INFOS_FERMEES) === '1'; } catch { return false; }
-  });
-  const basculerInfos = () => setInfosFermees((v) => {
-    try { localStorage.setItem(CLE_INFOS_FERMEES, v ? '0' : '1'); } catch {}
-    return !v;
-  });
+  // const [infosFermees, setInfosFermees] = useState(() => {
+  //   try { return localStorage.getItem(CLE_INFOS_FERMEES) === '1'; } catch { return false; }
+  // });
+  // const basculerInfos = () => setInfosFermees((v) => {
+  //   try { localStorage.setItem(CLE_INFOS_FERMEES, v ? '0' : '1'); } catch {}
+  //   return !v;
+  // });
+  const { infosFermees, basculerInfos, classeInfos } = useInfosRepliables(CLE_INFOS_FERMEES);
   const [historique, setHistorique] = useState(null);
   const [lecture, setLecture] = useState(null);
   const titreRef = useRef(null);
@@ -792,7 +794,8 @@ export default function ReclamationDetails({
       )}
 
       {/* <div className="bmz-plan"> */}
-      <div className={`bmz-plan${infosFermees ? ' is-infos-fermees' : ''}`}>
+      {/* <div className={`bmz-plan${infosFermees ? ' is-infos-fermees' : ''}`}> */}
+      <div className={`bmz-plan${classeInfos}`}>
       {infosFermees && (
         <button type="button" className="bmz-rail-infos" onClick={basculerInfos}
           title={t('Afficher les informations')} aria-label={t('Afficher les informations')} aria-expanded="false">

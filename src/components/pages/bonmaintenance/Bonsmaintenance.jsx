@@ -72,6 +72,7 @@ import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
 import { STATUTS, TONS } from '../../../constants/statuts';
 import { imprimerListe } from '../../../utils/imprimerListe';
 import api from '../../../services/api';
+import { utilisateurCourant } from './rolesIntervenant';
 import VuesListe from '../../ui/Listes/VuesListe';
 import useEcranEtroit from '../../commun/useEcranEtroit';
 import { useVueActive } from '../../ui/Listes/stockageVues';
@@ -321,7 +322,8 @@ export default function BonsMaintenance() {
 
   // const dispatch = useAppDispatch();
   const executer = useExecuter();
-  const bons = useAppSelector(moduleBons.selecteurs.elements);
+  // const bons = useAppSelector(moduleBons.selecteurs.elements);
+  const tousLesBons = useAppSelector(moduleBons.selecteurs.elements);
   const statutBons = useAppSelector(moduleBons.selecteurs.statut);
   const [loading, setLoading] = useState(statutBons !== 'pret');
   const [error, setError] = useState(null);
@@ -367,6 +369,14 @@ export default function BonsMaintenance() {
         .then(({ data }) => setMesBonIds(ids(data)))
         .catch(() => { }));
   }, [moi.personnelId]);
+  const [estAdmin] = useState(() => utilisateurCourant().admin);
+  const bons = useMemo(() => {
+    if (estAdmin) return tousLesBons;
+    const pid = moi.personnelId != null ? String(moi.personnelId) : null;
+    return tousLesBons.filter((b) => mesBonIds?.has(String(b.id))
+      || (pid != null && (String(b.personnelCreationId) === pid || String(b.personnelDemandantId) === pid)));
+  }, [estAdmin, tousLesBons, mesBonIds, moi.personnelId]);
+  useEffect(() => { if (!estAdmin) chargerMesBonsSepares(); }, [estAdmin, chargerMesBonsSepares]);
   const [achatIds, setAchatIds] = useState(null);
   const vuesListe = useMemo(() => vuesBons(moi, mesBonIds, achatIds), [moi, mesBonIds, achatIds]);
   const vueCourante = vuesListe.find((v) => v.id === vueId) || vuesListe[0];

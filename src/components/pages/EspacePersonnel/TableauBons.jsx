@@ -2,7 +2,8 @@ import { Eye, ExternalLink, MessageCircle } from 'lucide-react';
 import { GRAVITE_LABELS } from '../bonmaintenance/BmdCommun';
 import { t, tp } from '../../../i18n';
 import BadgeStatut from '../../ui/BadgeStatut/BadgeStatut';
-import EspaceTableau from './EspaceTableau';
+// import EspaceTableau from './EspaceTableau';
+import PageListe from '../../commun/PageListe';
 import { etatLabel, etatTon, dateLabel } from './espaceCommun';
 import { StatusPill } from './StatusPill';
 
@@ -52,19 +53,19 @@ export function TableauBons({ bons, nonLusChat, onApercu, onOuvrir, onDiscuter, 
       rendu: (b) => <span className="ept-texte">{b.titre || t('Sans objet')}</span>,
     },
     {
-      cle: 'etat', label: 'État', largeur: 140, valeur: (b) => RANG_ETAT_BON[b.etat] ?? 9,
+      cle: 'etat', label: 'État', largeur: 140, valeur: (b) => RANG_ETAT_BON[b.etat] ?? 9, texte: (b) => etatLabel('bons', b.etat),
       rendu: (b) => <BadgeStatut type="bon" valeur={b.etat} taille="petit" />,
     },
     {
-      cle: 'participation', label: 'Ma participation', triable: false,
+      cle: 'participation', label: 'Ma participation', triable: false, texte: (b) => resumeParticipation(b)?.texte || '',
       rendu: (b) => { const r = resumeParticipation(b); return r ? <StatusPill ton={r.ton}>{r.texte}</StatusPill> : '—'; },
     },
     {
-      cle: 'date', label: 'Date', largeur: 120, valeur: (b) => (b.dateCreation ? new Date(b.dateCreation).getTime() : null),
+      cle: 'date', label: 'Date', largeur: 120, valeur: (b) => (b.dateCreation ? new Date(b.dateCreation).getTime() : null), texte: (b) => dateLabel(b.dateCreation),
       rendu: (b) => <span className="ept-date">{dateLabel(b.dateCreation)}</span>,
     },
     {
-      cle: 'actions', label: '', triable: false, largeur: 150, align: 'right',
+      cle: 'actions', label: '', triable: false, largeur: 150, align: 'right', alignement: 'droite', recherche: false, filtrable: false, texte: () => '',
       rendu: (b) => {
         const nonLus = nonLusChat[b.id] || 0;
         return (
@@ -85,16 +86,31 @@ export function TableauBons({ bons, nonLusChat, onApercu, onOuvrir, onDiscuter, 
       },
     },
   ];
+//   return (
+    // <EspaceTableau
+    //   colonnes={colonnes}
+    //   lignes={bons}
+    //   onOuvrir={onOuvrir}
+    //   triInitial={{ cle: 'etat', sens: 'asc' }}
+    //   recherchePlaceholder={t('Rechercher un bon (n°, objet)…')}
+    //   vide={t('Aucun bon de maintenance.')}
+    //   ligneClasse={(b) => (b.etat === 4 || b.etat === 10 ? 'is-termine' : '')}
+    //   outils={outils}
+    // />
   return (
-    <EspaceTableau
+    <PageListe
+      sansEntete
+      classe="ep-liste"
+      titre={t('Mes bons de maintenance')}
       colonnes={colonnes}
       lignes={bons}
       onOuvrir={onOuvrir}
       triInitial={{ cle: 'etat', sens: 'asc' }}
       recherchePlaceholder={t('Rechercher un bon (n°, objet)…')}
-      vide={t('Aucun bon de maintenance.')}
-      ligneClasse={(b) => (b.etat === 4 || b.etat === 10 ? 'is-termine' : '')}
-      outils={outils}
+      vide={{ aucun: t('Aucun bon de maintenance.') }}
+      filtres={outils}
+      cleStockage="espace-bons"
+      nomExport="mes-bons"
     />
   );
 }

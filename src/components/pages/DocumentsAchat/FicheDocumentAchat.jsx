@@ -8,8 +8,9 @@ import ConfirmModal from '../../ui/modals/ConfirmModal';
 import bonMaintenanceDocumentAchatService from '../../../services/Bonmaintenancedocumentachatservice';
 import prestataireArticleService from '../../../services/prestataireArticleService';
 import {
-  ETAPES_ACHAT, CODE_COMMANDE, TYPES_PIECE, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat,
-  aValiderAchat, indexEtapeAchat, messageTransfert, messageValidation, statutAchat, tonStatutAchat, transfererAuStock, validerEtEnvoyer,
+  // ETAPES_ACHAT, CODE_COMMANDE, TYPES_PIECE, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat,
+  CODE_COMMANDE, TYPES_PIECE, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat,
+  aValiderAchat, etapesAchat, indexEtapeAchat, messageTransfert, messageValidation, statutAchat, tonStatutAchat, transfererAuStock, validerEtEnvoyer,
 } from '../bonmaintenance/circuitAchat';
 import { t, locale } from '../../../i18n';
 
@@ -22,7 +23,9 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
   const piece = doc.piece || {};
   const statut = statutAchat(piece);
   const commande = piece.codePieceType === CODE_COMMANDE;
-  const index = indexEtapeAchat(statut);
+  // const index = indexEtapeAchat(statut);
+  const etapes = etapesAchat(piece);
+  const index = indexEtapeAchat(statut, etapes);
   const suivi = lireSuiviAchat(piece);
   const dernier = suivi[suivi.length - 1];
   const refuse = statut === 'BROUILLON' && dernier?.commentaire?.startsWith('Refusé');
@@ -216,7 +219,8 @@ export default function FicheDocumentAchat({ doc, tiers, onFermer, onChange, onO
           {refuse && <p className="dac-message is-erreur"><AlertTriangle size={14} /> {dernier.commentaire}</p>}
 
           <ol className="dac-circuit" aria-label={t("Circuit d'achat")}>
-            {ETAPES_ACHAT.map((e, i) => (
+            {/* {ETAPES_ACHAT.map((e, i) => ( */}
+            {etapes.map((e, i) => (
               <li key={e.cle} className={`${i < index ? 'is-faite' : ''} ${i === index ? 'is-actuelle' : ''}`}>
                 <span className="dac-circuit-point">{i < index ? <Check size={11} strokeWidth={3} /> : i + 1}</span>
                 <span className="dac-circuit-label">{libelleStatutAchat(e.cle, piece)}</span>

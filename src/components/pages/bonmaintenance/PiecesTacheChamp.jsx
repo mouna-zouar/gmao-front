@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 // import { Plus, X } from 'lucide-react';
 // import { AlertTriangle, Check, Loader2, Plus, Sparkles, X } from 'lucide-react';
-import { AlertTriangle, Building2, Check, ChevronRight, Loader2, Package, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
+// import { AlertTriangle, Building2, Check, ChevronRight, Loader2, Package, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { AlertTriangle, Building2, Check, ChevronRight, ClipboardList, Loader2, Package, Plus, Search, ShieldCheck, Sparkles, X } from 'lucide-react';
 import ContactFournisseur from './ContactFournisseur';
+import PieceEditor from '../../ui/PieceEditor/PieceEditor';
 import pieceLigneService from '../../../services/PieceLigneService';
 import prestataireArticleService from '../../../services/prestataireArticleService';
 import suggestionArticlesService from '../../../services/suggestionArticlesService';
@@ -11,7 +13,8 @@ import { BmfNombre, BmfStock } from './BmdCommun';
 import { t, locale } from '../../../i18n';
 import './PiecesTacheChamp.css';
 
-function LignePiece({ index, piece, article, verrou, onQte, onRetirer }) {
+// function LignePiece({ index, piece, article, verrou, onQte, onRetirer }) {
+function LignePiece({ index, piece, article, verrou, onQte, onRetirer, horsDepot = false }) {
   const [stock, setStock] = useState({ id: null, qte: null });
   const id = piece.prestataireArticlesId;
 
@@ -33,6 +36,7 @@ function LignePiece({ index, piece, article, verrou, onQte, onRetirer }) {
       <div className="ptc-article">
         <ChampArticle article={article ?? { id, designation: t('Article #{id}', { id }) }} documents={verrou?.documentsValides} />
         <BmfStock verification={stock.id !== id} quantite={stock.qte} demande={piece.qte} />
+        {horsDepot && <span className="ptc-sugg-hors"><AlertTriangle size={11} aria-hidden="true" /> {t('Absent du dépôt de maintenance')}</span>}
       </div>
       <div className="ptc-qte">
         <BmfNombre
@@ -201,7 +205,8 @@ function Suggestions({ bonId, pieces, trouver, onAjouter, onFermer }) {
 
 const dateCourte = (iso) => (iso ? new Date(`${String(iso).slice(0, 10)}T00:00:00`).toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 
-function ArticlesEquipement({ donnees, pieces, nomArticle, onAjouter, onContacter, onAutres, onFermer }) {
+// function ArticlesEquipement({ donnees, pieces, nomArticle, onAjouter, onContacter, onAutres, onFermer }) {
+function ArticlesEquipement({ donnees, pieces, nomArticle, onAjouter, onContacter, onAutres, onFermer, estHorsDepot, onExprimerBesoin }) {
   const deja = new Set(pieces.map((p) => String(p.prestataireArticlesId)));
   const [coches, setCoches] = useState([]);
   const libres = donnees.articles.map((a) => String(a.prestataireArticlesId)).filter((id) => !deja.has(id));
@@ -242,6 +247,7 @@ function ArticlesEquipement({ donnees, pieces, nomArticle, onAjouter, onContacte
                     {article.code && <small> · {article.code}</small>}
                   </span>
                   {a.note && <span className="ptc-eq-note">{a.note}</span>}
+                  {estHorsDepot?.(id) && <span className="ptc-sugg-hors"><AlertTriangle size={11} aria-hidden="true" /> {t('Absent du dépôt de maintenance')}</span>}
                 </span>
                 {a.garantieValide ? (
                   <span className="ptc-eq-garantie is-valide"><ShieldCheck size={12} aria-hidden="true" /> {t('Sous garantie jusqu’au {d}', { d: dateCourte(a.garantieFin) })}</span>
@@ -263,6 +269,15 @@ function ArticlesEquipement({ donnees, pieces, nomArticle, onAjouter, onContacte
       {cochables.length > 0 && (
         <div className="ptc-eq-selection">
           <span>{t('{n} article(s) sélectionné(s)', { n: cochables.length })}</span>
+          {onExprimerBesoin && (
+            <button type="button" className="ptc-eq-selection__besoin" onClick={() => {
+              onExprimerBesoin(donnees.articles.filter((a) => cochables.includes(String(a.prestataireArticlesId)))
+                .map((a) => ({ article: nomArticle(String(a.prestataireArticlesId)), qte: a.qte })));
+              setCoches([]);
+            }}>
+              <ClipboardList size={15} aria-hidden="true" /> {t('Exprimer le besoin ({n})', { n: cochables.length })}
+            </button>
+          )}
           <button type="button" className="ptc-eq-selection__ajouter" onClick={ajouter}>
             <Plus size={15} aria-hidden="true" /> {t('Ajouter ({n})', { n: cochables.length })}
           </button>
@@ -286,6 +301,23 @@ export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, 
   const [nomsEquipement, setNomsEquipement] = useState({});
   const [chargementEquipement, setChargementEquipement] = useState(false);
   const [contact, setContact] = useState(false);
+  const [besoin, setBesoin] = useState(null);
+  const [infoBesoin, setInfoBesoin] = useState(null);
+  const estHorsDepot = (id) => (articles || []).length > 0 && !(articles || []).some((a) => String(a.id) === String(id));
+  const exprimerBesoin = (liste) => {
+    setAjout(false);
+    setInfoBesoin(null);
+    setBesoin(liste.map(({ article, qte }) => ({
+      prestataireArticlesId: Number(article.id ?? article.prestataireArticlesId),
+      designation: article.designation,
+      qte: Number(qte) > 0 ? Number(qte) : 1,
+      prixAchat: article.prixAchat,
+      tva: article.tva,
+      unite: article.uniteStock || article.unite,
+      depotId: article.depotId,
+    })));
+  };
+  const absentes = pieces.filter((p) => p.prestataireArticlesId && estHorsDepot(p.prestataireArticlesId));
 
   const nomArticle = (id) => trouver(id) || nomsEquipement[String(id)] || { id: String(id), designation: t('Article #{id}', { id }) };
 
@@ -344,8 +376,18 @@ export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, 
           verrou={verrous?.[String(p.prestataireArticlesId)]}
           onQte={(v) => onChange(pieces.map((x, k) => (k === i ? { ...x, qte: v } : x)))}
           onRetirer={() => onChange(pieces.filter((_, k) => k !== i))}
+          horsDepot={estHorsDepot(p.prestataireArticlesId)}
         />
       ))}
+      {absentes.length > 0 && (
+        <div className="ptc-besoin">
+          <span><AlertTriangle size={14} aria-hidden="true" /> {t('{n} article(s) absent(s) du dépôt de maintenance', { n: absentes.length })}</span>
+          <button type="button" className="ptc-eq-selection__besoin" onClick={() => exprimerBesoin(absentes.map((p) => ({ article: nomArticle(p.prestataireArticlesId), qte: p.qte })))}>
+            <ClipboardList size={15} aria-hidden="true" /> {t('Exprimer le besoin ({n})', { n: absentes.length })}
+          </button>
+        </div>
+      )}
+      {infoBesoin && <p className="ptc-besoin-info" role="status"><Check size={14} aria-hidden="true" /> {infoBesoin}</p>}
       {suggestions && bonId && (
         <Suggestions bonId={bonId} pieces={pieces} trouver={trouver} onFermer={() => setSuggestions(false)}
           onAjouter={(liste) => {
@@ -374,10 +416,12 @@ export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, 
           </button> */}
       {ajout === 'equipement' && equipement ? (
         <ArticlesEquipement donnees={equipement} pieces={pieces} nomArticle={nomArticle}
-          onAjouter={ajouterPlusieurs} onContacter={() => setContact(true)} onAutres={() => setAjout('tous')} onFermer={() => setAjout(false)} />
+          onAjouter={ajouterPlusieurs} onContacter={() => setContact(true)} onAutres={() => setAjout('tous')} onFermer={() => setAjout(false)}
+          estHorsDepot={estHorsDepot} onExprimerBesoin={exprimerBesoin} />
       ) : ajout ? (
         <ChoixArticle ouvert articles={articles} valeur="" onFermer={() => setAjout(false)} onChoisir={choisir}
-          onChoisirPlusieurs={(l) => ajouterPlusieurs(l.map((article) => ({ article, qte: 1 })))} />
+          onChoisirPlusieurs={(l) => ajouterPlusieurs(l.map((article) => ({ article, qte: 1 })))}
+          onExprimerBesoin={() => exprimerBesoin([])} />
       ) : (
         <div className="ptc-boutons">
           <button type="button" className="ptc-ajouter" onClick={ouvrirAjout} disabled={chargementEquipement}>
@@ -393,6 +437,15 @@ export default function PiecesTacheChamp({ pieces, onChange, articles, verrous, 
       <ContactFournisseur ouvert={contact} fournisseurId={equipement?.fournisseurId} fournisseurNom={equipement?.fournisseurNom}
         bon={{ id: bonId, num: equipement?.bonNum, equipementDesignation: equipement?.equipementDesignation }}
         onFermer={() => setContact(false)} />
+      <PieceEditor
+        ouvert={besoin != null}
+        type="BESOIN"
+        bonMaintenance={bonId ? { id: bonId, num: equipement?.bonNum } : null}
+        lignesSeules
+        lignesInitiales={besoin || []}
+        onFermer={() => setBesoin(null)}
+        onCree={() => { setBesoin(null); setInfoBesoin(t('L’expression des besoins a été créée.')); }}
+      />
     </div>
   );
 }

@@ -25,25 +25,29 @@ import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { SearchableSelect } from '../BmdCommun';
 import { t, locale } from '../../../../i18n';
 import {
-  ETAPES_ACHAT, aValiderAchat, indexEtapeAchat, messageValidation, validerEtEnvoyer, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat, messageTransfert, statutAchat, transfererAuStock,
+  // ETAPES_ACHAT, aValiderAchat, etapesAchat, indexEtapeAchat, messageValidation, validerEtEnvoyer, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat, messageTransfert, statutAchat, transfererAuStock,
+  aValiderAchat, etapesAchat, indexEtapeAchat, messageValidation, validerEtEnvoyer, auteurAchat, imprimerDocumentAchat, libelleStatutAchat, lireSuiviAchat, messageTransfert, statutAchat, transfererAuStock,
 } from '../circuitAchat';
 
 function CircuitAchat({ piece }) {
   const [ouvert, setOuvert] = useState(false);
   const actuel = statutAchat(piece);
-  const index = indexEtapeAchat(actuel);
+  // const index = indexEtapeAchat(actuel);
+  const etapes = etapesAchat(piece);
+  const index = indexEtapeAchat(actuel, etapes);
   const suivi = lireSuiviAchat(piece);
   const dernier = suivi[suivi.length - 1];
   const refus = actuel === 'BROUILLON' && dernier?.commentaire?.startsWith('Refusé');
   return (
     <div className="bmd-achat">
       <ol className="bmd-achat-etapes" aria-label={t("Circuit d'achat")}>
-        {ETAPES_ACHAT.map((e, i) => (
+        {/* {ETAPES_ACHAT.map((e, i) => ( */}
+        {etapes.map((e, i) => (
           <li key={e.cle} className={`${i < index ? 'is-faite' : ''} ${i === index ? 'is-actuelle' : ''}`}
             title={libelleStatutAchat(e.cle, piece)}>
             <span className="bmd-achat-point">{i < index ? <Check size={10} strokeWidth={3} /> : i + 1}</span>
             {/* {(i === index || (index >= ETAPES_ACHAT.length && i === ETAPES_ACHAT.length - 1)) && <span className="bmd-achat-label">{libelleStatutAchat(e.cle, piece)}</span>} */}
-            {(i === index || (index >= ETAPES_ACHAT.length && i === ETAPES_ACHAT.length - 1)) && (
+            {(i === index || (index >= etapes.length && i === etapes.length - 1)) && (
               <span className="bmd-achat-label">{libelleStatutAchat(i === index && actuel === 'PARTIELLEMENT_RECEPTIONNE' ? actuel : e.cle, piece)}</span>
             )}
           </li>
@@ -87,7 +91,7 @@ export function DocumentsTab({ bonMaintenanceId, bon, onCreerPiece = null, creat
   const [messageCubix, setMessageCubix] = useState(null);
   const [actionId, setActionId] = useState(null);
   const [refus, setRefus] = useState(null);
-  const [reception, setReception] = useState(null);
+  // const [reception, setReception] = useState(null);
 
   const auteur = auteurAchat;
 
@@ -127,21 +131,21 @@ export function DocumentsTab({ bonMaintenanceId, bon, onCreerPiece = null, creat
   //     setMessageCubix({ ok: false, texte: t('Les lignes de la pièce sont introuvables.') });
   //   }
   // };
-  const ouvrirReception = async (d) => {
-    setReception({ doc: d, lignes: [], saisies: {}, chargement: true });
-    try {
-      const lignes = await bonMaintenanceDocumentAchatService.lignesPiece(d.pieceId);
-      setReception({ doc: d, lignes, saisies: Object.fromEntries(lignes.map((l) => [l.id, String(l.qteRecue ?? 0)])), chargement: false });
-    } catch {
-      setReception(null);
-      setMessageCubix({ ok: false, texte: t('Les lignes de la pièce sont introuvables.') });
-    }
-  };
+  // const ouvrirReception = async (d) => {
+    // setReception({ doc: d, lignes: [], saisies: {}, chargement: true });
+    // try {
+      // const lignes = await bonMaintenanceDocumentAchatService.lignesPiece(d.pieceId);
+      // setReception({ doc: d, lignes, saisies: Object.fromEntries(lignes.map((l) => [l.id, String(l.qteRecue ?? 0)])), chargement: false });
+    // } catch {
+      // setReception(null);
+      // setMessageCubix({ ok: false, texte: t('Les lignes de la pièce sont introuvables.') });
+    // }
+  // };
 
-  const validerReception = async () => {
-    const receptions = reception.lignes.map((l) => ({ ligneId: l.id, qteRecue: reception.saisies[l.id] }));
-    if (await actionCircuit(reception.doc, 'receptionner', { receptions })) setReception(null);
-  };
+  // const validerReception = async () => {
+    // const receptions = reception.lignes.map((l) => ({ ligneId: l.id, qteRecue: reception.saisies[l.id] }));
+    // if (await actionCircuit(reception.doc, 'receptionner', { receptions })) setReception(null);
+  // };
   const [articlesLignes, setArticlesLignes] = useState({});
   const articleDeLigne = (l) => articlesLignes[String(l.prestataireArticlesId)]
     || articles.find((a) => String(a.id) === String(l.prestataireArticlesId));
@@ -373,7 +377,7 @@ export function DocumentsTab({ bonMaintenanceId, bon, onCreerPiece = null, creat
                   // if (s === 'RECEPTIONNE') return bouton('c', FileCheck, t('Clôturer'),
                   // () => confirmerEtape(d, 'cloturer', t('Clôturer'), t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num }), t('Clôturer')));
                   if (d.piece?.codePieceType === '.EXP_BESOIN_ACHAT') return null;
-                  if (s === 'COMMANDE' || s === 'PARTIELLEMENT_RECEPTIONNE') return bouton('rc', PackageSearch, t('Réceptionner'), () => ouvrirReception(d), 'is-ok');
+                  // if (s === 'COMMANDE' || s === 'PARTIELLEMENT_RECEPTIONNE') return bouton('rc', PackageSearch, t('Réceptionner'), () => ouvrirReception(d), 'is-ok');
                   if (s === 'RECEPTIONNE') {
                     return bouton('c', FileCheck, t('Clôturer'),
                       () => confirmerEtape(d, 'cloturer', t('Clôturer'), t('Clôturer {num} ? Documents et mouvements de stock sont rapprochés.', { num }), t('Clôturer')));
@@ -418,7 +422,7 @@ export function DocumentsTab({ bonMaintenanceId, bon, onCreerPiece = null, creat
         </label>
       </Modale>
 
-      <Modale ouvert={!!reception} onFermer={() => setReception(null)} icone={PackageSearch} taille="md" titre={t('Réceptionner')}
+      {/* <Modale ouvert={!!reception} onFermer={() => setReception(null)} icone={PackageSearch} taille="md" titre={t('Réceptionner')}
         sousTitre={reception?.doc?.piece?.numPiece}
         pied={<>
           <button type="button" className="cm-btn" onClick={() => setReception(null)}>{t('Annuler')}</button>
@@ -446,6 +450,7 @@ export function DocumentsTab({ bonMaintenanceId, bon, onCreerPiece = null, creat
           </table>
         )}
       </Modale>
+      */}
 
       <ConfirmModal
         show={confirmModal.show}
