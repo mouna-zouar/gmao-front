@@ -44,7 +44,7 @@ import AssistantIntervenants from '../../Formations/AssistantIntervenants';
 import { commePage, obtenirPersonnelsMaintenance, obtenirPrestataires } from '../../../../store/referentiels';
 import ConfirmModal from '../../../ui/modals/ConfirmModal';
 import { t } from '../../../../i18n';
-import { ROLES_INTERVENANT, ecrireRoles, libelleRole, lireRoles } from '../rolesIntervenant';
+import { ROLES_INTERVENANT, ROLES_PAR_DEFAUT, ecrireRoles, libelleRole, lireRoles, peutAffecterIntervenants, rolesDe } from '../rolesIntervenant';
 import { Modale } from '../../../commun';
 
 const INTERVENANT_ETAT_TONE = { 0: 'blue', 1: 'teal', 2: 'green', 10: 'slate' };
@@ -105,6 +105,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
   const { confirmModal, setConfirmModal, close: closeConfirmModal } = useConfirmModal();
   const maintenantI = useMaintenant(intervenants.some((x) => tempsPasse(x, INTERVENANT_EN_COURS)?.enCours));
   const tempsTotalIntervenants = totalTemps(intervenants, INTERVENANT_EN_COURS, maintenantI);
+  const peutAffecter = peutAffecterIntervenants(intervenants);
 
   const load = async () => {
     setLoading(true);
@@ -162,7 +163,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
       coutUnitaire: i.coutUnitaire ?? '',
       forfait: i.forfait ?? '',
       commentaire: i.commentaire || '',
-      roles: lireRoles(i) ?? ROLES_INTERVENANT.map((r) => r.cle),
+      roles: lireRoles(i) ?? ROLES_PAR_DEFAUT,
       typeQui: i.sousTraitantId != null ? 'soustraitant' : 'technicien',
     });
     setEditingId(i.id);
@@ -321,7 +322,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
           icon={Users}
           surtitre={typeIntervenant(i) ? t('Intervenant {type}', { type: t(typeIntervenant(i)).toLowerCase() }) : t('Intervenant #{id}', { id: i.id })}
           title={nomIntervenantAffiche(i)}
-          onEdit={() => startEdit(i)}
+          onEdit={peutAffecter ? () => startEdit(i) : undefined}
           badges={(
             <>
               {i.etat != null && (
@@ -343,10 +344,10 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
               ))}
             </select>
           )}
-          onDelete={Number(i.etat) !== 2 ? () => handleDelete(i.id) : undefined}
+          onDelete={peutAffecter && Number(i.etat) !== 2 ? () => handleDelete(i.id) : undefined}
           infos={[
             { label: t("Type"), value: typeIntervenant(i) },
-            { label: t('Rôles'), value: (lireRoles(i) ?? ROLES_INTERVENANT.map((r) => r.cle)).map((r) => t(libelleRole(r))).join(', ') },
+            { label: t('Rôles'), value: rolesDe(i, intervenants).map((r) => t(libelleRole(r))).join(', ') },
             { label: t("État"), value: i.etat != null ? (INTERVENANT_ETAT_LABELS[i.etat] || i.etat) : null },
             { label: t("Début"), value: formatDateTime(i.dateDebutIntervention) },
             { label: t("Fin"), value: formatDateTime(i.dateFinIntervention) },
@@ -414,7 +415,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
       label: t('Rôles'),
       render: (i) => (
         <span className="bmd-roles">
-          {(lireRoles(i) ?? ROLES_INTERVENANT.map((r) => r.cle)).map((r) => <span key={r} className={`bmd-role bmd-role--${r.toLowerCase()}`}>{t(libelleRole(r))}</span>)}
+          {rolesDe(i, intervenants).map((r) => <span key={r} className={`bmd-role bmd-role--${r.toLowerCase()}`}>{t(libelleRole(r))}</span>)}
         </span>
       ),
     },
@@ -439,24 +440,38 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
     // { key: 'heures', label: t("Heures saisies"), align: 'right', render: (i) => (i.nbrHeure != null ? `${i.nbrHeure} h` : null) },
     // { key: 'cout', label: t("Coût total"), align: 'right',
     //   render: (i) => (coutIntervenant(i) != null ? <span className="bmd-cell-main bmd-cell-nowrap">{formatMontant(coutIntervenant(i))}</span> : null) },
-    {
-      key: 'action',
-      label: t("Action"),
-      render: (i) => {
-        const etat = Number(i.etat ?? 0);
-        const suivant = etat === 0 ? { etat: 1, label: t('Démarrer'), icone: Play } : etat === 1 ? { etat: 2, label: t('Terminer'), icone: CheckCircle2 } : null;
-        if (!suivant) return null;
-        const Icone = suivant.icone;
-        return (
-          <button type="button" className={`bmd-int-etat-btn bmd-int-etat-btn--${suivant.etat === 1 ? 'demarrer' : 'terminer'}`}
-            disabled={savingEtatId === i.id}
-            onClick={(e) => { e.stopPropagation(); handleChangeEtat(i, suivant.etat); }}>
-            {savingEtatId === i.id ? <Loader2 size={14} className="spinner" /> : <Icone size={14} />} {suivant.label}
-          </button>
-        );
-      },
-    },
+    // {
+    //   key: 'action',
+    //   label: t("Action"),
+    //   render: (i) => {
+    //     const etat = Number(i.etat ?? 0);
+    //     const suivant = etat === 0 ? { etat: 1, label: t('Démarrer'), icone: Play } : etat === 1 ? { etat: 2, label: t('Terminer'), icone: CheckCircle2 } : null;
+    //     if (!suivant) return null;
+    //     const Icone = suivant.icone;
+    //     return (
+    //       <button type="button" className={`bmd-int-etat-btn bmd-int-etat-btn--${suivant.etat === 1 ? 'demarrer' : 'terminer'}`}
+    //         disabled={savingEtatId === i.id}
+    //         onClick={(e) => { e.stopPropagation(); handleChangeEtat(i, suivant.etat); }}>
+    //         {savingEtatId === i.id ? <Loader2 size={14} className="spinner" /> : <Icone size={14} />} {suivant.label}
+    //       </button>
+    //     );
+    //   },
+    // },
   ];
+
+  const ligneChoisie = intervenants.find((x) => x.id === ligneChoisieId);
+  const etatChoisi = Number(ligneChoisie?.etat ?? 0);
+  const suivantChoisi = !ligneChoisie ? null
+    : etatChoisi === 0 ? { etat: 1, label: t('Démarrer'), icone: Play }
+      : etatChoisi === 1 ? { etat: 2, label: t('Terminer'), icone: CheckCircle2 } : null;
+  const IconeSuivant = suivantChoisi?.icone;
+  const actionEtat = suivantChoisi && (
+    <button type="button" className={`cl-action bmd-int-etat-btn--${suivantChoisi.etat === 1 ? 'demarrer' : 'terminer'}`}
+      disabled={savingEtatId === ligneChoisie.id}
+      onClick={() => handleChangeEtat(ligneChoisie, suivantChoisi.etat)}>
+      {savingEtatId === ligneChoisie.id ? <Loader2 size={18} className="spinner" /> : <IconeSuivant size={18} />} <span>{suivantChoisi.label}</span>
+    </button>
+  );
 
   return (
     <div>
@@ -477,14 +492,16 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
         showForm={showForm}
         onToggle={() => (showForm ? fermerForm() : (setForm({ ...emptyIntervenantForm, dateDebutIntervention: maintenantLocal() }), setEditingId(null), setShowForm(true)))}
         labelAjout="Ajouter un intervenant"
-        barreActions={<BarreActionsLigne ligne={intervenants.find((x) => x.id === ligneChoisieId)} onVoir={ouvrirDetail} onModifier={startEdit}
-          onSupprimer={(l) => { setLigneChoisieId(null); handleDelete(l.id); }}
+        sansAjout={!peutAffecter}
+        actions={actionEtat}
+        barreActions={<BarreActionsLigne ligne={intervenants.find((x) => x.id === ligneChoisieId)} onVoir={ouvrirDetail} onModifier={peutAffecter ? startEdit : undefined}
+          onSupprimer={peutAffecter ? (l) => { setLigneChoisieId(null); handleDelete(l.id); } : undefined}
           peutSupprimer={(() => { const l = intervenants.find((x) => x.id === ligneChoisieId); return !l || ((l) => Number(l.etat) !== 2)(l); })()} />}
       />
 
       {/* <Modale ouvert={showForm} onFermer={fermerForm} taille="lg" className="bmd-modale-sous" icone={Users}
         titre={editingId ? t("Modifier : intervenant") : t("Ajouter : intervenant")}> */}
-      {showForm && (
+      {showForm && peutAffecter && (
       <div className="bmd-tache-page">
         <BmfFormulaire
           // titre={editingId ? t("Modifier l'intervenant") : t("Nouvel intervenant")}
@@ -579,7 +596,7 @@ export function IntervenantsTab({ bonMaintenanceId, defaultLotArticleImmobilista
                 )}
               </BmfChamp>
               <BmfChamp label={t('Rôles sur ce bon')} requis alerte={erreurs.roles}
-                aide={t('Ce que l’intervenant peut saisir : Technicien → tâches et pièces, puis Diagnostic, Contrôle, Remise en service. Un administrateur peut tout faire.')}>
+                aide={t('Ce que l’intervenant peut saisir : Technicien → tâches et pièces, puis Diagnostic, Contrôle, Remise en service. Le Responsable affecte les intervenants. Un administrateur peut tout faire.')}>
                 {/* <div className="bmf-choix" role="group" aria-label={t('Rôles sur ce bon')}> */}
                 <div className="int-roles" role="group" aria-label={t('Rôles sur ce bon')}>
                   {ROLES_INTERVENANT.map((r) => {

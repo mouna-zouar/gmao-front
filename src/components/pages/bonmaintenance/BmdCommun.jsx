@@ -1061,12 +1061,14 @@ export function BarreActionsLigne({ ligne, onVoir, onModifier, onSupprimer, peut
 }
 
 // export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions, sansTitre = false }) => (sansTitre && showForm && !extra ? null : (
-export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions, sansTitre = false, barreActions }) => (barreActions && !showForm ? (
+export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjout, actions, sansTitre = false, barreActions, sansAjout = false }) => (barreActions && !showForm ? (
   <div className="bmd-panel-header bmd-panel-header--barre">
     <div className="cl-actions bmd-cl-actions">
-      <button type="button" className="cl-action cl-action--principal" onClick={onToggle}>
-        <Plus size={18} strokeWidth={2.5} /> <span>{t(labelAjout)}</span>
-      </button>
+      {!sansAjout && (
+        <button type="button" className="cl-action cl-action--principal" onClick={onToggle}>
+          <Plus size={18} strokeWidth={2.5} /> <span>{t(labelAjout)}</span>
+        </button>
+      )}
       {barreActions}
       {actions}
       {extra && <div className="cl-actions__fin">{extra}</div>}
@@ -1084,9 +1086,11 @@ export const PanelHeader = ({ titre, count, extra, showForm, onToggle, labelAjou
     {!showForm && (
       <div className="bmd-panel-actions">
         {actions}
-        <button type="button" className="bmd-add-btn" onClick={onToggle}>
-          <Plus size={16} /> {t(labelAjout)}
-        </button>
+        {!sansAjout && (
+          <button type="button" className="bmd-add-btn" onClick={onToggle}>
+            <Plus size={16} /> {t(labelAjout)}
+          </button>
+        )}
       </div>
     )}
   </div>

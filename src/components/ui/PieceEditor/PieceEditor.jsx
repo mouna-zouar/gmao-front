@@ -145,7 +145,9 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
         const depotDefaut = estDemande(type) ? (depotFixe > 0 ? String(depotFixe) : '')
           : listeDepots.some((d) => String(d.id) === depotMemorise) ? depotMemorise
             : String(listeDepots.find((d) => d.estPrincipal)?.id ?? listeDepots[0]?.id ?? '');
-        const cibleDefaut = type === 'COMMANDE' ? String((besoinsBon ?? []).find((b) => b.sousTraitantId)?.sousTraitantId ?? '') : '';
+        // const cibleDefaut = type === 'COMMANDE' ? String((besoinsBon ?? []).find((b) => b.sousTraitantId)?.sousTraitantId ?? '') : '';
+        const cibleDefaut = type === 'COMMANDE' ? String((besoinsBon ?? []).find((b) => b.sousTraitantId)?.sousTraitantId ?? '')
+          : type === 'BESOIN' ? String((besoinsBon ?? []).find((b) => b.prestation && b.sousTraitantId)?.sousTraitantId ?? '') : '';
         const serviceBon = bonMaintenance?.serviceId ?? bonMaintenance?.service?.id ?? '';
         setEntete({ date: aujourdhui(), depotId: depotDefaut, depotDestinationId: '', serviceId: serviceBon ? String(serviceBon) : '', cibleId: cibleDefaut, note: '' });
       } catch {
@@ -172,10 +174,13 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     };
     const retenus = type === 'COMMANDE'
       ? besoins.filter((b) => !entete.cibleId || !b.sousTraitantId || String(b.sousTraitantId) === String(entete.cibleId))
-      : type === 'DEMANDE' ? besoins.filter((b) => !enRupture(b))
-        : type === 'BESOIN' ? besoins.filter(enRupture)
+      // : type === 'DEMANDE' ? besoins.filter((b) => !enRupture(b))
+      //   : type === 'BESOIN' ? besoins.filter(enRupture)
+      : type === 'DEMANDE' ? besoins.filter((b) => !b.prestation && !enRupture(b))
+        : type === 'BESOIN' ? besoins.filter((b) => b.prestation || enRupture(b))
           : besoins;
-    setRuptureVersBesoin(type === 'DEMANDE' ? besoins.length - retenus.length : 0);
+    // setRuptureVersBesoin(type === 'DEMANDE' ? besoins.length - retenus.length : 0);
+    setRuptureVersBesoin(type === 'DEMANDE' ? besoins.filter((b) => !b.prestation).length - retenus.length : 0);
     // setLignes((avant) => [
     //   ...retenus.map((b) => ligneDepuisArticle(type, articleParId[b.prestataireArticlesId] || { prestataireArticlesId: b.prestataireArticlesId, designation: b.designation }, {
     //     qte: b.qteRestante ?? 1,
@@ -189,7 +194,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
     setLignes((avant) => [
       ...retenus.map((b) => {
         const article = articleParId[b.prestataireArticlesId];
-        const horsDepot = !article && estDemande(type) && depotParametre > 0;
+        const horsDepot = !article && !b.prestation && estDemande(type) && depotParametre > 0;
         return ligneDepuisArticle(type, article || { prestataireArticlesId: b.prestataireArticlesId }, {
           qte: b.qteRestante ?? 1,
           bonMaintenanceTacheId: b.bonMaintenanceTacheId ?? null,
@@ -200,6 +205,8 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
           horsDepot,
           nomACharger: !article,
           ...(horsDepot ? { disponible: 0 } : {}),
+          ...(b.prixUnitaire != null ? { prixUnitaire: b.prixUnitaire } : {}),
+          ...(b.prestation ? { prestation: true, designation: b.designation, nomACharger: false } : {}),
         });
       }),
       ...avant.filter((l) => !l.besoin),
@@ -709,7 +716,7 @@ export default function PieceEditor({ ouvert, type = 'DEMANDE', bonMaintenance, 
                               <span className="pe-article__sous">
                                 {l.code && <span>{l.code}</span>}
                                 {/* <span className={`pe-origine ${l.besoin || l.reappro ? 'is-besoin' : ''}`}>{l.besoin ? t('besoin du bon') : l.reappro ? t('stock bas') : t('ajouté')}</span> */}
-                                <span className={`pe-origine ${l.besoin || l.reappro ? 'is-besoin' : ''}`}>{l.besoin ? (l.diagnosticId ? t('diagnostic') : t('tâche')) : l.reappro ? t('stock bas') : t('ajouté')}</span>
+                                <span className={`pe-origine ${l.besoin || l.reappro ? 'is-besoin' : ''}`}>{l.besoin ? (l.prestation ? t('sous-traitant') : l.diagnosticId ? t('diagnostic') : t('tâche')) : l.reappro ? t('stock bas') : t('ajouté')}</span>
                                 {l.horsDepot && <span className="pe-hors-depot"><AlertTriangle size={11} aria-hidden="true" /> {t('Absent du dépôt de maintenance')}</span>}
                               </span>
                             </div>

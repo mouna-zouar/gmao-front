@@ -703,6 +703,7 @@ button.ps-cp-fam-plier:hover { background: var(--g-slate-100); }
 .ps-reglage-valeur { margin-top: auto; padding-top: 6px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .ps-reglage-valeur input[type='number'], .ps-reglage-valeur input[type='time'] { width: 140px; }
 .ps-reglage-valeur input[type='text'] { flex: 1; min-width: 200px; }
+.ps-reglage-valeur select { flex: 1 1 auto; width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 .ps-reglage--bascule { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 14px; align-items: center; }
 .ps-reglage--bascule .ps-reglage-tete { grid-column: 1; }
 .ps-reglage--bascule .ps-reglage-aide { grid-column: 1; }

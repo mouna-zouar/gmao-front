@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, Fragment } from 'react';
 import {
-  CheckCircle2,
+  // CheckCircle2,
   AlertTriangle,
-  Building2,
+  // Building2,
   LoaderCircle,
   Search,
   Boxes,
@@ -10,11 +10,12 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import parametreService from '../../../services/parametreService';
-import prestataireService from '../../../services/prestataireService';
+// import prestataireService from '../../../services/prestataireService';
 import authService from '../../../services/Authservice';
 import { t, locale } from '../../../i18n';
 import { arbreFamilles } from '../../../utils/arbreFamilles';
-import { obtenirDepots } from '../../../store/referentiels';
+import { obtenirDepots, obtenirPrestataires } from '../../../store/referentiels';
+import api from '../../../services/api';
 
 const nomPrestataire = (p) => (p ? (p.raisonSociale || `${p.nom || ''} ${p.prenom || ''}`.trim() || null) : null);
 
@@ -38,51 +39,100 @@ function ChampDepot({ param, valeur, onChange }) {
   );
 }
 
-function ChampPrestataire({ param, valeur, onChange }) {
-  const id = Number(valeur) || 0;
-  const [etat, setEtat] = useState({ statut: 'vide' });
-  const contexte = authService.getContexteMetier();
-  const monId = Number(contexte.prestataireId) || 0;
-
+function ChampServiceMedsys({ param, valeur, onChange, prestataireId }) {
+  const [services, setServices] = useState(null);
   useEffect(() => {
-    if (id <= 0) { setEtat({ statut: 'vide' }); return undefined; }
     let annule = false;
-    setEtat({ statut: 'chargement' });
-    const minuterie = setTimeout(() => {
-      prestataireService.getById(id)
-        .then((p) => { if (!annule) setEtat({ statut: 'ok', nom: nomPrestataire(p) || t('Prestataire #{id}', { id }) }); })
-        .catch(() => { if (!annule) setEtat({ statut: 'introuvable' }); });
-    }, 400);
-    return () => { annule = true; clearTimeout(minuterie); };
-  }, [id]);
-
+    api.get('/gmao-cubix/perstataire-articles', { params: { categorie: 1 } })
+      .then(({ data }) => { if (!annule) setServices(Array.isArray(data) ? data : []); })
+      .catch(() => { if (!annule) setServices([]); });
+    return () => { annule = true; };
+  }, []);
+  const v = String(Number(valeur) || 0);
+  const presta = Number(prestataireId) || 0;
+  const liste = (services || [])
+    .filter((s) => !presta || Number(s.prestataireId) === presta || String(s.id) === v)
+    .sort((a, b) => String(a.designation || '').localeCompare(String(b.designation || '')));
+  const libelle = (s) => [s.code, s.designation].filter(Boolean).join(' — ') || t('Service #{id}', { id: s.id });
   return (
-    <div className="ps-presta">
-      <div className="ps-presta-ligne">
-        <input
-          id={`ps-${param.cle}`}
-          type="number"
-          step="1"
-          min={0}
-          value={valeur ?? ''}
-          onChange={(e) => onChange(e.target.value)}
-          aria-describedby={`ps-${param.cle}-nom`}
-        />
-        {monId > 0 && monId !== id && (
-          <button type="button" className="ps-action" onClick={() => onChange(String(monId))} title={t('Utiliser le prestataire de ma session')}>
-            <Building2 size={13} /> {contexte.prestataireNom || t('Ma clinique')}
-          </button>
-        )}
-      </div>
-      <p id={`ps-${param.cle}-nom`} className={`ps-presta-nom ps-presta-nom--${etat.statut}`}>
-        {etat.statut === 'chargement' && <><LoaderCircle size={13} className="ps-tourne" /> {t('Recherche dans Cubix…')}</>}
-        {etat.statut === 'ok' && <><CheckCircle2 size={13} /> {etat.nom}</>}
-        {etat.statut === 'introuvable' && <><AlertTriangle size={13} /> {t('Aucun prestataire avec cet ID dans Cubix.')}</>}
-        {etat.statut === 'vide' && t('0 : prestataire de la session Cubix, sinon tous les prestataires (liste très longue).')}
-      </p>
-    </div>
+    <select id={`ps-${param.cle}`} value={v} onChange={(e) => onChange(e.target.value)} disabled={services == null}>
+      <option value="0">{services == null ? t('Chargement…') : t('— Aucun —')}</option>
+      {liste.map((s) => <option key={s.id} value={String(s.id)}>{libelle(s)}</option>)}
+      {services && v !== '0' && !liste.some((s) => String(s.id) === v) && <option value={v}>{t('Service #{id}', { id: v })}</option>}
+    </select>
   );
 }
+
+function ChampCliniqueListe({ param, valeur, onChange }) {
+  const [cliniques, setCliniques] = useState(null);
+  const contexte = authService.getContexteMetier();
+  const monId = Number(contexte.prestataireId) || 0;
+  useEffect(() => {
+    let annule = false;
+    obtenirPrestataires()
+      .then((l) => {
+        const tous = Array.isArray(l) ? l : (l?.content ?? []);
+        if (!annule) setCliniques(tous.filter((p) => Number(p.categorie) === 0 && nomPrestataire(p)));
+      })
+      .catch(() => { if (!annule) setCliniques([]); });
+    return () => { annule = true; };
+  }, []);
+  const v = String(Number(valeur) || 0);
+  const liste = [...(cliniques || [])].sort((a, b) => nomPrestataire(a).localeCompare(nomPrestataire(b)));
+  return (
+    <select id={`ps-${param.cle}`} value={v} onChange={(e) => onChange(e.target.value)} disabled={cliniques == null}>
+      <option value="0">{cliniques == null ? t('Chargement…') : t('Prestataire de la session Cubix')}{monId > 0 && contexte.prestataireNom ? ` (${contexte.prestataireNom})` : ''}</option>
+      {liste.map((p) => <option key={p.id} value={String(p.id)}>{nomPrestataire(p)}</option>)}
+      {cliniques && v !== '0' && !liste.some((p) => String(p.id) === v) && <option value={v}>{t('Prestataire #{id}', { id: v })}</option>}
+    </select>
+  );
+}
+
+// function ChampPrestataire({ param, valeur, onChange }) {
+//   const id = Number(valeur) || 0;
+//   const [etat, setEtat] = useState({ statut: 'vide' });
+//   const contexte = authService.getContexteMetier();
+//   const monId = Number(contexte.prestataireId) || 0;
+//
+//   useEffect(() => {
+//     if (id <= 0) { setEtat({ statut: 'vide' }); return undefined; }
+//     let annule = false;
+//     setEtat({ statut: 'chargement' });
+//     const minuterie = setTimeout(() => {
+//       prestataireService.getById(id)
+//         .then((p) => { if (!annule) setEtat({ statut: 'ok', nom: nomPrestataire(p) || t('Prestataire #{id}', { id }) }); })
+//         .catch(() => { if (!annule) setEtat({ statut: 'introuvable' }); });
+//     }, 400);
+//     return () => { annule = true; clearTimeout(minuterie); };
+//   }, [id]);
+//
+//   return (
+//     <div className="ps-presta">
+//       <div className="ps-presta-ligne">
+//         <input
+//           id={`ps-${param.cle}`}
+//           type="number"
+//           step="1"
+//           min={0}
+//           value={valeur ?? ''}
+//           onChange={(e) => onChange(e.target.value)}
+//           aria-describedby={`ps-${param.cle}-nom`}
+//         />
+//         {monId > 0 && monId !== id && (
+//           <button type="button" className="ps-action" onClick={() => onChange(String(monId))} title={t('Utiliser le prestataire de ma session')}>
+//             <Building2 size={13} /> {contexte.prestataireNom || t('Ma clinique')}
+//           </button>
+//         )}
+//       </div>
+//       <p id={`ps-${param.cle}-nom`} className={`ps-presta-nom ps-presta-nom--${etat.statut}`}>
+//         {etat.statut === 'chargement' && <><LoaderCircle size={13} className="ps-tourne" /> {t('Recherche dans Cubix…')}</>}
+//         {etat.statut === 'ok' && <><CheckCircle2 size={13} /> {etat.nom}</>}
+//         {etat.statut === 'introuvable' && <><AlertTriangle size={13} /> {t('Aucun prestataire avec cet ID dans Cubix.')}</>}
+//         {etat.statut === 'vide' && t('0 : prestataire de la session Cubix, sinon tous les prestataires (liste très longue).')}
+//       </p>
+//     </div>
+//   );
+// }
 
 function ChampFamilles({ param, valeur, onChange, prestataireId }) {
   const [familles, setFamilles] = useState(null);
@@ -255,9 +305,12 @@ export function ChampValeur({ param, valeur, onChange, draft }) {
 
   switch (param.type) {
     case 'PRESTATAIRE':
-      return <ChampPrestataire param={param} valeur={valeur} onChange={onChange} />;
+      // return <ChampPrestataire param={param} valeur={valeur} onChange={onChange} />;
+      return <ChampCliniqueListe param={param} valeur={valeur} onChange={onChange} />;
     case 'DEPOT':
       return <ChampDepot param={param} valeur={valeur} onChange={onChange} />;
+    case 'SERVICE_MEDSYS':
+      return <ChampServiceMedsys param={param} valeur={valeur} onChange={onChange} prestataireId={draft?.['cubix.prestataire_id']} />;
     case 'FAMILLES':
       return <ChampFamilles param={param} valeur={valeur} onChange={onChange} prestataireId={draft?.['cubix.prestataire_id']} />;
     case 'BOOLEEN':
